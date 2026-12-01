@@ -3981,3 +3981,115 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 });
+
+// ==============================================================================
+// [Mobile Navigation] 좌측 삼선바(≡) 드로어 & 아코디언 하위 메뉴 제어
+// ==============================================================================
+document.addEventListener("DOMContentLoaded", () => {
+  const menuBtn = document.getElementById("mobileMenuBtn");
+  const drawer = document.getElementById("mobileDrawer");
+  const backdrop = document.getElementById("mobileDrawerBackdrop");
+  const closeBtn = document.getElementById("mobileDrawerCloseBtn");
+  const strategyGroup = document.getElementById("mobileStrategyGroup");
+  const strategyAccBtn = document.getElementById("mobileStrategyAccordionBtn");
+  const mobileRefreshBtn = document.getElementById("mobileRefreshDataBtn");
+  const targetTabButtons = drawer ? drawer.querySelectorAll("[data-target-tab]") : [];
+
+  if (!menuBtn || !drawer || !backdrop) return;
+
+  function openDrawer() {
+    drawer.classList.add("open");
+    backdrop.classList.add("open");
+    drawer.setAttribute("aria-hidden", "false");
+    backdrop.setAttribute("aria-hidden", "false");
+    menuBtn.setAttribute("aria-expanded", "true");
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeDrawer() {
+    drawer.classList.remove("open");
+    backdrop.classList.remove("open");
+    drawer.setAttribute("aria-hidden", "true");
+    backdrop.setAttribute("aria-hidden", "true");
+    menuBtn.setAttribute("aria-expanded", "false");
+    document.body.style.overflow = "";
+  }
+
+  function syncDrawerActiveState(activeTabId) {
+    targetTabButtons.forEach((item) => {
+      item.classList.toggle("active", item.getAttribute("data-target-tab") === activeTabId);
+    });
+
+    const isStrategySub = [
+      "tabBtnSeasonality",
+      "tabBtnPermanent",
+      "tabBtnAllWeather",
+      "tabBtnDynamic",
+      "tabBtnCustomQuant",
+    ].includes(activeTabId);
+
+    if (strategyAccBtn) {
+      strategyAccBtn.classList.toggle("active", isStrategySub);
+    }
+    if (isStrategySub && strategyGroup && !strategyGroup.classList.contains("expanded")) {
+      strategyGroup.classList.add("expanded");
+      if (strategyAccBtn) strategyAccBtn.setAttribute("aria-expanded", "true");
+    }
+  }
+
+  menuBtn.addEventListener("click", openDrawer);
+  if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
+  backdrop.addEventListener("click", closeDrawer);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && drawer.classList.contains("open")) {
+      closeDrawer();
+    }
+  });
+
+  // '>' 표시가 있는 전략 메뉴 클릭 시 하위 메뉴 아코디언 토글
+  if (strategyAccBtn && strategyGroup) {
+    strategyAccBtn.addEventListener("click", () => {
+      const willExpand = !strategyGroup.classList.contains("expanded");
+      strategyGroup.classList.toggle("expanded", willExpand);
+      strategyAccBtn.setAttribute("aria-expanded", willExpand ? "true" : "false");
+    });
+  }
+
+  // 드로어 메뉴 항목 클릭 시 기존 탭 버튼 클릭 위임 후 드로어 닫기
+  targetTabButtons.forEach((item) => {
+    item.addEventListener("click", () => {
+      const targetId = item.getAttribute("data-target-tab");
+      const targetEl = targetId ? document.getElementById(targetId) : null;
+      if (targetEl) {
+        targetEl.click();
+        syncDrawerActiveState(targetId);
+      }
+      closeDrawer();
+    });
+  });
+
+  // 기존 데스크톱/프로그래밍 방식 탭 전환 시에도 드로어 활성 상태 동기화
+  [
+    "tabBtnChecklist",
+    "tabBtnChartGame",
+    "tabBtnSeasonality",
+    "tabBtnPermanent",
+    "tabBtnAllWeather",
+    "tabBtnDynamic",
+    "tabBtnCustomQuant",
+  ].forEach((tabId) => {
+    const el = document.getElementById(tabId);
+    if (el) {
+      el.addEventListener("click", () => syncDrawerActiveState(tabId));
+    }
+  });
+
+  if (mobileRefreshBtn) {
+    mobileRefreshBtn.addEventListener("click", () => {
+      const desktopRefresh = document.getElementById("btnRefreshData");
+      if (desktopRefresh) desktopRefresh.click();
+      closeDrawer();
+    });
+  }
+});

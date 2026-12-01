@@ -30,9 +30,84 @@
   </script>
 </head>
 <body>
+  <!-- 모바일 전용 슬라이드 드로어 메뉴 -->
+  <div class="mobile-drawer-backdrop" id="mobileDrawerBackdrop" aria-hidden="true"></div>
+  <aside class="mobile-drawer" id="mobileDrawer" aria-hidden="true" aria-label="모바일 내비게이션 메뉴">
+    <div class="mobile-drawer-header">
+      <button type="button" class="mobile-drawer-close" id="mobileDrawerCloseBtn" aria-label="메뉴 닫기">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <div class="mobile-drawer-brand">
+        <i class="fa-solid fa-chart-line text-primary"></i>
+        <span>My Quant Labs</span>
+      </div>
+    </div>
+
+    <nav class="mobile-drawer-nav">
+      <button type="button" class="mobile-nav-item active" data-target-tab="tabBtnChecklist">
+        <span class="mobile-nav-left">
+          <i class="fa-solid fa-house"></i>
+          <span>HOME</span>
+        </span>
+      </button>
+
+      <div class="mobile-nav-group" id="mobileStrategyGroup">
+        <button type="button" class="mobile-nav-item mobile-nav-accordion" id="mobileStrategyAccordionBtn" aria-expanded="false" aria-controls="mobileStrategySubmenu">
+          <span class="mobile-nav-left">
+            <i class="fa-solid fa-layer-group"></i>
+            <span>전략 (STRATEGY)</span>
+          </span>
+          <i class="fa-solid fa-chevron-right mobile-nav-chevron" aria-hidden="true"></i>
+        </button>
+
+        <div class="mobile-submenu" id="mobileStrategySubmenu">
+          <div class="mobile-submenu-inner">
+            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnSeasonality">
+              <i class="fa-solid fa-traffic-light"></i>
+              <span>My Quant Investing Labs</span>
+            </button>
+            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnPermanent">
+              <i class="fa-solid fa-shield-halved"></i>
+              <span>영구 포트폴리오</span>
+            </button>
+            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnAllWeather">
+              <i class="fa-solid fa-cloud-sun-rain"></i>
+              <span>올웨더 포트폴리오 (Ray Dalio)</span>
+            </button>
+            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnDynamic">
+              <i class="fa-solid fa-compass"></i>
+              <span>동적 자산 배분 (Dynamic)</span>
+            </button>
+            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnCustomQuant">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              <span>마법공식</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="mobile-nav-item" data-target-tab="tabBtnChartGame">
+        <span class="mobile-nav-left">
+          <i class="fa-solid fa-gamepad"></i>
+          <span>차트게임</span>
+        </span>
+      </button>
+    </nav>
+
+    <div class="mobile-drawer-footer">
+      <button type="button" class="mobile-drawer-action" id="mobileRefreshDataBtn">
+        <i class="fa-solid fa-arrows-rotate"></i>
+        <span>최신 주가 데이터 새로고침</span>
+      </button>
+    </div>
+  </aside>
+
   <div class="app-container">
     <!-- 상단 글로벌 네비게이션 헤더 -->
     <header class="top-nav">
+      <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="메뉴 열기" aria-expanded="false" aria-controls="mobileDrawer">
+        <i class="fa-solid fa-bars"></i>
+      </button>
       <div class="brand">
         <div class="brand-logo">
           <i class="fa-solid fa-chart-line-up text-primary"></i>
