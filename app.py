@@ -2858,8 +2858,6 @@ def api_checklist_signals():
     fg_data = _fetch_cnn_fear_greed()
     fg_score = fg_data.get("score")
     kospi_pbr, sec_pbr = _fetch_kr_pbr_metrics()
-    force_bk = str(request.args.get("force_bigkinds", "0")).strip() in {"1", "true", "yes"}
-    bk_signal = get_bigkinds_sell_signal(force_refresh=force_bk)
 
     tickers = ["^VIX", "^GSPC", "SOXX", "SOXL", "TQQQ", "QQQ"]
     try:
@@ -3072,17 +3070,6 @@ def api_checklist_signals():
             "rule": "삼성전자 PBR ≥ 2.10배",
             "current": f"{sec_pbr:.2f}배" if sec_pbr is not None else "N/A",
             "met": bool(sec_pbr is not None and sec_pbr >= 2.10)
-        },
-        {
-            "id": "sell_this_time_different",
-            "title": "빅카인즈 '이번엔 다르다' 경제 뉴스 과열",
-            "rule": "최근 7일 경제 섹션 ≥ 8건",
-            "current": (
-                f"{bk_signal['count']}건 ({bk_signal['start_date']} ~ {bk_signal['end_date']})"
-                if bk_signal.get("count") is not None
-                else "캐시 대기 (자동 갱신 전)"
-            ),
-            "met": bool(bk_signal.get("met", False))
         }
     ]
 
