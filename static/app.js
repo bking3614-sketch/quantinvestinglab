@@ -4114,3 +4114,18 @@ document.addEventListener("DOMContentLoaded", () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 });
+
+
+// ==============================================================================
+// [Navigation] 상단 브랜드 앱 아이콘 클릭 시 대시보드(HOME)로 이동
+// ==============================================================================
+document.addEventListener("DOMContentLoaded", () => {
+  const brandHomeBtn = document.getElementById("brandHomeBtn");
+  if (!brandHomeBtn) return;
+
+  brandHomeBtn.addEventListener("click", () => {
+    const homeBtn = document.getElementById("tabBtnChecklist");
+    if (homeBtn) homeBtn.click();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+});

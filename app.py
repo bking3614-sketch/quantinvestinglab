@@ -2,6 +2,7 @@ import datetime
 import os
 import re
 import threading
+import math
 import time
 import warnings
 import numpy as np
@@ -3285,6 +3286,17 @@ def get_stock_info(query):
 # ==============================================================================
 # 1) 국내주식 펀더멘털 & 수급 분석 API: GET /api/stock_analysis/kr?q=005930
 # ==============================================================================
+def _sanitize_json(obj):
+    """JSON 직렬화 시 브라우저 JSON.parse 오류를 유발하는 NaN/Inf 값을 None(null)으로 변환"""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_json(v) for v in obj]
+    return obj
+
+
 @app.route("/api/stock_analysis/kr", methods=["GET"])
 def api_stock_analysis_kr():
     query = request.args.get("q", "").strip()
@@ -3315,9 +3327,24 @@ def api_stock_analysis_kr():
             return jsonify({"status": "error", "message": f"'{stock_name}({ticker_code})' 시세 데이터를 찾을 수 없습니다."}), 404
 
         info = tk.info or {}
-        close_price = float(hist["Close"].iloc[-1])
-        prev_close = float(hist["Close"].iloc[-2]) if len(hist) >= 2 else close_price
-        change_pct = round(((close_price - prev_close) / prev_close) * 100, 2) if prev_close else 0.0
+        close_series = hist["Close"].dropna()
+        if close_series.empty and yf_symbol.endswith(".KS"):
+            yf_symbol = f"{ticker_code}.KQ"
+            tk = yf.Ticker(yf_symbol)
+            hist_kq = tk.history(period="5d")
+            if not hist_kq.empty:
+                close_series = hist_kq["Close"].dropna()
+                info = tk.info or info
+
+        close_price = float(close_series.iloc[-1]) if len(close_series) >= 1 else 0.0
+        prev_close = float(close_series.iloc[-2]) if len(close_series) >= 2 else close_price
+        if not math.isfinite(close_price):
+            close_price = 0.0
+        if not math.isfinite(prev_close) or prev_close == 0:
+            prev_close = close_price
+        change_pct = round(((close_price - prev_close) / prev_close) * 100, 2) if (prev_close and math.isfinite(prev_close)) else 0.0
+        if not math.isfinite(change_pct):
+            change_pct = 0.0
 
         # 2. 네이버 증권 모바일 JSON API로 PER, PBR, 배당수익률, ROE, 영업이익률 조회
         nv_per = nv_pbr = nv_div = nv_roe = nv_opm = None
@@ -3450,7 +3477,7 @@ def api_stock_analysis_kr():
             ]
             supply_grade = {"label": "수급 데이터 없음", "tier": "tier-0"}
 
-        return jsonify({
+        return jsonify(_sanitize_json({
             "status": "ok",
             "ticker": ticker_code,
             "name": stock_name,
@@ -3461,7 +3488,7 @@ def api_stock_analysis_kr():
             "fundamentals": fundamentals,
             "supply_grade": supply_grade,
             "supply_flows": supply_flows,
-        })
+        }))
 
     except Exception as e:
         return jsonify({"status": "error", "message": f"국내주식 분석 오류: {str(e)}"}), 500
@@ -3487,9 +3514,18 @@ def api_stock_analysis_us():
         info = tk.info or {}
         stock_name = info.get("shortName") or info.get("longName") or ticker
 
-        close_price = float(hist["Close"].iloc[-1])
-        prev_close = float(hist["Close"].iloc[-2]) if len(hist) >= 2 else close_price
+        close_series = hist["Close"].dropna()
+        if close_series.empty:
+            return jsonify({"status": "error", "message": f"'{ticker}' 유효한 종가 데이터를 찾을 수 없습니다."}), 404
+        close_price = float(close_series.iloc[-1])
+        prev_close = float(close_series.iloc[-2]) if len(close_series) >= 2 else close_price
+        if not math.isfinite(close_price):
+            close_price = 0.0
+        if not math.isfinite(prev_close) or prev_close == 0:
+            prev_close = close_price
         change_pct = round(((close_price - prev_close) / prev_close) * 100, 2) if prev_close else 0.0
+        if not math.isfinite(change_pct):
+            change_pct = 0.0
 
         trailing_pe = info.get("trailingPE")
         forward_pe = info.get("forwardPE")
@@ -3536,12 +3572,15 @@ def api_stock_analysis_us():
 
         inst_pct = info.get("heldPercentInstitutions")
         short_pct = info.get("shortPercentOfFloat")
-        vol_today = float(hist["Volume"].iloc[-1])
-        vol_20d_avg = float(hist["Volume"].tail(20).mean())
-        rvol = (vol_today / vol_20d_avg) if vol_20d_avg > 0 else 1.0
+        vol_series = hist["Volume"].dropna()
+        vol_today = float(vol_series.iloc[-1]) if len(vol_series) >= 1 else 0.0
+        vol_20d_avg = float(vol_series.tail(20).mean()) if len(vol_series) >= 1 else 0.0
+        rvol = (vol_today / vol_20d_avg) if (vol_20d_avg > 0 and math.isfinite(vol_20d_avg)) else 1.0
+        if not math.isfinite(rvol):
+            rvol = 1.0
 
-        ma50 = float(hist["Close"].tail(50).mean())
-        ma200 = float(hist["Close"].tail(200).mean()) if len(hist) >= 200 else ma50
+        ma50 = float(close_series.tail(50).mean())
+        ma200 = float(close_series.tail(200).mean()) if len(close_series) >= 200 else ma50
         above_ma50 = close_price > ma50
         above_ma200 = close_price > ma200
 
@@ -3575,7 +3614,7 @@ def api_stock_analysis_us():
         else:
             supply_grade = {"label": "수급 이탈 / 관망", "tier": "tier-0"}
 
-        return jsonify({
+        return jsonify(_sanitize_json({
             "status": "ok",
             "ticker": ticker,
             "name": stock_name,
@@ -3586,7 +3625,7 @@ def api_stock_analysis_us():
             "fundamentals": fundamentals,
             "supply_grade": supply_grade,
             "supply_metrics": supply_metrics,
-        })
+        }))
 
     except Exception as e:
         return jsonify({"status": "error", "message": f"해외주식 분석 오류: {str(e)}"}), 500
