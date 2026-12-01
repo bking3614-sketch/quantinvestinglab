@@ -47,7 +47,7 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
-  overflow-x: clip;
+  overflow-x: hidden;
 }
 
 /* 스크롤바 커스텀 */
@@ -2532,7 +2532,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
    ════════════════════════════════════════════════════════════ */
 @media (max-width: 768px) {
   .app-container {
-    padding-top: 54px !important;
+    padding-top: 56px !important;
   }
 
   .top-nav {
@@ -2541,24 +2541,35 @@ input[type="range"]::-webkit-slider-thumb:hover {
     left: 0 !important;
     right: 0 !important;
     width: 100% !important;
-    height: 54px !important;
+    height: 56px !important;
     padding: 8px 12px !important;
     display: flex !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
     justify-content: space-between !important;
     gap: 8px !important;
-    background: rgba(17, 24, 39, 0.94) !important;
-    backdrop-filter: blur(12px) !important;
-    -webkit-backdrop-filter: blur(12px) !important;
+    white-space: nowrap !important;
+    background: rgba(11, 15, 25, 0.94) !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
     z-index: 1000 !important;
   }
 
   .top-nav .brand {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
     flex: 1 1 auto !important;
     min-width: 0 !important;
     gap: 8px !important;
+    white-space: nowrap !important;
     order: 1;
+  }
+
+  .top-nav .brand-text {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
   }
 
   .top-nav .brand-logo {
@@ -2977,7 +2988,7 @@ label,
     background: rgba(2, 6, 23, 0.68);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
-    z-index: 9998;
+    z-index: 1100;
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.25s ease;
@@ -3000,7 +3011,7 @@ label,
     background: var(--bg-surface);
     border-right: 1px solid var(--border-subtle);
     box-shadow: 12px 0 32px rgba(0, 0, 0, 0.55);
-    z-index: 9999;
+    z-index: 1110;
     transform: translateX(-100%);
     transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
     overflow: hidden;
