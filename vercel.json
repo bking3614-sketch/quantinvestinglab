@@ -4,8 +4,10 @@
     {
       "src": "app.py",
       "use": "@vercel/python",
-      "config":{
-        "includeFiles":["data_cache.csv"]
+      "config": {
+        "includeFiles": [
+          "data_cache.csv"
+        ]
       }
     },
     {
@@ -19,7 +21,7 @@
       "dest": "/static/index.html"
     },
     {
-      "src": "^/(style\\.css|app\\.js|chart_game\\.css|chart_game\\.js|custom_quant\\.css|custom_quant\\.js|manifest\\.json|sw\\.js|icon-192\\.png|icon-512\\.png)$",
+      "src": "^/(style\\.css|app\\.js|auth\\.js|ai_chat\\.css|ai_chat\\.js|chart_game\\.css|chart_game\\.js|custom_quant\\.css|custom_quant\\.js|manifest\\.json|sw\\.js|icon-192\\.png|icon-512\\.png)$",
       "dest": "/static/$1"
     },
     {
