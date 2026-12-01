@@ -489,8 +489,61 @@
     return inst;
   }
 
+  const DEFAULT_DIAGNOSE_PROMPT =
+    '방금 실행한 포트폴리오/스크리닝 결과의 핵심 강점과 가장 주의해야 할 리스크, 그리고 수익률 대비 MDD를 개선할 구체적인 전략을 분석해 줘.';
+
+  function diagnose(tabKey, opts = {}) {
+    const { subTabsId, aiContainerId, prompt } = opts;
+
+    if (subTabsId) {
+      const tabsEl = document.getElementById(subTabsId);
+      if (tabsEl) {
+        const aiTabBtn = tabsEl.querySelector('.ai-subtab-btn[data-subtab="ai"]');
+        if (aiTabBtn) aiTabBtn.click();
+      }
+    }
+
+    const targetEl = (aiContainerId && document.getElementById(aiContainerId))
+      || document.querySelector(`.ai-chat-card[data-ai-tab="${tabKey}"]`);
+    if (targetEl) {
+      requestAnimationFrame(() => {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+
+    const cfg = loadSettings();
+    if (!cfg.apiKey || !String(cfg.apiKey).trim()) {
+      openSettingsModal();
+      const hintEl = document.getElementById('aiDiagnoseModalHint');
+      if (hintEl) {
+        hintEl.style.display = 'block';
+      } else {
+        const modalBody = document.querySelector('#aiSettingsModal .ai-modal-body');
+        if (modalBody) {
+          const notice = document.createElement('div');
+          notice.id = 'aiDiagnoseModalHint';
+          notice.className = 'ai-diagnose-modal-hint';
+          notice.textContent = 'AI 진단을 시작하려면 먼저 사용할 AI 제공자의 API 키를 입력하고 저장해 주세요.';
+          modalBody.insertBefore(notice, modalBody.firstChild);
+        }
+      }
+      return false;
+    }
+
+    const hintEl = document.getElementById('aiDiagnoseModalHint');
+    if (hintEl) hintEl.style.display = 'none';
+
+    const inst = mountedInstances.find(i => i.tabKey === tabKey);
+    if (inst && typeof inst.sendMessage === 'function') {
+      inst.sendMessage(prompt || DEFAULT_DIAGNOSE_PROMPT);
+      return true;
+    }
+    return false;
+  }
+
   window.QuantAiChat = {
     mount,
+    diagnose,
     openSettingsModal,
     closeSettingsModal,
     getSettings: loadSettings

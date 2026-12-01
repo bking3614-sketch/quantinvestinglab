@@ -47,7 +47,7 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* 스크롤바 커스텀 */
@@ -985,7 +985,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   box-shadow: var(--shadow-card);
   transition: transform 0.2s, border-color 0.2s;
   position: relative;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .metric-card:hover {
@@ -2531,14 +2531,27 @@ input[type="range"]::-webkit-slider-thumb:hover {
    모바일(<=768px) 상단 헤더 1줄 압축 (PC >768px 레이아웃 무변경)
    ════════════════════════════════════════════════════════════ */
 @media (max-width: 768px) {
+  .app-container {
+    padding-top: 54px !important;
+  }
+
   .top-nav {
-    height: auto !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    height: 54px !important;
     padding: 8px 12px !important;
     display: flex !important;
-    flex-wrap: wrap !important;
+    flex-wrap: nowrap !important;
     align-items: center !important;
     justify-content: space-between !important;
     gap: 8px !important;
+    background: rgba(17, 24, 39, 0.94) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    z-index: 1000 !important;
   }
 
   .top-nav .brand {
@@ -3307,4 +3320,170 @@ textarea:focus-visible {
   border-radius: 6px;
   object-fit: cover;
   display: block;
+}
+
+/* ==============================================================================
+   KPI 툴팁, 등급 배지, CSV 다운로드 버튼 및 로딩 버튼 개선
+   ============================================================================== */
+.kpi-help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.18);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+  position: relative;
+  vertical-align: middle;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.kpi-help:hover,
+.kpi-help:focus {
+  background: rgba(59, 130, 246, 0.25);
+  border-color: rgba(96, 165, 250, 0.7);
+  color: #fff;
+  outline: none;
+}
+
+.kpi-help::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  width: max-content;
+  max-width: 240px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #0f172a;
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+  color: #e2e8f0;
+  font-size: 0.76rem;
+  font-weight: 400;
+  line-height: 1.45;
+  white-space: normal;
+  text-align: left;
+  z-index: 9999;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+}
+
+.kpi-help::before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: rgba(96, 165, 250, 0.45);
+  z-index: 9999;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.18s ease, visibility 0.18s ease;
+}
+
+.kpi-help:hover::after,
+.kpi-help:focus::after,
+.kpi-help:hover::before,
+.kpi-help:focus::before {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* KPI 카드 우측 상단 등급 배지 */
+.kpi-grade-badge {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.4;
+  pointer-events: none;
+  border: 1px solid transparent;
+  z-index: 2;
+}
+
+.metric-header .kpi-grade-badge {
+  position: static;
+  margin-left: auto;
+}
+
+.cq-kpi-card {
+  position: relative;
+  overflow: visible;
+}
+
+.kpi-grade-badge.grade-excellent {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+.kpi-grade-badge.grade-good {
+  background: rgba(59, 130, 246, 0.16);
+  color: #60a5fa;
+  border-color: rgba(59, 130, 246, 0.4);
+}
+
+.kpi-grade-badge.grade-caution {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.42);
+}
+
+/* 테이블 헤더 액션 & CSV 저장 버튼 */
+.table-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-csv-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  color: #e2e8f0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+
+.btn-csv-download:hover {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: #60a5fa;
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.btn-csv-download:active {
+  transform: translateY(0);
+}
+
+.btn-run:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+  transform: none !important;
 }

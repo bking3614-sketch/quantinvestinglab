@@ -949,7 +949,7 @@
       ...weightCfg
     };
 
-    setButtonLoading(dom.btnRunScreen, true, '스크리닝 중...');
+    setButtonLoading(dom.btnRunScreen, true, '분석 계산 중...');
     showLoading(`[${normCountry}] 조건 종목 스크리닝 및 팩터 랭킹 연산 중...`);
     hideStatusBanner();
 
@@ -980,6 +980,8 @@
 
       renderScreeningTable(stockList);
       renderAppliedFactorWeights(res.applied_factor_weights, res.optimization_diagnostics);
+      const cqResEl = document.querySelector('#tabCustomQuant .cq-results-container');
+      if (cqResEl) cqResEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
     } catch (err) {
       console.error('[Custom Quant] 스크리닝 실패:', err);
@@ -1125,7 +1127,7 @@
       ...weightCfg
     };
 
-    setButtonLoading(dom.btnRunBacktest, true, '백테스트 중...');
+    setButtonLoading(dom.btnRunBacktest, true, '분석 계산 중...');
     showLoading(`[${normCountry}] 사용자 정의 퀀트 백테스트 시뮬레이션 실행 중...`);
     hideStatusBanner();
 
@@ -1166,6 +1168,8 @@
         renderScreeningTable(res.latest_portfolio);
       }
 
+      const cqResEl = document.querySelector('#tabCustomQuant .cq-results-container');
+      if (cqResEl) cqResEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
       showStatusBanner(`[${state.country}] 퀀트 전략 백테스트 완료! (CAGR: ${res.metrics?.cagr || 0}%, MDD: -${Math.abs(res.metrics?.mdd || 0)}%)`, 'success');
 
     } catch (err) {
@@ -1287,6 +1291,16 @@
         mar = mdd > 0 ? (cagr / mdd) : 0;
       }
       dom.kpiMAR.textContent = Number(mar).toFixed(2);
+    }
+
+    if (typeof window.updateKpiGradeBadge === 'function') {
+      window.updateKpiGradeBadge(dom.kpiCAGR, 'cagr', metrics.cagr || 0);
+      window.updateKpiGradeBadge(dom.kpiMDD, 'mdd', metrics.mdd || 0);
+      window.updateKpiGradeBadge(dom.kpiSharpe, 'sharpe', metrics.sharpe || 0);
+      const cagrVal = metrics.cagr || 0;
+      const mddVal = Math.abs(metrics.mdd || 0);
+      const marVal = (metrics.mar !== undefined && metrics.mar !== null) ? metrics.mar : (mddVal > 0 ? cagrVal / mddVal : 0);
+      window.updateKpiGradeBadge(dom.kpiMAR, 'mar', marVal);
     }
   }
 
@@ -2427,6 +2441,134 @@
     }
   }
 
+
+  // ─────────────────────────────────────────────────────────────
+  // 11-B. 원클릭 추천 전략 프리셋 & 스크리닝 결과 CSV 다운로드
+  // ─────────────────────────────────────────────────────────────
+  function setupQuickStrategyPresets() {
+    const container = document.getElementById('cqQuickPresetsCard');
+    if (!container) return;
+
+    const presets = {
+      value_quality: {
+        name: '🛡️ 저평가 우량주 (기본)',
+        general_filters: {
+          exclude_financials: true,
+          exclude_holding: true,
+          exclude_administrative: true,
+          exclude_loss: true,
+          exclude_china: true
+        },
+        custom_filters: [
+          { metric: 'F_SCORE', operator: '>=', value: 7 }
+        ],
+        factors: [
+          { name: 'PER', direction: 'ASC' },
+          { name: 'ROE', direction: 'DESC' },
+          { name: 'F_SCORE', direction: 'DESC' }
+        ]
+      },
+      earnings_momentum: {
+        name: '🚀 실적 모멘텀 돌파',
+        general_filters: {
+          exclude_financials: true,
+          exclude_holding: true,
+          exclude_administrative: true,
+          exclude_loss: true,
+          exclude_china: true
+        },
+        custom_filters: [
+          { metric: 'MOM_12M', operator: '>=', value: 10 }
+        ],
+        factors: [
+          { name: 'MOM_12M', direction: 'DESC' },
+          { name: 'OP_GROWTH', direction: 'DESC' },
+          { name: 'EV_EBIT', direction: 'ASC' }
+        ]
+      },
+      dividend_defense: {
+        name: '💰 고배당 가치 방어',
+        general_filters: {
+          exclude_financials: true,
+          exclude_holding: true,
+          exclude_administrative: true,
+          exclude_loss: true,
+          exclude_china: true
+        },
+        custom_filters: [
+          { metric: 'DIV_YIELD', operator: '>=', value: 3 },
+          { metric: 'DEBT_RATIO', operator: '<=', value: 150 }
+        ],
+        factors: [
+          { name: 'DIV_YIELD', direction: 'DESC' },
+          { name: 'PBR', direction: 'ASC' },
+          { name: 'DEBT_RATIO', direction: 'ASC' }
+        ]
+      }
+    };
+
+    const buttons = container.querySelectorAll('.cq-quick-preset-btn');
+    buttons.forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const key = btn.dataset.preset;
+        const cfg = presets[key];
+        if (!cfg) return;
+
+        buttons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const strategyPayload = {
+          country: state.country || 'KR',
+          market: state.market || 'ALL',
+          industry: dom.industrySelect ? dom.industrySelect.value : 'ALL',
+          general_filters: cfg.general_filters,
+          custom_filters: cfg.custom_filters,
+          factors: cfg.factors
+        };
+
+        applyStrategyToUI(strategyPayload);
+        showStatusBanner(`${cfg.name} 프리셋 조건을 적용하여 스크리닝 및 백테스트를 실행합니다.`, 'info');
+
+        await runScreening();
+        await runBacktest();
+      });
+    });
+  }
+
+  function exportScreeningTableToCSV() {
+    const table = document.querySelector('#cqSubPaneTable .cq-table');
+    if (!table) return;
+
+    const bodyRows = Array.from(table.querySelectorAll('tbody tr'));
+    if (bodyRows.length === 0 || (bodyRows.length === 1 && bodyRows[0].querySelector('td[colspan]'))) {
+      alert('다운로드할 스크리닝 종목이 없습니다. 먼저 스크리닝이나 백테스트를 실행해 주세요.');
+      return;
+    }
+
+    const rows = Array.from(table.querySelectorAll('tr'));
+    const csvLines = rows.map(row => {
+      const cells = Array.from(row.querySelectorAll('th, td'));
+      // 마지막 '분석' 버튼 열 제외 및 숨겨진 열(display: none) 제외
+      const exportCells = cells.slice(0, -1).filter(cell => cell.style.display !== 'none');
+      return exportCells.map(cell => {
+        const text = (cell.innerText || cell.textContent || '').replace(/\s+/g, ' ').trim();
+        return `"${text.replace(/"/g, '""')}"`;
+      }).join(',');
+    });
+
+    const csvContent = '\uFEFF' + csvLines.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const today = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `magic_formula_screening_${state.country || 'KR'}_${today}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
   // ─────────────────────────────────────────────────────────────
   // 12. 초기화 실행
   // ─────────────────────────────────────────────────────────────
@@ -2446,6 +2588,24 @@
     setupPresetBar();
     setupTableEnhancements();
     setupAiChatSubTab();
+    setupQuickStrategyPresets();
+
+    const btnDiagnoseCq = document.getElementById('btnDiagnoseCustomQuant');
+    if (btnDiagnoseCq) {
+      btnDiagnoseCq.addEventListener('click', () => {
+        if (window.QuantAiChat && typeof window.QuantAiChat.diagnose === 'function') {
+          window.QuantAiChat.diagnose('customquant', {
+            subTabsId: 'cqTableSubTabs',
+            aiContainerId: 'cqAiChatContainer'
+          });
+        }
+      });
+    }
+
+    const btnCsvScreening = document.getElementById('cqBtnCsvScreening');
+    if (btnCsvScreening) {
+      btnCsvScreening.addEventListener('click', exportScreeningTableToCSV);
+    }
 
     if (dom.btnRunScreen) {
       dom.btnRunScreen.addEventListener('click', runScreening);

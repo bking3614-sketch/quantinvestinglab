@@ -422,12 +422,13 @@
         </section>
 
         <!-- 핵심 KPI 메트릭 카드 그리드 (CAGR, MDD, 최악의 해 MDD, TR, MAR 등) -->
+        <div class="kpi-diagnose-bar"><button type="button" class="btn-ai-diagnose" id="btnDiagnoseSeasonality">🤖 AI에게 이 결과 진단받기</button></div>
         <section class="metrics-grid">
           <!-- 1. TR (총 누적 수익률) -->
           <div class="metric-card hero-card">
             <div class="card-icon"><i class="fa-solid fa-chart-line"></i></div>
             <div class="metric-body">
-              <span class="card-title">TR (총 누적 수익률)</span>
+              <span class="card-title">TR (총 누적 수익률) <span class="kpi-help" tabindex="0" data-tooltip="투자 기간 전체 동안 원금 대비 누적된 총 순수익률입니다.">?</span></span>
               <div class="val-main text-bull" id="mTrStrat">-</div>
               <div class="comparison-row">
                 <span class="sub-label">Buy & Hold:</span>
@@ -441,7 +442,7 @@
           <div class="metric-card">
             <div class="card-icon"><i class="fa-solid fa-trophy"></i></div>
             <div class="metric-body">
-              <span class="card-title">연평균 CAGR (복리수익률)</span>
+              <span class="card-title">연평균 CAGR (복리수익률) <span class="kpi-help" tabindex="0" data-tooltip="매년 복리로 평균 몇 %씩 자산이 불어났는지 보여주는 지표입니다. 보통 10% 이상이면 양호, 15% 이상이면 매우 우수합니다.">?</span></span>
               <div class="val-main text-bull" id="mCagrStrat">-</div>
               <div class="comparison-row">
                 <span class="sub-label">Buy & Hold:</span>
@@ -455,7 +456,7 @@
           <div class="metric-card alert-card">
             <div class="card-icon"><i class="fa-solid fa-shield-virus"></i></div>
             <div class="metric-body">
-              <span class="card-title">전체 기간 MDD (최대 낙폭)</span>
+              <span class="card-title">전체 기간 MDD (최대 낙폭) <span class="kpi-help" tabindex="0" data-tooltip="고점 대비 최대로 하락했던 폭입니다. 숫자가 작을수록 하락장에서 계좌 방어력이 좋습니다.">?</span></span>
               <div class="val-main text-mdd" id="mMddStrat">-</div>
               <div class="comparison-row">
                 <span class="sub-label">Buy & Hold:</span>
@@ -469,7 +470,7 @@
           <div class="metric-card alert-card">
             <div class="card-icon"><i class="fa-solid fa-skull-crossbones"></i></div>
             <div class="metric-body">
-              <span class="card-title">최악의 해의 MDD</span>
+              <span class="card-title">최악의 해의 MDD <span class="kpi-help" tabindex="0" data-tooltip="백테스트 기간 중 가장 힘들었던 한 해의 최대 하락폭입니다. 최악의 시나리오에서 버틸 수 있는 방어력을 보여줍니다.">?</span></span>
               <div class="val-main text-mdd" id="mWorstMddStrat">-</div>
               <div class="comparison-row">
                 <span class="sub-label">Buy & Hold:</span>
@@ -483,7 +484,7 @@
           <div class="metric-card">
             <div class="card-icon"><i class="fa-solid fa-gauge-high"></i></div>
             <div class="metric-body">
-              <span class="card-title">MAR 비율 (CAGR / |MDD|)</span>
+              <span class="card-title">MAR 비율 (CAGR / |MDD|) <span class="kpi-help" tabindex="0" data-tooltip="최대 낙폭 1%를 감수할 때마다 연평균 몇 %의 수익을 얻었는지 나타냅니다. 1.0 이상이면 위험 대비 효율이 뛰어납니다.">?</span></span>
               <div class="val-main" id="mMarStrat">-</div>
               <div class="comparison-row">
                 <span class="sub-label">Buy & Hold:</span>
@@ -585,7 +586,7 @@
                 ✨ AI 분석
               </button>
             </div>
-            <span class="table-tag">Annual Performance & MDD Breakdown</span>
+            <div class="table-header-actions"><span class="table-tag">Annual Performance & MDD Breakdown</span><button type="button" class="btn-csv-download" id="btnCsvAnnual" title="연도별 상세 성과표 CSV 다운로드">📥 CSV 저장</button></div>
           </div>
           <div id="seasonSubPaneTable">
             <div class="table-responsive">
@@ -868,6 +869,7 @@
           </div>
 
           <!-- 4대 핵심 KPI 카드 (최종 평가금액, CAGR, 최대 낙폭 MDD, MAR Ratio) -->
+          <div class="kpi-diagnose-bar"><button type="button" class="btn-ai-diagnose" id="btnDiagnosePermanent">🤖 AI에게 이 결과 진단받기</button></div>
           <section class="metrics-grid">
             <!-- 1. 최종 자산 평가액 -->
             <div class="metric-card hero-card">
@@ -887,7 +889,7 @@
             <div class="metric-card">
               <div class="card-icon"><i class="fa-solid fa-trophy"></i></div>
               <div class="metric-body">
-                <span class="card-title">연평균 CAGR (복리수익률)</span>
+                <span class="card-title">연평균 CAGR (복리수익률) <span class="kpi-help" tabindex="0" data-tooltip="매년 복리로 평균 몇 %씩 자산이 불어났는지 보여주는 지표입니다. 보통 10% 이상이면 양호, 15% 이상이면 매우 우수합니다.">?</span></span>
                 <div class="val-main text-bull" id="permCagrVal">-</div>
                 <div class="comparison-row">
                   <span class="sub-label">S&P 500:</span>
@@ -901,7 +903,7 @@
             <div class="metric-card alert-card">
               <div class="card-icon"><i class="fa-solid fa-shield-halved"></i></div>
               <div class="metric-body">
-                <span class="card-title">최대 낙폭 (전체 MDD)</span>
+                <span class="card-title">최대 낙폭 (전체 MDD) <span class="kpi-help" tabindex="0" data-tooltip="고점 대비 최대로 하락했던 폭입니다. 숫자가 작을수록 하락장에서 계좌 방어력이 좋습니다.">?</span></span>
                 <div class="val-main text-bull" id="permMddVal">-</div>
                 <div class="comparison-row">
                   <span class="sub-label">S&P 500:</span>
@@ -915,7 +917,7 @@
             <div class="metric-card">
               <div class="card-icon"><i class="fa-solid fa-chart-line"></i></div>
               <div class="metric-body">
-                <span class="card-title">샤프 지수 (Sharpe Ratio)</span>
+                <span class="card-title">샤프 지수 (Sharpe Ratio) <span class="kpi-help" tabindex="0" data-tooltip="위험(변동성) 대비 얼마나 효율적으로 수익을 냈는지 보여주는 지표입니다. 보통 1.0 이상이면 우수, 1.5 이상이면 매우 뛰어납니다.">?</span></span>
                 <div class="val-main" id="permSharpeVal">-</div>
                 <div class="comparison-row">
                   <span class="sub-label">S&P 500:</span>
@@ -929,7 +931,7 @@
             <div class="metric-card">
               <div class="card-icon"><i class="fa-solid fa-gauge-high"></i></div>
               <div class="metric-body">
-                <span class="card-title">MAR 비율 (CAGR / |MDD|)</span>
+                <span class="card-title">MAR 비율 (CAGR / |MDD|) <span class="kpi-help" tabindex="0" data-tooltip="최대 낙폭 1%를 감수할 때마다 연평균 몇 %의 수익을 얻었는지 나타냅니다. 1.0 이상이면 위험 대비 효율이 뛰어납니다.">?</span></span>
                 <div class="val-main" id="permMarVal">-</div>
                 <div class="comparison-row">
                   <span class="sub-label">S&P 500:</span>
@@ -944,7 +946,7 @@
           <section class="table-panel">
             <div class="table-header">
               <h3><i class="fa-solid fa-skull-crossbones text-warning"></i> 역사적 위기 구간별 방어력 분석 (Crisis Stress Test)</h3>
-              <span class="table-tag">1970년대 오일쇼크부터 2022 긴축까지 올웨더 방어 실증</span>
+              <div class="table-header-actions"><span class="table-tag">1970년대 오일쇼크부터 2022 긴축까지 올웨더 방어 실증</span><button type="button" class="btn-csv-download" id="btnCsvPermCrisis" title="위기 구간 방어력 분석표 CSV 다운로드">📥 CSV 저장</button></div>
             </div>
             <div class="table-responsive">
               <table class="quant-table" id="permCrisisTable">
@@ -1274,6 +1276,7 @@
           </div>
 
           <!-- 5대 핵심 KPI 요약 카드 (최종 평가금액, CAGR, 최대 낙폭 Worst MDD, 샤프 지수, MAR Ratio) -->
+          <div class="kpi-diagnose-bar"><button type="button" class="btn-ai-diagnose" id="btnDiagnoseAllWeather">🤖 AI에게 이 결과 진단받기</button></div>
           <section class="metrics-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
             <!-- 1. 최종 자산 평가액 -->
             <div class="metric-card hero-card">
@@ -1293,7 +1296,7 @@
             <div class="metric-card">
               <div class="card-icon"><i class="fa-solid fa-trophy"></i></div>
               <div class="metric-body">
-                <span class="card-title">연평균 수익률 (CAGR)</span>
+                <span class="card-title">연평균 수익률 (CAGR) <span class="kpi-help" tabindex="0" data-tooltip="매년 복리로 평균 몇 %씩 자산이 불어났는지 보여주는 지표입니다. 보통 10% 이상이면 양호, 15% 이상이면 매우 우수합니다.">?</span></span>
                 <div class="val-main text-bull" id="awCagrVal">-</div>
                 <div class="comparison-row">
                   <span class="sub-label">S&P 500:</span>
@@ -1307,7 +1310,7 @@
             <div class="metric-card alert-card">
               <div class="card-icon"><i class="fa-solid fa-shield-halved"></i></div>
               <div class="metric-body">
-                <span class="card-title">최대 낙폭 (Worst MDD)</span>
+                <span class="card-title">최대 낙폭 (Worst MDD) <span class="kpi-help" tabindex="0" data-tooltip="고점 대비 최대로 하락했던 폭입니다. 숫자가 작을수록 하락장에서 계좌 방어력이 좋습니다.">?</span></span>
                 <div class="val-main text-bull" id="awMddVal">-</div>
                 <div class="comparison-row">
                   <span class="sub-label">S&P 500:</span>
@@ -1321,7 +1324,7 @@
             <div class="metric-card">
               <div class="card-icon"><i class="fa-solid fa-chart-line"></i></div>
               <div class="metric-body">
-                <span class="card-title">샤프 지수 (Sharpe Ratio)</span>
+                <span class="card-title">샤프 지수 (Sharpe Ratio) <span class="kpi-help" tabindex="0" data-tooltip="위험(변동성) 대비 얼마나 효율적으로 수익을 냈는지 보여주는 지표입니다. 보통 1.0 이상이면 우수, 1.5 이상이면 매우 뛰어납니다.">?</span></span>
                 <div class="val-main" id="awSharpeVal">-</div>
                 <div class="comparison-row">
                   <span class="sub-label">S&P 500:</span>
@@ -1335,7 +1338,7 @@
             <div class="metric-card">
               <div class="card-icon"><i class="fa-solid fa-gauge-high"></i></div>
               <div class="metric-body">
-                <span class="card-title">MAR 비율 (CAGR / |MDD|)</span>
+                <span class="card-title">MAR 비율 (CAGR / |MDD|) <span class="kpi-help" tabindex="0" data-tooltip="최대 낙폭 1%를 감수할 때마다 연평균 몇 %의 수익을 얻었는지 나타냅니다. 1.0 이상이면 위험 대비 효율이 뛰어납니다.">?</span></span>
                 <div class="val-main" id="awMarVal">-</div>
                 <div class="comparison-row">
                   <span class="sub-label">S&P 500:</span>
@@ -1350,7 +1353,7 @@
           <section class="table-panel">
             <div class="table-header">
               <h3><i class="fa-solid fa-skull-crossbones text-warning"></i> 올웨더 역사적 위기 구간별 방어력 분석 (Crisis Stress Test)</h3>
-              <span class="table-tag">스태그플레이션, 금리인상, 폭락장에서도 살아남는 리스크 패리티</span>
+              <div class="table-header-actions"><span class="table-tag">스태그플레이션, 금리인상, 폭락장에서도 살아남는 리스크 패리티</span><button type="button" class="btn-csv-download" id="btnCsvAwCrisis" title="위기 구간 방어력 분석표 CSV 다운로드">📥 CSV 저장</button></div>
             </div>
             <div class="table-responsive">
               <table class="quant-table" id="awCrisisTable">
@@ -1599,6 +1602,7 @@
         <!-- 우측 메인 결과 대시보드 -->
         <main class="results-dashboard">
           <!-- KPI 5대 핵심 지표 카드 -->
+          <div class="kpi-diagnose-bar"><button type="button" class="btn-ai-diagnose" id="btnDiagnoseDynamic">🤖 AI에게 이 결과 진단받기</button></div>
           <div class="metrics-grid">
             <div class="metric-card primary">
               <div class="metric-header">
@@ -1619,7 +1623,7 @@
 
             <div class="metric-card">
               <div class="metric-header">
-                <span class="metric-title"><i class="fa-solid fa-arrow-trend-up"></i> 연평균 수익률 (CAGR)</span>
+                <span class="metric-title"><i class="fa-solid fa-arrow-trend-up"></i> 연평균 수익률 (CAGR) <span class="kpi-help" tabindex="0" data-tooltip="매년 복리로 평균 몇 %씩 자산이 불어났는지 보여주는 지표입니다. 보통 10% 이상이면 양호, 15% 이상이면 매우 우수합니다.">?</span></span>
                 <span class="metric-tag">복리</span>
               </div>
               <div class="metric-value-box">
@@ -1636,7 +1640,7 @@
 
             <div class="metric-card">
               <div class="metric-header">
-                <span class="metric-title"><i class="fa-solid fa-shield-virus"></i> 최대 낙폭 (Worst MDD)</span>
+                <span class="metric-title"><i class="fa-solid fa-shield-virus"></i> 최대 낙폭 (Worst MDD) <span class="kpi-help" tabindex="0" data-tooltip="고점 대비 최대로 하락했던 폭입니다. 숫자가 작을수록 하락장에서 계좌 방어력이 좋습니다.">?</span></span>
                 <span class="metric-tag">리스크</span>
               </div>
               <div class="metric-value-box">
@@ -1653,7 +1657,7 @@
 
             <div class="metric-card">
               <div class="metric-header">
-                <span class="metric-title"><i class="fa-solid fa-award"></i> 샤프 지수 (Sharpe)</span>
+                <span class="metric-title"><i class="fa-solid fa-award"></i> 샤프 지수 (Sharpe) <span class="kpi-help" tabindex="0" data-tooltip="위험(변동성) 대비 얼마나 효율적으로 수익을 냈는지 보여주는 지표입니다. 보통 1.0 이상이면 우수, 1.5 이상이면 매우 뛰어납니다.">?</span></span>
                 <span class="metric-tag">위험조정</span>
               </div>
               <div class="metric-value-box">
@@ -1669,7 +1673,7 @@
 
             <div class="metric-card">
               <div class="metric-header">
-                <span class="metric-title"><i class="fa-solid fa-calculator"></i> MAR 비율 (CAGR / |MDD|)</span>
+                <span class="metric-title"><i class="fa-solid fa-calculator"></i> MAR 비율 (CAGR / |MDD|) <span class="kpi-help" tabindex="0" data-tooltip="최대 낙폭 1%를 감수할 때마다 연평균 몇 %의 수익을 얻었는지 나타냅니다. 1.0 이상이면 위험 대비 효율이 뛰어납니다.">?</span></span>
                 <span class="metric-tag">효율성</span>
               </div>
               <div class="metric-value-box">
@@ -1748,10 +1752,13 @@
                 </div>
                 <p class="chart-subtitle" style="margin-top: 8px;">각 위기 구간에서 동적 전략이 벤치마크 대비 얼마나 손실을 줄이고 알파(초과수익)를 창출했는지 검증</p>
               </div>
+              <div class="table-header-actions">
+                <button type="button" class="btn-csv-download" id="btnCsvDynCrisis" title="위기 구간 방어력 분석표 CSV 다운로드">📥 CSV 저장</button>
+              </div>
             </div>
             <div id="dynSubPaneTable">
               <div class="crisis-table-container">
-                <table class="crisis-table">
+                <table class="crisis-table" id="dynCrisisTable">
                   <thead>
                     <tr>
                       <th>위기 구간</th>
@@ -1870,6 +1877,27 @@
       <div class="custom-quant-layout">
         <!-- 좌측: 3단계 설정 패널 -->
         <aside class="cq-steps-container">
+          <!-- 원클릭 추천 전략 프리셋 바 -->
+          <div class="cq-quick-presets-card" id="cqQuickPresetsCard">
+            <div class="cq-quick-presets-header">
+              <span><i class="fa-solid fa-bolt text-warning"></i> 원클릭 추천 전략 프리셋</span>
+              <span class="cq-quick-presets-sub">클릭 시 자동 세팅 &amp; 즉시 실행</span>
+            </div>
+            <div class="cq-quick-presets-grid">
+              <button type="button" class="cq-quick-preset-btn" data-preset="value_quality">
+                <span class="cq-qp-title">🛡️ 저평가 우량주 (기본)</span>
+                <span class="cq-qp-desc">저PER + 고ROE + F-Score 7점↑</span>
+              </button>
+              <button type="button" class="cq-quick-preset-btn" data-preset="earnings_momentum">
+                <span class="cq-qp-title">🚀 실적 모멘텀 돌파</span>
+                <span class="cq-qp-desc">12M 모멘텀 + 영업이익 성장 + 저EV/EBIT</span>
+              </button>
+              <button type="button" class="cq-quick-preset-btn" data-preset="dividend_defense">
+                <span class="cq-qp-title">💰 고배당 가치 방어</span>
+                <span class="cq-qp-desc">배당수익률 상위 + 저PBR + 부채비율 안정</span>
+              </button>
+            </div>
+          </div>
           <!-- 1단계: 유니버스 설정 -->
           <div class="cq-step-card" id="cqStepUniverse">
             <div class="cq-step-header">
@@ -2360,16 +2388,26 @@
                 </div>
               </div>
 
-              <div class="cq-grid-2col">
-                <div class="cq-form-group">
-                  <label class="cq-label" for="cqTopN">편입 종목 수</label>
-                  <input type="number" class="cq-input" id="cqTopN" value="20" min="5" max="100">
-                </div>
-                <div class="cq-form-group">
-                  <label class="cq-label" for="cqCostRate">거래비용 (%)</label>
-                  <input type="number" class="cq-input" id="cqCostRate" value="0.2" step="0.05" min="0">
-                </div>
+              <div class="cq-form-group">
+                <label class="cq-label" for="cqTopN">편입 종목 수</label>
+                <input type="number" class="cq-input" id="cqTopN" value="20" min="5" max="100">
               </div>
+
+              <details class="cq-advanced-accordion" id="cqSlippageAccordion">
+                <summary class="cq-accordion-summary">
+                  <span><i class="fa-solid fa-sliders"></i> 세부 슬리피지 / 거래비용 설정</span>
+                  <span class="cq-accordion-hint">기본 0.2%</span>
+                </summary>
+                <div class="cq-accordion-body">
+                  <div class="cq-form-group" style="margin-bottom: 0;">
+                    <label class="cq-label" for="cqCostRate">
+                      <span>편도 거래비용 · 슬리피지 (%)</span>
+                      <span class="cq-label-hint">매수·매도 회전 시 차감</span>
+                    </label>
+                    <input type="number" class="cq-input" id="cqCostRate" value="0.2" step="0.05" min="0">
+                  </div>
+                </div>
+              </details>
 
               <!-- 실행 액션 버튼들 -->
               <div class="cq-action-bar">
@@ -2425,6 +2463,7 @@
           </div>
 
           <!-- KPI 성과 카드 5개 (최종자산, CAGR, MDD, 샤프, MAR) -->
+          <div class="kpi-diagnose-bar"><button type="button" class="btn-ai-diagnose" id="btnDiagnoseCustomQuant">🤖 AI에게 이 결과 진단받기</button></div>
           <div class="cq-kpi-grid">
             <div class="cq-kpi-card">
               <span class="cq-kpi-title">최종 자산</span>
@@ -2432,22 +2471,22 @@
               <span class="cq-kpi-sub" id="cqKpiTotalReturn">누적수익률 0.0%</span>
             </div>
             <div class="cq-kpi-card">
-              <span class="cq-kpi-title">연평균 복리수익률 (CAGR)</span>
+              <span class="cq-kpi-title">연평균 복리수익률 (CAGR) <span class="kpi-help" tabindex="0" data-tooltip="매년 복리로 평균 몇 %씩 자산이 불어났는지 보여주는 지표입니다. 보통 10% 이상이면 양호, 15% 이상이면 매우 우수합니다.">?</span></span>
               <span class="cq-kpi-value positive" id="cqKpiCAGR">0.0%</span>
               <span class="cq-kpi-sub">연율화 기하평균</span>
             </div>
             <div class="cq-kpi-card">
-              <span class="cq-kpi-title">최대 낙폭 (MDD)</span>
+              <span class="cq-kpi-title">최대 낙폭 (MDD) <span class="kpi-help" tabindex="0" data-tooltip="고점 대비 최대로 하락했던 폭입니다. 숫자가 작을수록 하락장에서 계좌 방어력이 좋습니다.">?</span></span>
               <span class="cq-kpi-value negative" id="cqKpiMDD">0.0%</span>
               <span class="cq-kpi-sub">전고점 대비 최대하락</span>
             </div>
             <div class="cq-kpi-card">
-              <span class="cq-kpi-title">샤프 지수 (Sharpe)</span>
+              <span class="cq-kpi-title">샤프 지수 (Sharpe) <span class="kpi-help" tabindex="0" data-tooltip="위험(변동성) 대비 얼마나 효율적으로 수익을 냈는지 보여주는 지표입니다. 보통 1.0 이상이면 우수, 1.5 이상이면 매우 뛰어납니다.">?</span></span>
               <span class="cq-kpi-value" id="cqKpiSharpe">0.00</span>
               <span class="cq-kpi-sub">무위험 대비 초과수익</span>
             </div>
             <div class="cq-kpi-card">
-              <span class="cq-kpi-title">MAR 비율 (CAGR/MDD)</span>
+              <span class="cq-kpi-title">MAR 비율 (CAGR/MDD) <span class="kpi-help" tabindex="0" data-tooltip="최대 낙폭 1%를 감수할 때마다 연평균 몇 %의 수익을 얻었는지 나타냅니다. 1.0 이상이면 위험 대비 효율이 뛰어납니다.">?</span></span>
               <span class="cq-kpi-value" id="cqKpiMAR">0.00</span>
               <span class="cq-kpi-sub">위험 대비 보상 비율</span>
             </div>
@@ -2523,6 +2562,7 @@
                   <span>매수 금액 계산 보기</span>
                 </label>
                 <span class="cq-table-count" id="cqScreeningCount">총 0개 종목 편입</span>
+                <button type="button" class="btn-csv-download" id="cqBtnCsvScreening" title="선정 종목 순위 및 팩터 점수 CSV 다운로드">📥 종목 리스트 CSV</button>
               </div>
             </div>
             <div id="cqSubPaneTable">
@@ -2686,7 +2726,7 @@
           <!-- 4대 핵심 지표 그리드 -->
           <div class="cg-stats-kpi-grid">
             <div class="cg-stats-kpi-box">
-              <span class="cg-stats-kpi-label">승률</span>
+              <span class="cg-stats-kpi-label">승률 <span class="kpi-help" tabindex="0" data-tooltip="전체 매매 또는 시뮬레이션 중 수익으로 마감한 비율입니다. 손익비와 함께 보면 전략의 안정성을 판단할 수 있습니다.">?</span></span>
               <div class="cg-donut-wrap">
                 <svg class="cg-donut-svg" viewBox="0 0 80 80">
                   <circle class="cg-donut-bg" cx="40" cy="40" r="32"></circle>

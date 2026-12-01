@@ -951,6 +951,124 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     el.loadingOverlay.classList.remove('active');
   }
 
+  // ── 공통 UX 헬퍼: 실행 버튼 로딩, 결과 영역 자동 스크롤, KPI 등급 배지, CSV 저장 ──
+  function setRunButtonLoading(btn, isLoading, text = '분석 계산 중...') {
+    if (!btn) return;
+    if (isLoading) {
+      if (!btn.dataset.origHtml) {
+        btn.dataset.origHtml = btn.innerHTML;
+      }
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>${text}</span>`;
+    } else {
+      btn.disabled = false;
+      if (btn.dataset.origHtml) {
+        btn.innerHTML = btn.dataset.origHtml;
+      }
+    }
+  }
+
+  function scrollToResultPanel(selector) {
+    const target = document.querySelector(selector);
+    if (target) {
+      requestAnimationFrame(() => {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  }
+
+  function evaluateKpiGrade(metricType, rawValue) {
+    const val = parseFloat(rawValue);
+    if (Number.isNaN(val)) return null;
+
+    if (metricType === 'cagr') {
+      if (val >= 15) return { label: '매우 우수', cls: 'grade-excellent' };
+      if (val >= 8) return { label: '양호', cls: 'grade-good' };
+      return { label: '변동성 주의', cls: 'grade-caution' };
+    }
+    if (metricType === 'mdd') {
+      const absMdd = Math.abs(val);
+      if (absMdd <= 15) return { label: '매우 우수', cls: 'grade-excellent' };
+      if (absMdd <= 30) return { label: '양호', cls: 'grade-good' };
+      return { label: '변동성 주의', cls: 'grade-caution' };
+    }
+    if (metricType === 'sharpe') {
+      if (val >= 1.5) return { label: '매우 우수', cls: 'grade-excellent' };
+      if (val >= 0.8) return { label: '양호', cls: 'grade-good' };
+      return { label: '변동성 주의', cls: 'grade-caution' };
+    }
+    if (metricType === 'mar') {
+      if (val >= 1.0) return { label: '매우 우수', cls: 'grade-excellent' };
+      if (val >= 0.5) return { label: '양호', cls: 'grade-good' };
+      return { label: '변동성 주의', cls: 'grade-caution' };
+    }
+    if (metricType === 'tr') {
+      if (val >= 200) return { label: '매우 우수', cls: 'grade-excellent' };
+      if (val >= 50) return { label: '양호', cls: 'grade-good' };
+      return { label: '변동성 주의', cls: 'grade-caution' };
+    }
+    return null;
+  }
+
+  window.updateKpiGradeBadge = function (valueEl, metricType, rawValue) {
+    if (!valueEl) return;
+    const card = valueEl.closest('.metric-card, .cq-kpi-card');
+    if (!card) return;
+
+    const grade = evaluateKpiGrade(metricType, rawValue);
+    const header = card.querySelector('.metric-header');
+    let badge = card.querySelector('.kpi-grade-badge');
+
+    if (!grade) {
+      if (badge) badge.remove();
+      return;
+    }
+
+    if (!badge) {
+      badge = document.createElement('span');
+      if (header) {
+        header.appendChild(badge);
+      } else {
+        card.appendChild(badge);
+      }
+    }
+    badge.className = `kpi-grade-badge ${grade.cls}`;
+    badge.textContent = grade.label;
+  };
+
+  function exportTableToCSV(tableSelector, filenamePrefix) {
+    const table = document.querySelector(tableSelector);
+    if (!table) return;
+
+    const rows = Array.from(table.querySelectorAll('tr'));
+    const bodyRows = Array.from(table.querySelectorAll('tbody tr'));
+    if (bodyRows.length === 0 || (bodyRows.length === 1 && bodyRows[0].querySelector('td[colspan]'))) {
+      alert('다운로드할 데이터가 없습니다. 먼저 백테스트를 실행해 주세요.');
+      return;
+    }
+
+    const csvLines = rows.map(row => {
+      const cells = Array.from(row.querySelectorAll('th, td'));
+      return cells.map(cell => {
+        const text = (cell.innerText || cell.textContent || '').replace(/\s+/g, ' ').trim();
+        const escaped = text.replace(/"/g, '""');
+        return `"${escaped}"`;
+      }).join(',');
+    });
+
+    const csvContent = '\uFEFF' + csvLines.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const today = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `${filenamePrefix}_${today}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
   // ── 백테스트 실행 ──
   async function runBacktest() {
     const emptyAsset = state.assets.find(a => !a.ticker || !a.ticker.trim());
@@ -974,6 +1092,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       }
     }
 
+    setRunButtonLoading(el.btnRunBacktest, true, '분석 계산 중...');
     showLoading('계절성 스위칭 백테스트 및 퀀트 지표 연산 중...');
 
     syncLegacyEtfState();
@@ -1006,10 +1125,12 @@ async function pollStatusUntilReady(maxAttempts = 30) {
 
       state.latestResult = data;
       renderDashboard(data);
+      scrollToResultPanel('#tabSeasonality .results-dashboard');
     } catch (err) {
       alert('백테스트 실패: ' + err.message);
     } finally {
       hideLoading();
+      setRunButtonLoading(el.btnRunBacktest, false);
     }
   }
 
@@ -1070,6 +1191,12 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     const alphaVal = strat.final_value - bh.final_value;
     el.mFinalDelta.textContent = `${alphaVal >= 0 ? '+' : ''}${formatKoreanMoney(alphaVal)} (초과 알파)`;
     el.mFinalDelta.style.color = alphaVal >= 0 ? '#34d399' : '#f87171';
+
+    window.updateKpiGradeBadge(el.mTrStrat, 'tr', strat.tr_pct);
+    window.updateKpiGradeBadge(el.mCagrStrat, 'cagr', strat.cagr_pct);
+    window.updateKpiGradeBadge(el.mMddStrat, 'mdd', strat.mdd_pct);
+    window.updateKpiGradeBadge(el.mWorstMddStrat, 'mdd', strat.worst_year_mdd_pct);
+    window.updateKpiGradeBadge(el.mMarStrat, 'mar', strat.mar_ratio);
 
     // 5. 인터랙티브 차트들 렌더링
     renderEquityChart(chart);
@@ -1980,6 +2107,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
 
   // ── 영구 포트폴리오 백테스트 실행 및 렌더링 ──
   async function runPermanentBacktest() {
+    setRunButtonLoading(el.btnRunPermBacktest, true, '분석 계산 중...');
     showLoading('영구 포트폴리오 1970~현재 올웨더 시뮬레이션 연산 중...');
 
     const payload = {
@@ -2009,10 +2137,12 @@ async function pollStatusUntilReady(maxAttempts = 30) {
 
       state.perm.latestResult = data;
       renderPermanentDashboard(data);
+      scrollToResultPanel('#tabPermanent .results-dashboard');
     } catch (err) {
       alert('영구 포트폴리오 백테스트 실패: ' + err.message);
     } finally {
       hideLoading();
+      setRunButtonLoading(el.btnRunPermBacktest, false);
     }
   }
 
@@ -2048,6 +2178,11 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     el.permMarVal.textContent = `${port.mar_ratio}`;
     el.permMarSpy.textContent = `${spy.mar_ratio}`;
     el.permMar6040.textContent = `전통 60/40 MAR: ${f6040.mar_ratio}`;
+
+    window.updateKpiGradeBadge(el.permCagrVal, 'cagr', port.cagr_pct);
+    window.updateKpiGradeBadge(el.permMddVal, 'mdd', port.mdd_pct);
+    window.updateKpiGradeBadge(el.permSharpeVal, 'sharpe', port.sharpe_ratio || port.sharpe);
+    window.updateKpiGradeBadge(el.permMarVal, 'mar', port.mar_ratio);
 
     // 3. 역사적 위기 구간 방어력 테이블
     renderPermCrisisTable(crisis_analysis);
@@ -2523,6 +2658,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
 
   // ── 올웨더 포트폴리오 백테스트 실행 및 렌더링 ──
   async function runAllWeatherBacktest() {
+    setRunButtonLoading(el.btnRunAwBacktest, true, '분석 계산 중...');
     showLoading('레이 달리오 올웨더 1970~현재 사계절 시뮬레이션 연산 중...');
 
     const payload = {
@@ -2553,10 +2689,12 @@ async function pollStatusUntilReady(maxAttempts = 30) {
 
       state.aw.latestResult = data;
       renderAllWeatherDashboard(data);
+      scrollToResultPanel('#tabAllWeather .results-dashboard');
     } catch (err) {
       alert('올웨더 포트폴리오 백테스트 실패: ' + err.message);
     } finally {
       hideLoading();
+      setRunButtonLoading(el.btnRunAwBacktest, false);
     }
   }
 
@@ -2592,6 +2730,11 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     el.awMarVal.textContent = `${port.mar_ratio}`;
     el.awMarSpy.textContent = `${spy.mar_ratio}`;
     el.awMar6040.textContent = `전통 60/40 MAR: ${f6040.mar_ratio}`;
+
+    window.updateKpiGradeBadge(el.awCagrVal, 'cagr', port.cagr_pct);
+    window.updateKpiGradeBadge(el.awMddVal, 'mdd', port.mdd_pct);
+    window.updateKpiGradeBadge(el.awSharpeVal, 'sharpe', port.sharpe_ratio);
+    window.updateKpiGradeBadge(el.awMarVal, 'mar', port.mar_ratio);
 
     // 3. 역사적 위기 구간 방어력 테이블
     renderAwCrisisTable(crisis_analysis);
@@ -3064,6 +3207,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
 
   // 동적 자산 배분 백테스트 실행
   async function runDynamicBacktest() {
+    setRunButtonLoading(el.btnRunDynBacktest, true, '분석 계산 중...');
     showLoading('동적 자산 배분 계량 알고리즘 백테스트 연산 중...');
 
     const strat = el.dynStrategySelect ? el.dynStrategySelect.value : 'BAA';
@@ -3090,17 +3234,19 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       });
 
       const data = await res.json();
-      hideLoading();
 
       if (data.status === 'success') {
         state.dynamic.latestResult = data;
         renderDynamicDashboard(data);
+        scrollToResultPanel('#tabDynamic .results-dashboard');
       } else {
         alert('백테스트 연산 오류: ' + (data.message || '알 수 없는 오류'));
       }
     } catch (e) {
-      hideLoading();
       alert('백테스트 서버 통신 오류가 발생했습니다: ' + e);
+    } finally {
+      hideLoading();
+      setRunButtonLoading(el.btnRunDynBacktest, false);
     }
   }
 
@@ -3128,6 +3274,11 @@ async function pollStatusUntilReady(maxAttempts = 30) {
 
     if (el.dynMarVal) el.dynMarVal.textContent = strat.mar_ratio || '-';
     if (el.dynMarBm) el.dynMarBm.textContent = bm.mar_ratio || '-';
+
+    window.updateKpiGradeBadge(el.dynCagrVal, 'cagr', strat.cagr_pct);
+    window.updateKpiGradeBadge(el.dynMddVal, 'mdd', strat.mdd_pct);
+    window.updateKpiGradeBadge(el.dynSharpeVal, 'sharpe', strat.sharpe_ratio || strat.sharpe);
+    window.updateKpiGradeBadge(el.dynMarVal, 'mar', strat.mar_ratio);
 
     // 2. 라이브 시그널
     if (res.live_signal) {
@@ -3747,6 +3898,23 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         return lines.join('\n');
       }
     });
+    // 원클릭 AI 진단 버튼 바인딩 (탭 1~4)
+    const diagnoseConfigs = [
+      ['btnDiagnoseSeasonality', 'seasonality', 'seasonSubTabs', 'seasonAiChatContainer'],
+      ['btnDiagnosePermanent', 'permanent', null, 'permAiChatContainer'],
+      ['btnDiagnoseAllWeather', 'allweather', null, 'awAiChatContainer'],
+      ['btnDiagnoseDynamic', 'dynamic', 'dynSubTabs', 'dynAiChatContainer']
+    ];
+    diagnoseConfigs.forEach(([btnId, tabKey, subTabsId, aiContainerId]) => {
+      const btn = document.getElementById(btnId);
+      if (btn) {
+        btn.addEventListener('click', () => {
+          if (window.QuantAiChat && typeof window.QuantAiChat.diagnose === 'function') {
+            window.QuantAiChat.diagnose(tabKey, { subTabsId, aiContainerId });
+          }
+        });
+      }
+    });
   }
 
   // ════════════════════════════════════════════════════════════
@@ -4127,5 +4295,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const homeBtn = document.getElementById("tabBtnChecklist");
     if (homeBtn) homeBtn.click();
     window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  // ── 상세 성과표 & 위기 방어력 표 CSV 다운로드 버튼 바인딩 ──
+  const csvBindings = [
+    ['btnCsvAnnual', '#annualTable', 'seasonality_annual_performance'],
+    ['btnCsvPermCrisis', '#permCrisisTable', 'permanent_crisis_analysis'],
+    ['btnCsvAwCrisis', '#awCrisisTable', 'allweather_crisis_analysis'],
+    ['btnCsvDynCrisis', '#dynCrisisTable', 'dynamic_crisis_analysis']
+  ];
+  csvBindings.forEach(([btnId, tableSel, prefix]) => {
+    const btn = document.getElementById(btnId);
+    if (btn) {
+      btn.addEventListener('click', () => exportTableToCSV(tableSel, prefix));
+    }
   });
 });
