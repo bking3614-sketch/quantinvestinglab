@@ -3,10 +3,14 @@ flask-cors>=4.0.0
 yfinance>=0.2.54
 pandas>=2.0.0
 numpy>=1.24.0
-scipy>=1.11.0
 lxml>=5.0.0
 requests>=2.31.0
 beautifulsoup4
 html5lib
-pykrx>=1.0.45
-FinanceDataReader>=0.9.90
+
+# 아래 3개 패키지는 코드 내 try/except로 선택적(Optional) 폴백 처리되며,
+# Vercel 서버리스 250MB 용량 제한 및 uv 의존성 충돌 방지를 위해 배포 목록에서 제외합니다.
+# (로컬 환경에서 필요 시 pip install scipy pykrx finance-datareader 로 별도 설치 가능)
+# scipy>=1.11.0
+# pykrx>=1.0.45
+# finance-datareader>=0.9.90
