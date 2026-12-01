@@ -3194,3 +3194,82 @@ label,
     color: var(--text-primary);
   }
 }
+
+
+/* ========================================================
+   일반 사용자 UI/UX 보완 (부드러운 스크롤, 포커스 링, 맨 위로 버튼, 모바일 터치)
+   ======================================================== */
+html {
+  scroll-behavior: smooth;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-safe);
+  outline-offset: 2px;
+}
+
+.btn-scroll-top {
+  position: fixed;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(17, 24, 39, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  z-index: 900;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: opacity 0.22s ease, transform 0.22s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-scroll-top.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.btn-scroll-top:hover {
+  background: rgba(30, 41, 59, 0.95);
+  border-color: var(--color-safe);
+  color: var(--color-safe);
+}
+
+@media (max-width: 768px) {
+  .btn-scroll-top {
+    right: 14px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: 40px;
+    height: 40px;
+  }
+
+  /* 모바일 터치 타겟 및 테이블 가로 스와이프 편의성 개선 */
+  .form-date-input,
+  .cl-select,
+  .btn-run,
+  .btn-primary {
+    min-height: 40px;
+  }
+
+  .table-wrapper,
+  .comparison-table-wrap,
+  .crisis-table-wrap,
+  .cq-table-wrap,
+  .cg-table-wrap {
+    -webkit-overflow-scrolling: touch;
+  }
+}

@@ -4064,6 +4064,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (targetEl) {
         targetEl.click();
         syncDrawerActiveState(targetId);
+        window.scrollTo({ top: 0, behavior: "smooth" });
       }
       closeDrawer();
     });
@@ -4092,4 +4093,24 @@ document.addEventListener("DOMContentLoaded", () => {
       closeDrawer();
     });
   }
+});
+
+
+// ==============================================================================
+// [UX] 맨 위로 이동 플로팅 버튼 제어
+// ==============================================================================
+document.addEventListener("DOMContentLoaded", () => {
+  const scrollBtn = document.getElementById("btnScrollTop");
+  if (!scrollBtn) return;
+
+  const toggleScrollBtn = () => {
+    scrollBtn.classList.toggle("visible", window.scrollY > 360);
+  };
+
+  window.addEventListener("scroll", toggleScrollBtn, { passive: true });
+  toggleScrollBtn();
+
+  scrollBtn.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
 });
