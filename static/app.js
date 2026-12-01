@@ -3610,7 +3610,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
 
     const sellBadge = document.getElementById('clSellBadge');
     if (sellBadge) {
-      const info = formatChecklistBadge(sellOn, sellItems.length || 5, 'sell');
+      const info = formatChecklistBadge(sellOn, sellItems.length || 7, 'sell');
       sellBadge.textContent = info.text;
       sellBadge.className = `cl-signal-badge ${info.cls}`;
     }
@@ -3979,5 +3979,91 @@ document.addEventListener("DOMContentLoaded", () => {
       subNavBar.style.display = "none";
       btnStrategyGroup.classList.remove("active");
     });
+  });
+});
+
+// ==============================================================================
+// [Mobile Navigation] 좌측 삼선바 드로어 & '>' 아코디언 하위메뉴 제어
+// ==============================================================================
+document.addEventListener("DOMContentLoaded", () => {
+  const menuBtn = document.getElementById("mobileMenuBtn");
+  const drawer = document.getElementById("mobileNavDrawer");
+  const backdrop = document.getElementById("mobileDrawerBackdrop");
+  const closeBtn = document.getElementById("mobileDrawerClose");
+  const strategyGroup = document.getElementById("mobileStrategyGroup");
+  const strategyToggle = document.getElementById("mobileStrategyToggle");
+
+  if (!menuBtn || !drawer || !backdrop) return;
+
+  const tabMap = {
+    checklist: document.getElementById("tabBtnChecklist"),
+    seasonality: document.getElementById("tabBtnSeasonality"),
+    permanent: document.getElementById("tabBtnPermanent"),
+    allweather: document.getElementById("tabBtnAllWeather"),
+    dynamic: document.getElementById("tabBtnDynamic"),
+    customquant: document.getElementById("tabBtnCustomQuant"),
+    chartgame: document.getElementById("tabBtnChartGame"),
+  };
+
+  const strategyTabs = new Set(["seasonality", "permanent", "allweather", "dynamic", "customquant"]);
+
+  function setDrawerOpen(isOpen) {
+    drawer.classList.toggle("open", isOpen);
+    backdrop.classList.toggle("open", isOpen);
+    menuBtn.setAttribute("aria-expanded", String(isOpen));
+    drawer.setAttribute("aria-hidden", String(!isOpen));
+    document.body.style.overflow = isOpen ? "hidden" : "";
+  }
+
+  function syncMobileActive(activeTab) {
+    drawer.querySelectorAll("[data-mobile-tab]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.mobileTab === activeTab);
+    });
+    const isStrat = strategyTabs.has(activeTab);
+    if (strategyToggle) {
+      strategyToggle.classList.toggle("active", isStrat);
+    }
+    if (strategyGroup && isStrat) {
+      strategyGroup.classList.add("expanded");
+      strategyToggle && strategyToggle.setAttribute("aria-expanded", "true");
+    }
+  }
+
+  menuBtn.addEventListener("click", () => {
+    const willOpen = !drawer.classList.contains("open");
+    setDrawerOpen(willOpen);
+  });
+
+  if (closeBtn) closeBtn.addEventListener("click", () => setDrawerOpen(false));
+  backdrop.addEventListener("click", () => setDrawerOpen(false));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && drawer.classList.contains("open")) {
+      setDrawerOpen(false);
+    }
+  });
+
+  if (strategyToggle && strategyGroup) {
+    strategyToggle.addEventListener("click", () => {
+      const expanded = strategyGroup.classList.toggle("expanded");
+      strategyToggle.setAttribute("aria-expanded", String(expanded));
+    });
+  }
+
+  drawer.querySelectorAll("[data-mobile-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tab = btn.dataset.mobileTab;
+      const targetBtn = tabMap[tab];
+      if (targetBtn) {
+        targetBtn.click();
+      }
+      syncMobileActive(tab);
+      setDrawerOpen(false);
+    });
+  });
+
+  // 데스크톱 탭 버튼 클릭 시에도 모바일 드로어 활성 상태 동기화
+  Object.entries(tabMap).forEach(([tab, desktopBtn]) => {
+    if (!desktopBtn) return;
+    desktopBtn.addEventListener("click", () => syncMobileActive(tab));
   });
 });
