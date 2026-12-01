@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "app.py",
+      "use": "@vercel/python",
+      "config": {
+        "includeFiles": [
+          "data_cache.csv"
+        ]
+      }
+    },
+    {
+      "src": "static/**",
+      "use": "@vercel/static"
+    }
+  ],
+  "routes": [
+    {
+      "src": "^/$",
+      "dest": "/static/index.html"
+    },
+    {
+      "src": "^/(style\\.css|app\\.js|auth\\.js|ai_chat\\.css|ai_chat\\.js|chart_game\\.css|chart_game\\.js|custom_quant\\.css|custom_quant\\.js|manifest\\.json|sw\\.js|icon-192\\.png|icon-512\\.png)$",
+      "dest": "/static/$1"
+    },
+    {
+      "src": "/static/(.*)",
+      "dest": "/static/$1"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "app.py"
+    }
+  ]
+}
