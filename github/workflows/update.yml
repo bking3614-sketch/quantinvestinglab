@@ -12,8 +12,13 @@ jobs:
   update-cache:
     runs-on: ubuntu-latest
     steps:
+      - name: Git 심볼릭 링크 비활성화 (보안 권고 반영)
+        run: git config --global core.symlinks false
+
       - name: 코드 불러오기
         uses: actions/checkout@v4
+        with:
+          submodules: false
 
       - name: 파이썬 설치
         uses: actions/setup-python@v5
