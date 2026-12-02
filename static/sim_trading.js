@@ -321,7 +321,7 @@
     if (!state.mainChart) {
       state.mainChart = LightweightCharts.createChart(mainEl, {
         ...commonOpts,
-        width: mainEl.clientWidth || 600,
+        width: getContainerWidth(mainEl),
         height: 360
       });
       state.candleSeries = state.mainChart.addCandlestickSeries({
@@ -336,7 +336,7 @@
     if (volEl && !state.volChart) {
       state.volChart = LightweightCharts.createChart(volEl, {
         ...commonOpts,
-        width: volEl.clientWidth || 600,
+        width: getContainerWidth(volEl),
         height: 96
       });
       state.volSeries = state.volChart.addHistogramSeries({ priceFormat: { type: 'volume' } });
@@ -346,25 +346,34 @@
     if (rsiEl && !state.rsiChart) {
       state.rsiChart = LightweightCharts.createChart(rsiEl, {
         ...commonOpts,
-        width: rsiEl.clientWidth || 600,
+        width: getContainerWidth(rsiEl),
         height: 96
       });
       state.rsiSeries = state.rsiChart.addLineSeries({ color: '#a855f7', lineWidth: 1.5 });
     }
   }
 
+  function getContainerWidth(el) {
+    if (!el) return 0;
+    const w = el.clientWidth || (el.parentElement ? el.parentElement.clientWidth : 0);
+    return w > 0 ? w : Math.max(280, window.innerWidth - 40);
+  }
+
   function resizeCharts() {
     const mainEl = document.getElementById('simMainChart');
     const volEl = document.getElementById('simVolumeChart');
     const rsiEl = document.getElementById('simRsiChart');
-    if (state.mainChart && mainEl && mainEl.clientWidth > 0) {
-      state.mainChart.applyOptions({ width: mainEl.clientWidth });
+    if (state.mainChart && mainEl) {
+      const w = getContainerWidth(mainEl);
+      if (w > 0) state.mainChart.applyOptions({ width: w });
     }
-    if (state.volChart && volEl && volEl.clientWidth > 0) {
-      state.volChart.applyOptions({ width: volEl.clientWidth });
+    if (state.volChart && volEl) {
+      const w = getContainerWidth(volEl);
+      if (w > 0) state.volChart.applyOptions({ width: w });
     }
-    if (state.rsiChart && rsiEl && rsiEl.clientWidth > 0) {
-      state.rsiChart.applyOptions({ width: rsiEl.clientWidth });
+    if (state.rsiChart && rsiEl) {
+      const w = getContainerWidth(rsiEl);
+      if (w > 0) state.rsiChart.applyOptions({ width: w });
     }
   }
 
@@ -1336,6 +1345,15 @@
     }
 
     window.addEventListener('resize', resizeCharts);
+    if (typeof ResizeObserver !== 'undefined') {
+      const stageEl = document.querySelector('#simTradingView .sim-chart-stage');
+      if (stageEl) {
+        const ro = new ResizeObserver(() => {
+          requestAnimationFrame(resizeCharts);
+        });
+        ro.observe(stageEl);
+      }
+    }
     document.querySelectorAll('#simInsightTabs .sim-ptab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const target = btn.getAttribute('data-itab');
