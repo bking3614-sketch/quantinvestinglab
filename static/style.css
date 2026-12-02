@@ -47,7 +47,7 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* 스크롤바 커스텀 */
@@ -2531,8 +2531,50 @@ input[type="range"]::-webkit-slider-thumb:hover {
    모바일(<=768px) 상단 헤더 1줄 압축 (PC >768px 레이아웃 무변경)
    ════════════════════════════════════════════════════════════ */
 @media (max-width: 768px) {
+  html,
+  body {
+    overflow-x: clip !important;
+    max-width: 100% !important;
+  }
+
   .app-container {
     padding-top: 56px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: clip !important;
+  }
+
+  .tab-pane {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: clip !important;
+  }
+
+  .main-layout {
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+  }
+
+  .control-panel {
+    position: static !important;
+    top: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    width: 100% !important;
+    border-right: none !important;
+  }
+
+  .dashboard-display,
+  .results-dashboard {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+    padding: 14px 12px !important;
   }
 
   .top-nav {

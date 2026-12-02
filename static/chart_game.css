@@ -3084,10 +3084,48 @@
     width: 26% !important;
   }
 }
-/* 모든 탭 공통 모바일(<=768px) 최상단 고정 헤더 보장 */
+/* 모든 탭 공통 모바일(<=768px) 최상단 고정 헤더 및 중첩 스크롤/가로 넘침 방지 */
 @media (max-width: 768px) {
+  html,
+  body {
+    overflow-x: clip !important;
+    max-width: 100% !important;
+  }
+
   .app-container {
     padding-top: 56px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: clip !important;
+  }
+
+  .tab-pane,
+  .main-layout,
+  .control-panel,
+  .dashboard-display,
+  .results-dashboard {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .main-layout {
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: auto !important;
+    overflow: visible !important;
+  }
+
+  .control-panel {
+    position: static !important;
+    top: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    width: 100% !important;
+  }
+
+  .dashboard-display,
+  .results-dashboard {
+    overflow: visible !important;
   }
 
   .top-nav {
