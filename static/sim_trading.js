@@ -913,39 +913,157 @@
     updateAccountAndTablesUI();
   }
 
+  let simFinChartInst = null;
+
+  function formatSimFinAmount(val, currency) {
+    if (val === null || val === undefined || isNaN(val)) return '-';
+    const n = Number(val);
+    const abs = Math.abs(n);
+    const sign = n < 0 ? '-' : '';
+    if (currency === 'KRW') {
+      if (abs >= 1e12) return `${sign}${(abs / 1e12).toFixed(2)}조`;
+      if (abs >= 1e8) return `${sign}${Math.round(abs / 1e8).toLocaleString()}억`;
+      return `${sign}${Math.round(abs).toLocaleString()}원`;
+    }
+    if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
+    if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(1)}M`;
+    return `${sign}$${abs.toLocaleString()}`;
+  }
+
   async function loadSimInsights() {
     const sym = state.symbol;
+    const todayStr = new Date().toISOString().slice(0, 10);
     const metaEl = document.getElementById('simInsightMeta');
     const finPane = document.getElementById('simPaneFinancials');
     const newsPane = document.getElementById('simPaneNews');
-    if (metaEl) metaEl.textContent = `${state.name} (${sym}) 기준`;
+    if (metaEl) metaEl.textContent = `${state.name} (${sym}) · 기준일 ${todayStr}`;
 
     const activeTab = document.querySelector('#simInsightTabs .sim-ptab-btn.active')?.getAttribute('data-itab') || 'financials';
 
     if (activeTab === 'financials' && finPane) {
-      finPane.innerHTML = '<div class="sim-insight-empty"><i class="fa-solid fa-spinner fa-spin"></i> 재무제표 조회 중...</div>';
+      finPane.innerHTML = '<div class="sim-insight-empty"><i class="fa-solid fa-spinner fa-spin"></i> 재무제표 공시 데이터 조회 중...</div>';
       try {
-        const r = await fetch(`/api/chart_game/financials?ticker=${encodeURIComponent(sym)}`);
+        const dk = (window.QuantAiChat && typeof window.QuantAiChat.getOpenDartKey === 'function')
+          ? window.QuantAiChat.getOpenDartKey()
+          : (localStorage.getItem('cg_opendart_api_key') || localStorage.getItem('opendart_api_key') || '');
+        const url = `/api/chart_game/financials?ticker=${encodeURIComponent(sym)}&date=${encodeURIComponent(todayStr)}${dk ? `&dart_api_key=${encodeURIComponent(dk)}` : ''}`;
+        const r = await fetch(url);
         const d = await r.json();
-        const rows = d.quarters || d.financials || [];
-        if (!rows || rows.length === 0) {
-          finPane.innerHTML = '<div class="sim-insight-empty">제공되는 분기 재무제표가 없습니다.</div>';
+        const quarters = d.quarters || [];
+        const currency = d.currency || state.currency || 'KRW';
+        const isUs = currency === 'USD' || (d.source && d.source.includes('SEC'));
+
+        const latestTxt = d.latest_quarter ? `최신 실적: ${d.latest_quarter}` : '실적 공시 없음';
+        let srcClass = 'sec';
+        let srcTxt = 'SEC 공시 연동됨';
+        if (!isUs) {
+          if (d.dart_required) {
+            srcClass = 'nodart';
+            srcTxt = 'OpenDART 미등록';
+          } else {
+            srcClass = 'dart';
+            srcTxt = 'OpenDART 연동됨';
+          }
+        }
+
+        const dartBanner = (!isUs && d.dart_required)
+          ? `<div class="sim-dart-warn-bar">
+               <span>OpenDART API 키가 등록되지 않았습니다. (기본 요약 데이터 사용 중)</span>
+               <button type="button" id="simOpenDartPrefBtn" class="sim-dart-pref-btn">🔑 OpenDART 키 설정하기</button>
+             </div>`
+          : '';
+
+        if (!quarters.length) {
+          finPane.innerHTML = `
+            <div class="sim-fin-top-badges">
+              <span class="cg-fin-badge">${latestTxt}</span>
+              <span class="cg-fin-source-badge ${srcClass}">${srcTxt}</span>
+              <span class="sim-fin-date-hint">기준일: ${todayStr}</span>
+            </div>
+            ${dartBanner}
+            <div class="sim-insight-empty">제공되는 분기 재무제표가 없습니다.</div>
+          `;
         } else {
           finPane.innerHTML = `
-            <table class="sim-table">
-              <thead><tr><th>분기</th><th>매출액</th><th>영업이익</th><th>순이익</th></tr></thead>
-              <tbody>
-                ${rows.slice(0, 6).map(q => `
+            <div class="sim-fin-top-badges">
+              <span class="cg-fin-badge">${latestTxt}</span>
+              <span class="cg-fin-source-badge ${srcClass}">${srcTxt}</span>
+              <span class="sim-fin-date-hint">기준일: ${todayStr}</span>
+            </div>
+            ${dartBanner}
+            <div style="height:220px;margin:10px 0 14px;">
+              <canvas id="simFinChartCanvas"></canvas>
+            </div>
+            <div class="sim-table-wrap" style="max-height:none;">
+              <table class="sim-table">
+                <thead>
                   <tr>
-                    <td>${q.period || q.date || '-'}</td>
-                    <td>${q.revenue ?? '-'}</td>
-                    <td>${q.operating_income ?? '-'}</td>
-                    <td>${q.net_income ?? '-'}</td>
+                    <th>분기</th>
+                    <th>매출액</th>
+                    <th>영업이익</th>
+                    <th>당기순이익</th>
+                    <th>영업이익률</th>
+                    <th>순이익률</th>
+                    <th>자산총계</th>
+                    <th>부채총계</th>
                   </tr>
-                `).join('')}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  ${quarters.map(q => `
+                    <tr>
+                      <td><strong>${q.quarter_label || '-'}</strong></td>
+                      <td>${formatSimFinAmount(q.revenue, currency)}</td>
+                      <td>${formatSimFinAmount(q.operating_income, currency)}</td>
+                      <td>${formatSimFinAmount(q.net_income, currency)}</td>
+                      <td>${q.op_margin !== undefined && q.op_margin !== null ? `${Number(q.op_margin).toFixed(1)}%` : '-'}</td>
+                      <td>${q.net_margin !== undefined && q.net_margin !== null ? `${Number(q.net_margin).toFixed(1)}%` : '-'}</td>
+                      <td>${formatSimFinAmount(q.total_assets, currency)}</td>
+                      <td>${formatSimFinAmount(q.total_liabilities, currency)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
           `;
+
+          if (typeof Chart !== 'undefined') {
+            const ctx = document.getElementById('simFinChartCanvas')?.getContext('2d');
+            if (ctx) {
+              if (simFinChartInst) simFinChartInst.destroy();
+              simFinChartInst = new Chart(ctx, {
+                data: {
+                  labels: quarters.map(q => q.quarter_label || ''),
+                  datasets: [
+                    { type: 'bar', label: '매출액', data: quarters.map(q => q.revenue || 0), backgroundColor: '#3b82f6', borderRadius: 4, yAxisID: 'y' },
+                    { type: 'bar', label: '영업이익', data: quarters.map(q => q.operating_income || 0), backgroundColor: '#10b981', borderRadius: 4, yAxisID: 'y' },
+                    { type: 'bar', label: '당기순이익', data: quarters.map(q => q.net_income || 0), backgroundColor: '#a855f7', borderRadius: 4, yAxisID: 'y' },
+                    { type: 'line', label: '영업이익률(%)', data: quarters.map(q => Number(q.op_margin) || 0), borderColor: '#f59e0b', backgroundColor: '#f59e0b', tension: 0.25, yAxisID: 'y1' }
+                  ]
+                },
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+                  scales: {
+                    x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } },
+                    y: { ticks: { color: '#94a3b8', callback: v => formatSimFinAmount(v, currency) }, grid: { color: 'rgba(148,163,184,0.08)' } },
+                    y1: { position: 'right', ticks: { color: '#f59e0b', callback: v => `${v}%` }, grid: { drawOnChartArea: false } }
+                  }
+                }
+              });
+            }
+          }
+        }
+
+        const openDartBtn = document.getElementById('simOpenDartPrefBtn');
+        if (openDartBtn) {
+          openDartBtn.addEventListener('click', () => {
+            if (window.QuantAiChat && typeof window.QuantAiChat.openSettingsModal === 'function') {
+              window.QuantAiChat.openSettingsModal();
+              const dartTab = document.querySelector('#settingsModalTabs .settings-tab-btn[data-settings-tab="dart"]');
+              if (dartTab) dartTab.click();
+            }
+          });
         }
       } catch (e) {
         finPane.innerHTML = '<div class="sim-insight-empty">재무제표를 불러오지 못했습니다.</div>';
@@ -953,24 +1071,50 @@
     }
 
     if (activeTab === 'news' && newsPane) {
-      newsPane.innerHTML = '<div class="sim-insight-empty"><i class="fa-solid fa-spinner fa-spin"></i> 뉴스 및 시황 조회 중...</div>';
+      newsPane.innerHTML = '<div class="sim-insight-empty"><i class="fa-solid fa-spinner fa-spin"></i> 최신 뉴스 및 시황 수집 중...</div>';
       try {
+        const aiCfg = (window.QuantAiChat && typeof window.QuantAiChat.getSettings === 'function')
+          ? window.QuantAiChat.getSettings()
+          : { provider: 'gemini', apiKey: '' };
         const r = await fetch('/api/chart_game/news_summary', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ticker: sym, name: state.name, days: 14 })
+          body: JSON.stringify({
+            ticker: sym,
+            company_name: state.name,
+            current_date: todayStr,
+            days: 30,
+            llm_provider: aiCfg.provider || 'gemini',
+            llm_api_key: aiCfg.apiKey || ''
+          })
         });
         const d = await r.json();
         const articles = d.articles || [];
-        if (articles.length === 0) {
+        const bullets = d.bullets || [];
+        const sentiment = d.sentiment || '중립';
+        const sentCls = sentiment.includes('긍정') || sentiment.includes('호재') ? 'positive'
+          : (sentiment.includes('부정') || sentiment.includes('악재') ? 'negative' : 'neutral');
+
+        if (articles.length === 0 && bullets.length === 0) {
           newsPane.innerHTML = '<div class="sim-insight-empty">최근 관련 뉴스가 없습니다.</div>';
         } else {
-          newsPane.innerHTML = articles.slice(0, 6).map(a => `
-            <div style="padding:7px 0;border-bottom:1px solid rgba(148,163,184,0.1);">
-              <a href="${a.link || '#'}" target="_blank" rel="noopener noreferrer" style="color:#e2e8f0;text-decoration:none;font-weight:600;">${a.title}</a>
-              <div style="font-size:0.72rem;color:#64748b;">${a.source || ''} · ${a.date || ''}</div>
+          newsPane.innerHTML = `
+            <div style="margin-bottom:10px;padding:10px 12px;border-radius:9px;background:rgba(15,23,42,0.7);border:1px solid rgba(148,163,184,0.16);">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+                <span class="cg-sentiment-badge ${sentCls}">${sentiment}</span>
+                <strong style="font-size:0.84rem;color:#f8fafc;">${d.one_liner || `${state.name} 최근 30일 시황 요약`}</strong>
+              </div>
+              ${bullets.length ? `<ul style="padding-left:18px;margin:0;color:#cbd5e1;font-size:0.79rem;">${bullets.map(b => `<li>${b}</li>`).join('')}</ul>` : ''}
             </div>
-          `).join('');
+            <div>
+              ${articles.map(a => `
+                <div style="padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.1);">
+                  <a href="${a.link || '#'}" target="_blank" rel="noopener noreferrer" style="color:#e2e8f0;text-decoration:none;font-weight:600;display:block;margin-bottom:2px;">${a.title}</a>
+                  <div style="font-size:0.72rem;color:#64748b;">${a.source || ''} · ${a.date || ''}</div>
+                </div>
+              `).join('')}
+            </div>
+          `;
         }
       } catch (e) {
         newsPane.innerHTML = '<div class="sim-insight-empty">뉴스를 불러오지 못했습니다.</div>';
@@ -1190,6 +1334,10 @@
         updateAccountAndTablesUI();
         refreshAllHeldPrices();
       }
+    });
+
+    window.addEventListener('opendart-key-updated', () => {
+      if (state.initialized) loadSimInsights();
     });
 
     window.addEventListener('cg-indicator-prefs-updated', () => {

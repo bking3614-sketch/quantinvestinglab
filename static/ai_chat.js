@@ -431,11 +431,58 @@
     };
   }
 
+  const DART_KEYS = ['cg_opendart_api_key', 'opendart_api_key', 'mq_opendart_api_key'];
+
+  function getOpenDartKey() {
+    for (const k of DART_KEYS) {
+      try {
+        const v = (localStorage.getItem(k) || '').trim();
+        if (v) return v;
+      } catch (e) {}
+    }
+    if (window.sbUser && window.sbUser.user_metadata && window.sbUser.user_metadata.opendart_api_key) {
+      return String(window.sbUser.user_metadata.opendart_api_key).trim();
+    }
+    return '';
+  }
+
+  function syncGlobalDartModalUI(keyVal) {
+    const k = keyVal !== undefined ? String(keyVal).trim() : getOpenDartKey();
+    const inp = document.getElementById('globalDartApiKeyInput');
+    const badge = document.getElementById('globalDartStatusBadge');
+    if (inp) inp.value = k;
+    if (badge) {
+      if (k) {
+        badge.textContent = '연동됨 (키 등록 완료)';
+        badge.className = 'dart-status-badge connected';
+      } else {
+        badge.textContent = '미설정 - 기본 요약 데이터 사용';
+        badge.className = 'dart-status-badge disconnected';
+      }
+    }
+  }
+
+  function setOpenDartKey(rawKey, syncRemote = true) {
+    const key = String(rawKey || '').trim();
+    DART_KEYS.forEach(k => {
+      try {
+        if (key) localStorage.setItem(k, key);
+        else localStorage.removeItem(k);
+      } catch (e) {}
+    });
+    syncGlobalDartModalUI(key);
+    window.dispatchEvent(new CustomEvent('opendart-key-updated', { detail: { apiKey: key } }));
+    if (syncRemote && window.sbClient && window.sbUser && window.sbClient.auth && typeof window.sbClient.auth.updateUser === 'function') {
+      window.sbClient.auth.updateUser({ data: { opendart_api_key: key || null } }).catch(() => {});
+    }
+  }
+
   function openSettingsModal() {
     const modal = document.getElementById('aiSettingsModal');
     if (!modal) return;
     syncModalFields();
     applyCgPrefsToInputs(loadCgIndicatorPrefs());
+    syncGlobalDartModalUI();
     const nickInp = document.getElementById('userNicknameInput');
     if (nickInp) {
       let savedNick = '';
@@ -521,6 +568,7 @@
     // 환경설정 모달 탭 전환 (AI API 설정 <-> 차트게임 지표 설정)
     const tabBtns = modal.querySelectorAll('.settings-tab-btn');
     const paneAi = document.getElementById('settingsPaneAi');
+    const paneDart = document.getElementById('settingsPaneDart');
     const paneCg = document.getElementById('settingsPaneCg');
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {
@@ -531,8 +579,55 @@
           b.setAttribute('aria-selected', String(active));
         });
         if (paneAi) paneAi.style.display = target === 'ai' ? 'block' : 'none';
+        if (paneDart) paneDart.style.display = target === 'dart' ? 'block' : 'none';
         if (paneCg) paneCg.style.display = target === 'cg' ? 'block' : 'none';
       });
+    });
+
+    const dartEyeBtn = document.getElementById('globalDartToggleVisBtn');
+    const dartInp = document.getElementById('globalDartApiKeyInput');
+    const dartSaveBtn = document.getElementById('globalDartSaveBtn');
+    const dartDelBtn = document.getElementById('globalDartDeleteBtn');
+
+    if (dartEyeBtn && dartInp) {
+      dartEyeBtn.addEventListener('click', () => {
+        const isPwd = dartInp.type === 'password';
+        dartInp.type = isPwd ? 'text' : 'password';
+        dartEyeBtn.innerHTML = isPwd ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
+      });
+    }
+
+    if (dartSaveBtn && dartInp) {
+      dartSaveBtn.addEventListener('click', () => {
+        const val = dartInp.value.trim();
+        if (!val) {
+          alert('OpenDART API 인증키를 입력해 주세요.');
+          return;
+        }
+        setOpenDartKey(val, true);
+        alert('OpenDART API 키가 저장되어 전체 서비스에 즉시 연동됩니다.');
+      });
+    }
+
+    if (dartDelBtn) {
+      dartDelBtn.addEventListener('click', () => {
+        if (confirm('등록된 OpenDART API 인증키를 삭제하시겠습니까?')) {
+          setOpenDartKey('', true);
+          alert('OpenDART API 키가 삭제되었습니다.');
+        }
+      });
+    }
+
+    window.addEventListener('sb-auth-changed', () => {
+      const k = getOpenDartKey();
+      if (k) {
+        DART_KEYS.forEach(dk => { try { localStorage.setItem(dk, k); } catch (e) {} });
+      }
+      syncGlobalDartModalUI(k);
+    });
+
+    window.addEventListener('opendart-key-updated', (e) => {
+      syncGlobalDartModalUI(e && e.detail ? e.detail.apiKey : undefined);
     });
 
     const cgResetBtn = document.getElementById('cgPrefResetBtn');
@@ -822,7 +917,9 @@
     diagnose,
     openSettingsModal,
     closeSettingsModal,
-    getSettings: loadSettings
+    getSettings: loadSettings,
+    getOpenDartKey,
+    setOpenDartKey
   };
 
   if (document.readyState === 'loading') {

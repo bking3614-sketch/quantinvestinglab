@@ -1904,7 +1904,14 @@
           alert('OpenDART API 인증키를 입력해 주세요.');
           return;
         }
-        localStorage.setItem('cg_opendart_api_key', val);
+        if (window.QuantAiChat && typeof window.QuantAiChat.setOpenDartKey === 'function') {
+          window.QuantAiChat.setOpenDartKey(val, true);
+        } else {
+          localStorage.setItem('cg_opendart_api_key', val);
+          localStorage.setItem('opendart_api_key', val);
+          localStorage.setItem('mq_opendart_api_key', val);
+          window.dispatchEvent(new CustomEvent('opendart-key-updated', { detail: { apiKey: val } }));
+        }
         alert('OpenDART 인증키가 등록되었습니다. 실제 공시 데이터를 조회합니다.');
         if (dom.dartApiCard) dom.dartApiCard.style.display = 'none';
         loadFinancialsData(true);
@@ -1914,7 +1921,14 @@
     if (dom.btnDeleteDartKey) {
       dom.btnDeleteDartKey.addEventListener('click', () => {
         if (confirm('등록된 OpenDART API 인증키를 삭제하시겠습니까?')) {
-          localStorage.removeItem('cg_opendart_api_key');
+          if (window.QuantAiChat && typeof window.QuantAiChat.setOpenDartKey === 'function') {
+            window.QuantAiChat.setOpenDartKey('', true);
+          } else {
+            localStorage.removeItem('cg_opendart_api_key');
+            localStorage.removeItem('opendart_api_key');
+            localStorage.removeItem('mq_opendart_api_key');
+            window.dispatchEvent(new CustomEvent('opendart-key-updated', { detail: { apiKey: '' } }));
+          }
           if (dom.dartApiKeyInput) dom.dartApiKeyInput.value = '';
           alert('OpenDART 인증키가 삭제되었습니다.');
           loadFinancialsData(true);
@@ -1923,6 +1937,14 @@
     }
 
     // 키보드 단축키: input에 포커스되지 않은 경우 작동
+    window.addEventListener('opendart-key-updated', (e) => {
+      const k = e && e.detail ? (e.detail.apiKey || '') : (localStorage.getItem('cg_opendart_api_key') || '');
+      if (dom.dartApiKeyInput) dom.dartApiKeyInput.value = k;
+      if (state.initialized && state.tickerInfo && state.tickerInfo.ticker && typeof loadFinancialsData === 'function') {
+        loadFinancialsData(true);
+      }
+    });
+
     window.addEventListener('keydown', e => {
       // 1) 입력 요소에 포커스된 경우 단축키 동작 전면 차단
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
