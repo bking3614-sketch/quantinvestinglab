@@ -1201,9 +1201,106 @@
     }
   }
 
+  const CG_PREFS_KEY = 'cg_indicator_prefs_v1';
+
+  function loadSavedIndicatorPrefs() {
+    let raw = null;
+    try {
+      const str = localStorage.getItem(CG_PREFS_KEY);
+      if (str) raw = JSON.parse(str);
+    } catch (e) {}
+
+    if (!raw && window.sbUser && window.sbUser.user_metadata && window.sbUser.user_metadata.cg_indicator_prefs) {
+      raw = window.sbUser.user_metadata.cg_indicator_prefs;
+    }
+    return (raw && typeof raw === 'object') ? raw : null;
+  }
+
+  function applyIndicatorPrefsToState(prefs) {
+    if (!prefs || typeof prefs !== 'object') return;
+    const en = prefs.enabled || {};
+    if (en.ma !== undefined) state.indicators.ma.on = !!en.ma;
+    if (en.env !== undefined) state.indicators.env.on = !!en.env;
+    if (en.st !== undefined) state.indicators.st.on = !!en.st;
+    if (en.ichimoku !== undefined) state.indicators.ichimoku.on = !!en.ichimoku;
+    if (en.rsi !== undefined) state.indicators.rsi.on = !!en.rsi;
+    if (en.vol !== undefined) state.indicators.vol.on = !!en.vol;
+
+    if (Array.isArray(prefs.maPeriods)) {
+      prefs.maPeriods.slice(0, 4).forEach((p, idx) => {
+        const val = parseInt(p, 10);
+        if (!isNaN(val) && val > 0 && state.indicators.ma.lines[idx]) {
+          state.indicators.ma.lines[idx].period = val;
+        }
+      });
+    }
+
+    if (prefs.rsiPeriod !== undefined) {
+      const r = parseInt(prefs.rsiPeriod, 10);
+      if (!isNaN(r) && r > 1) state.indicators.rsi.period = r;
+    }
+    if (prefs.stPeriod !== undefined) {
+      const sp = parseInt(prefs.stPeriod, 10);
+      if (!isNaN(sp) && sp > 1) state.indicators.st.period = sp;
+    }
+    if (prefs.stMult !== undefined) {
+      const sm = parseFloat(prefs.stMult);
+      if (!isNaN(sm) && sm > 0) state.indicators.st.multiplier = sm;
+    }
+    if (prefs.envPeriod !== undefined) {
+      const ep = parseInt(prefs.envPeriod, 10);
+      if (!isNaN(ep) && ep > 1) state.indicators.env.period = ep;
+    }
+    if (prefs.envDev !== undefined) {
+      const ed = parseFloat(prefs.envDev);
+      if (!isNaN(ed) && ed > 0) state.indicators.env.ratio = ed;
+    }
+  }
+
+  function syncIndicatorToolbarAndPanes() {
+    if (dom.toolMa) dom.toolMa.classList.toggle('active', state.indicators.ma.on);
+    if (dom.toolEnv) dom.toolEnv.classList.toggle('active', state.indicators.env.on);
+    if (dom.toolSt) dom.toolSt.classList.toggle('active', state.indicators.st.on);
+    if (dom.toolIchimoku) dom.toolIchimoku.classList.toggle('active', state.indicators.ichimoku.on);
+    if (dom.toolRsi) dom.toolRsi.classList.toggle('active', state.indicators.rsi.on);
+    if (dom.toolVol) dom.toolVol.classList.toggle('active', state.indicators.vol.on);
+
+    if (dom.rsiPane) dom.rsiPane.style.display = state.indicators.rsi.on ? '' : 'none';
+    if (dom.volumePane) dom.volumePane.style.display = state.indicators.vol.on ? '' : 'none';
+    if (typeof updateTimeScaleVisibility === 'function') updateTimeScaleVisibility();
+    if (typeof handleResize === 'function') handleResize();
+  }
+
+  function saveCurrentIndicatorsToPrefs() {
+    const prefs = {
+      enabled: {
+        ma: !!state.indicators.ma.on,
+        env: !!state.indicators.env.on,
+        st: !!state.indicators.st.on,
+        ichimoku: !!state.indicators.ichimoku.on,
+        rsi: !!state.indicators.rsi.on,
+        vol: !!state.indicators.vol.on
+      },
+      maPeriods: state.indicators.ma.lines.slice(0, 4).map(l => Number(l.period) || 20),
+      rsiPeriod: Number(state.indicators.rsi.period) || 14,
+      stPeriod: Number(state.indicators.st.period) || 10,
+      stMult: Number(state.indicators.st.multiplier) || 3.0,
+      envPeriod: Number(state.indicators.env.period) || 20,
+      envDev: Number(state.indicators.env.ratio) || 20
+    };
+    try {
+      localStorage.setItem(CG_PREFS_KEY, JSON.stringify(prefs));
+    } catch (e) {}
+    if (window.sbClient && window.sbUser && window.sbClient.auth && typeof window.sbClient.auth.updateUser === 'function') {
+      window.sbClient.auth.updateUser({ data: { cg_indicator_prefs: prefs } }).catch(() => {});
+    }
+  }
+
   async function startNewGame(targetTicker) {
     initDom();
+    applyIndicatorPrefsToState(loadSavedIndicatorPrefs());
     setupCharts();
+    syncIndicatorToolbarAndPanes();
 
     let tickerVal = targetTicker;
     if (!tickerVal) {
@@ -1765,6 +1862,7 @@
     if (dom.volumePane) dom.volumePane.style.display = state.indicators.vol.on ? '' : 'none';
     updateTimeScaleVisibility();
     handleResize();
+    saveCurrentIndicatorsToPrefs();
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -2404,6 +2502,8 @@
     }
 
     init();
+    applyIndicatorPrefsToState(loadSavedIndicatorPrefs());
+    syncIndicatorToolbarAndPanes();
     await fetchCareerProfileFromDB();
     updateLobbyCareerUI();
   }
@@ -2413,11 +2513,24 @@
     handleAuthUserReady(user);
   });
 
+  window.addEventListener('cg-indicator-prefs-updated', (e) => {
+    const prefs = (e && e.detail) ? e.detail : loadSavedIndicatorPrefs();
+    applyIndicatorPrefsToState(prefs);
+    if (state.initialized) {
+      syncIndicatorToolbarAndPanes();
+      if (Array.isArray(state.candles) && state.candles.length > 0 && typeof renderChart === 'function') {
+        renderChart();
+      }
+    }
+  });
+
   function init() {
     if (state.initialized) return;
     initDom();
+    applyIndicatorPrefsToState(loadSavedIndicatorPrefs());
     setupEventListeners();
     setupLobbyAndCareerListeners();
+    syncIndicatorToolbarAndPanes();
     loadTickerDatalist();
     loadApiSettings();
     updateLobbyCareerUI();
