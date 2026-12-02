@@ -4131,83 +4131,122 @@ async function pollStatusUntilReady(maxAttempts = 30) {
 });
 
 // ==============================================================================
-// [Navigation] 3대 메인 탭(HOME / 전략 / 차트게임) & 전략 서브바 제어
+// [Navigation] 3대 메인 탭(HOME / 전략 / 놀이터) & 하위 서브바 제어
 // ==============================================================================
 document.addEventListener("DOMContentLoaded", () => {
   const btnHome = document.getElementById("tabBtnChecklist");
   const btnStrategyGroup = document.getElementById("tabBtnStrategyGroup");
-  const btnChartGame = document.getElementById("tabBtnChartGame");
-  const btnSimTrading = document.getElementById("tabBtnSimTrading");
+  const btnPlaygroundGroup = document.getElementById("tabBtnPlaygroundGroup");
   const subNavBar = document.getElementById("strategySubNavBar");
-  const subBtns = document.querySelectorAll(".strategy-sub-btn");
+  const pgSubNavBar = document.getElementById("playgroundSubNavBar");
+  const strategySubBtns = document.querySelectorAll("#strategySubNavBar .strategy-sub-btn");
+  const playgroundSubBtns = document.querySelectorAll("#playgroundSubNavBar .playground-sub-btn");
 
   let lastStrategyBtn = document.getElementById("tabBtnSeasonality");
+  let lastPlaygroundBtn = document.getElementById("tabBtnChartGame");
 
   if (!btnStrategyGroup || !subNavBar) return;
 
+  function setActiveMainGroup(group) {
+    if (btnHome) btnHome.classList.toggle("active", group === "home");
+    if (btnStrategyGroup) btnStrategyGroup.classList.toggle("active", group === "strategy");
+    if (btnPlaygroundGroup) btnPlaygroundGroup.classList.toggle("active", group === "playground");
+  }
+
+  function restoreActiveSubNav() {
+    if (btnStrategyGroup.classList.contains("active")) {
+      subNavBar.style.display = "block";
+      if (pgSubNavBar) pgSubNavBar.style.display = "none";
+    } else if (btnPlaygroundGroup && btnPlaygroundGroup.classList.contains("active")) {
+      subNavBar.style.display = "none";
+      if (pgSubNavBar) pgSubNavBar.style.display = "block";
+    } else {
+      subNavBar.style.display = "none";
+      if (pgSubNavBar) pgSubNavBar.style.display = "none";
+    }
+  }
+
   // 1) [전략 (STRATEGY)] 메인 버튼 클릭 시
   btnStrategyGroup.addEventListener("click", () => {
-    subNavBar.style.display = "block";
-
-    // 메인 탭 활성 표시를 [전략]으로 변경
-    [btnHome, btnChartGame, btnSimTrading].forEach((b) => b && b.classList.remove("active"));
-    btnStrategyGroup.classList.add("active");
-
-    // 가장 최근 선택했던 전략(기본: My Quant Investing Labs) 실행
-    if (lastStrategyBtn) {
-      lastStrategyBtn.click();
-    }
+    setActiveMainGroup("strategy");
+    restoreActiveSubNav();
+    if (lastStrategyBtn) lastStrategyBtn.click();
   });
 
-  // 2) 하위 5개 전략 버튼 클릭 시
-  subBtns.forEach((btn) => {
+  // 2) [놀이터] 메인 버튼 클릭 시
+  if (btnPlaygroundGroup && pgSubNavBar) {
+    btnPlaygroundGroup.addEventListener("click", () => {
+      setActiveMainGroup("playground");
+      restoreActiveSubNav();
+      if (lastPlaygroundBtn) lastPlaygroundBtn.click();
+    });
+  }
+
+  // 3) [전략] 하위 5개 버튼 클릭 시
+  strategySubBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       lastStrategyBtn = btn;
-      subNavBar.style.display = "block";
-
-      [btnHome, btnChartGame, btnSimTrading].forEach((b) => b && b.classList.remove("active"));
-      btnStrategyGroup.classList.add("active");
-
-      subBtns.forEach((sb) => sb.classList.remove("active"));
+      setActiveMainGroup("strategy");
+      restoreActiveSubNav();
+      strategySubBtns.forEach((sb) => sb.classList.remove("active"));
       btn.classList.add("active");
     });
   });
 
-  // 3) [HOME] 또는 [차트게임] 클릭 시 전략 서브바 닫기
-  [btnHome, btnChartGame, btnSimTrading].forEach((mainBtn) => {
-    if (!mainBtn) return;
-    mainBtn.addEventListener("click", () => {
-      subNavBar.style.display = "none";
-      btnStrategyGroup.classList.remove("active");
+  // 4) [놀이터] 하위 2개 버튼 클릭 시
+  playgroundSubBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      lastPlaygroundBtn = btn;
+      setActiveMainGroup("playground");
+      restoreActiveSubNav();
+      playgroundSubBtns.forEach((pb) => pb.classList.remove("active"));
+      btn.classList.add("active");
     });
   });
 
-  // 4) PC 화면(> 768px)에서 [전략 (STRATEGY)] 마우스 호버 시 하위 메뉴 자동 표시
-  let hoverCloseTimer = null;
+  // 5) [HOME] 클릭 시 모든 서브바 닫기
+  if (btnHome) {
+    btnHome.addEventListener("click", () => {
+      setActiveMainGroup("home");
+      restoreActiveSubNav();
+    });
+  }
 
-  function openSubNavOnHover() {
+  // 6) PC 화면(> 768px)에서 [전략] 및 [놀이터] 호버 시 각 하위 메뉴 바 표시
+  let hoverTimer = null;
+
+  function showHoverBar(group) {
     if (window.innerWidth <= 768) return;
-    if (hoverCloseTimer) {
-      clearTimeout(hoverCloseTimer);
-      hoverCloseTimer = null;
+    if (hoverTimer) {
+      clearTimeout(hoverTimer);
+      hoverTimer = null;
     }
-    subNavBar.style.display = "block";
+    if (group === "strategy") {
+      subNavBar.style.display = "block";
+      if (pgSubNavBar) pgSubNavBar.style.display = "none";
+    } else if (group === "playground" && pgSubNavBar) {
+      subNavBar.style.display = "none";
+      pgSubNavBar.style.display = "block";
+    }
   }
 
-  function scheduleSubNavClose() {
+  function scheduleHoverRestore() {
     if (window.innerWidth <= 768) return;
-    if (hoverCloseTimer) clearTimeout(hoverCloseTimer);
-    hoverCloseTimer = setTimeout(() => {
-      if (!btnStrategyGroup.classList.contains("active")) {
-        subNavBar.style.display = "none";
-      }
-    }, 180);
+    if (hoverTimer) clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(restoreActiveSubNav, 200);
   }
 
-  btnStrategyGroup.addEventListener("mouseenter", openSubNavOnHover);
-  btnStrategyGroup.addEventListener("mouseleave", scheduleSubNavClose);
-  subNavBar.addEventListener("mouseenter", openSubNavOnHover);
-  subNavBar.addEventListener("mouseleave", scheduleSubNavClose);
+  btnStrategyGroup.addEventListener("mouseenter", () => showHoverBar("strategy"));
+  btnStrategyGroup.addEventListener("mouseleave", scheduleHoverRestore);
+  subNavBar.addEventListener("mouseenter", () => showHoverBar("strategy"));
+  subNavBar.addEventListener("mouseleave", scheduleHoverRestore);
+
+  if (btnPlaygroundGroup && pgSubNavBar) {
+    btnPlaygroundGroup.addEventListener("mouseenter", () => showHoverBar("playground"));
+    btnPlaygroundGroup.addEventListener("mouseleave", scheduleHoverRestore);
+    pgSubNavBar.addEventListener("mouseenter", () => showHoverBar("playground"));
+    pgSubNavBar.addEventListener("mouseleave", scheduleHoverRestore);
+  }
 });
 
 // ==============================================================================
@@ -4220,6 +4259,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const closeBtn = document.getElementById("mobileDrawerCloseBtn");
   const strategyGroup = document.getElementById("mobileStrategyGroup");
   const strategyAccBtn = document.getElementById("mobileStrategyAccordionBtn");
+  const playgroundGroup = document.getElementById("mobilePlaygroundGroup");
+  const playgroundAccBtn = document.getElementById("mobilePlaygroundAccordionBtn");
   const mobileRefreshBtn = document.getElementById("mobileRefreshDataBtn");
   const targetTabButtons = drawer ? drawer.querySelectorAll("[data-target-tab]") : [];
 
@@ -4263,6 +4304,15 @@ document.addEventListener("DOMContentLoaded", () => {
       strategyGroup.classList.add("expanded");
       if (strategyAccBtn) strategyAccBtn.setAttribute("aria-expanded", "true");
     }
+
+    const isPlaygroundSub = ["tabBtnChartGame", "tabBtnSimTrading"].includes(activeTabId);
+    if (playgroundAccBtn) {
+      playgroundAccBtn.classList.toggle("active", isPlaygroundSub);
+    }
+    if (isPlaygroundSub && playgroundGroup && !playgroundGroup.classList.contains("expanded")) {
+      playgroundGroup.classList.add("expanded");
+      if (playgroundAccBtn) playgroundAccBtn.setAttribute("aria-expanded", "true");
+    }
   }
 
   menuBtn.addEventListener("click", openDrawer);
@@ -4284,6 +4334,14 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  if (playgroundAccBtn && playgroundGroup) {
+    playgroundAccBtn.addEventListener("click", () => {
+      const willExpand = !playgroundGroup.classList.contains("expanded");
+      playgroundGroup.classList.toggle("expanded", willExpand);
+      playgroundAccBtn.setAttribute("aria-expanded", willExpand ? "true" : "false");
+    });
+  }
+
   // 드로어 메뉴 항목 클릭 시 기존 탭 버튼 클릭 위임 후 드로어 닫기
   targetTabButtons.forEach((item) => {
     item.addEventListener("click", () => {
@@ -4302,6 +4360,7 @@ document.addEventListener("DOMContentLoaded", () => {
   [
     "tabBtnChecklist",
     "tabBtnChartGame",
+    "tabBtnSimTrading",
     "tabBtnSeasonality",
     "tabBtnPermanent",
     "tabBtnAllWeather",

@@ -116,19 +116,28 @@
         </div>
       </div>
 
-      <button type="button" class="mobile-nav-item" data-target-tab="tabBtnChartGame">
-        <span class="mobile-nav-left">
-          <i class="fa-solid fa-gamepad"></i>
-          <span>차트게임</span>
-        </span>
-      </button>
+      <div class="mobile-nav-group" id="mobilePlaygroundGroup">
+        <button type="button" class="mobile-nav-item mobile-nav-accordion" id="mobilePlaygroundAccordionBtn" aria-expanded="false" aria-controls="mobilePlaygroundSubmenu">
+          <span class="mobile-nav-left">
+            <i class="fa-solid fa-gamepad"></i>
+            <span>놀이터</span>
+          </span>
+          <i class="fa-solid fa-chevron-right mobile-nav-chevron" aria-hidden="true"></i>
+        </button>
 
-      <button type="button" class="mobile-nav-item" data-target-tab="tabBtnSimTrading">
-        <span class="mobile-nav-left">
-          <i class="fa-solid fa-arrow-trend-up"></i>
-          <span>모의 시뮬레이션</span>
-        </span>
-      </button>
+        <div class="mobile-submenu" id="mobilePlaygroundSubmenu">
+          <div class="mobile-submenu-inner">
+            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnChartGame">
+              <i class="fa-solid fa-gamepad"></i>
+              <span>차트게임</span>
+            </button>
+            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnSimTrading">
+              <i class="fa-solid fa-arrow-trend-up"></i>
+              <span>모의 시뮬레이션</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </nav>
 
     <div class="mobile-drawer-footer">
@@ -172,14 +181,10 @@
           <i class="fa-solid fa-chevron-down" style="font-size: 0.72rem; margin-left: 4px; opacity: 0.8;"></i>
         </button>
 
-        <button type="button" class="tab-btn" id="tabBtnChartGame" data-tab="chartgame">
+        <button type="button" class="tab-btn" id="tabBtnPlaygroundGroup">
           <i class="fa-solid fa-gamepad"></i>
-          <span>차트게임</span>
-        </button>
-
-        <button type="button" class="tab-btn" id="tabBtnSimTrading" data-tab="simtrading">
-          <i class="fa-solid fa-arrow-trend-up"></i>
-          <span>모의 시뮬레이션</span>
+          <span>놀이터</span>
+          <i class="fa-solid fa-chevron-down" style="font-size: 0.72rem; margin-left: 4px; opacity: 0.8;"></i>
         </button>
       </nav>
 
@@ -245,6 +250,19 @@
         <button type="button" class="tab-btn strategy-sub-btn" id="tabBtnCustomQuant" data-tab="customquant">
           <i class="fa-solid fa-wand-magic-sparkles"></i>
           <span>마법공식</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 🌟 [놀이터] 하위 2대 실전 트레이딩 서브 네비게이션 바 🌟 -->
+    <div class="strategy-sub-nav-bar" id="playgroundSubNavBar" style="display: none;">
+      <div class="strategy-sub-nav-inner">
+        <span class="strategy-sub-label"><i class="fa-solid fa-gamepad"></i> 실전 트레이딩 놀이터:</span>
+        <button type="button" class="tab-btn strategy-sub-btn playground-sub-btn active" id="tabBtnChartGame" data-tab="chartgame">
+          <span>🎮 차트게임</span>
+        </button>
+        <button type="button" class="tab-btn strategy-sub-btn playground-sub-btn" id="tabBtnSimTrading" data-tab="simtrading">
+          <span>📈 모의 시뮬레이션</span>
         </button>
       </div>
     </div>
