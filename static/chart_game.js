@@ -841,9 +841,22 @@
       const up = mid.map(m => ({ time: m.time, value: m.value * (1 + ratio) }));
       const dn = mid.map(m => ({ time: m.time, value: m.value * (1 - ratio) }));
 
-      if (state.indicators.env.upperColor) state.indicatorSeries.env_up.applyOptions({ color: state.indicators.env.upperColor });
-      if (state.indicators.env.midColor) state.indicatorSeries.env_mid.applyOptions({ color: state.indicators.env.midColor });
-      if (state.indicators.env.lowerColor) state.indicatorSeries.env_dn.applyOptions({ color: state.indicators.env.lowerColor });
+      const styleToLine = (st) => st === 'dashed' ? 2 : (st === 'dotted' ? 1 : 0);
+      state.indicatorSeries.env_up.applyOptions({
+        color: state.indicators.env.upperColor || '#ef4444',
+        lineStyle: styleToLine(state.indicators.env.upperStyle),
+        lineWidth: Number(state.indicators.env.upperWidth) || 1.5
+      });
+      state.indicatorSeries.env_mid.applyOptions({
+        color: state.indicators.env.midColor || '#f59e0b',
+        lineStyle: styleToLine(state.indicators.env.midStyle),
+        lineWidth: Number(state.indicators.env.midWidth) || 1.5
+      });
+      state.indicatorSeries.env_dn.applyOptions({
+        color: state.indicators.env.lowerColor || '#3b82f6',
+        lineStyle: styleToLine(state.indicators.env.lowerStyle),
+        lineWidth: Number(state.indicators.env.lowerWidth) || 1.5
+      });
       state.indicatorSeries.env_up.setData(state.indicators.env.showUpper ? up : []);
       state.indicatorSeries.env_mid.setData(state.indicators.env.showMid ? mid : []);
       state.indicatorSeries.env_dn.setData(state.indicators.env.showLower ? dn : []);
@@ -1279,13 +1292,23 @@
       if (!isNaN(r) && r > 1) state.indicators.rsi.period = r;
     }
 
-    if (prefs.env && typeof prefs.env === 'object') {
-      if (prefs.env.midColor) state.indicators.env.midColor = prefs.env.midColor;
-      if (prefs.env.upperColor) state.indicators.env.upperColor = prefs.env.upperColor;
-      if (prefs.env.lowerColor) state.indicators.env.lowerColor = prefs.env.lowerColor;
-      const ep = parseInt(prefs.env.period, 10);
+    const ev = prefs.envelope || prefs.env;
+    if (ev && typeof ev === 'object') {
+      if (ev.showUpper !== undefined) state.indicators.env.showUpper = !!ev.showUpper;
+      if (ev.showMiddle !== undefined) state.indicators.env.showMid = !!ev.showMiddle;
+      if (ev.showLower !== undefined) state.indicators.env.showLower = !!ev.showLower;
+      if (ev.upperColor) state.indicators.env.upperColor = ev.upperColor;
+      if (ev.middleColor || ev.midColor) state.indicators.env.midColor = ev.middleColor || ev.midColor;
+      if (ev.lowerColor) state.indicators.env.lowerColor = ev.lowerColor;
+      if (ev.upperStyle) state.indicators.env.upperStyle = ev.upperStyle;
+      if (ev.middleStyle) state.indicators.env.midStyle = ev.middleStyle;
+      if (ev.lowerStyle) state.indicators.env.lowerStyle = ev.lowerStyle;
+      if (ev.upperWidth) state.indicators.env.upperWidth = parseFloat(ev.upperWidth) || 1.5;
+      if (ev.middleWidth) state.indicators.env.midWidth = parseFloat(ev.middleWidth) || 1.5;
+      if (ev.lowerWidth) state.indicators.env.lowerWidth = parseFloat(ev.lowerWidth) || 1.5;
+      const ep = parseInt(ev.period, 10);
       if (!isNaN(ep) && ep > 1) state.indicators.env.period = ep;
-      const er = parseFloat(prefs.env.ratio);
+      const er = parseFloat(ev.percent ?? ev.ratio);
       if (!isNaN(er) && er > 0) state.indicators.env.ratio = er;
     } else {
       if (prefs.envPeriod !== undefined) {
@@ -1379,12 +1402,21 @@
         osColor: state.indicators.rsi.osColor || '#3b82f6',
         oversold: Number(state.indicators.rsi.oversold) || 30
       },
-      env: {
-        midColor: state.indicators.env.midColor || '#f59e0b',
-        upperColor: state.indicators.env.upperColor || '#ef4444',
-        lowerColor: state.indicators.env.lowerColor || '#3b82f6',
+      envelope: {
         period: Number(state.indicators.env.period) || 20,
-        ratio: Number(state.indicators.env.ratio) || 20
+        percent: Number(state.indicators.env.ratio) || 10,
+        showUpper: state.indicators.env.showUpper !== false,
+        upperColor: state.indicators.env.upperColor || '#ef4444',
+        upperStyle: state.indicators.env.upperStyle || 'solid',
+        upperWidth: Number(state.indicators.env.upperWidth) || 1.5,
+        showMiddle: state.indicators.env.showMid !== false,
+        middleColor: state.indicators.env.midColor || '#f59e0b',
+        middleStyle: state.indicators.env.midStyle || 'solid',
+        middleWidth: Number(state.indicators.env.midWidth) || 1.5,
+        showLower: state.indicators.env.showLower !== false,
+        lowerColor: state.indicators.env.lowerColor || '#3b82f6',
+        lowerStyle: state.indicators.env.lowerStyle || 'solid',
+        lowerWidth: Number(state.indicators.env.lowerWidth) || 1.5
       },
       st: {
         upColor: state.indicators.st.colorUp || '#10b981',
@@ -1722,9 +1754,27 @@
       const envShowUpper = document.getElementById('cgEnvShowUpper');
       const envShowMid = document.getElementById('cgEnvShowMid');
       const envShowLower = document.getElementById('cgEnvShowLower');
-      if (envShowUpper) envShowUpper.checked = state.indicators.env.showUpper;
-      if (envShowMid) envShowMid.checked = state.indicators.env.showMid;
-      if (envShowLower) envShowLower.checked = state.indicators.env.showLower;
+      const envOn = document.getElementById('cgCfgEnvOn');
+      const envP = document.getElementById('cgCfgEnvPeriod');
+      const envR = document.getElementById('cgCfgEnvRatio');
+      if (envOn) envOn.checked = !!state.indicators.env.on;
+      if (envP) envP.value = state.indicators.env.period || 20;
+      if (envR) envR.value = state.indicators.env.ratio || 10;
+
+      if (envShowUpper) envShowUpper.checked = state.indicators.env.showUpper !== false;
+      if (envShowMid) envShowMid.checked = state.indicators.env.showMid !== false;
+      if (envShowLower) envShowLower.checked = state.indicators.env.showLower !== false;
+
+      const setV = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+      setV('cgEnvUpperColor', state.indicators.env.upperColor || '#ef4444');
+      setV('cgEnvUpperStyle', state.indicators.env.upperStyle || 'solid');
+      setV('cgEnvUpperWidth', String(state.indicators.env.upperWidth ?? 1.5));
+      setV('cgEnvMidColor', state.indicators.env.midColor || '#f59e0b');
+      setV('cgEnvMidStyle', state.indicators.env.midStyle || 'solid');
+      setV('cgEnvMidWidth', String(state.indicators.env.midWidth ?? 1.5));
+      setV('cgEnvLowerColor', state.indicators.env.lowerColor || '#3b82f6');
+      setV('cgEnvLowerStyle', state.indicators.env.lowerStyle || 'solid');
+      setV('cgEnvLowerWidth', String(state.indicators.env.lowerWidth ?? 1.5));
       dom.indicatorModal.classList.add('show');
     };
     const closeIndModal = () => { if (dom.indicatorModal) dom.indicatorModal.classList.remove('show'); };
@@ -1950,6 +2000,24 @@
     if (envShowUpper) state.indicators.env.showUpper = envShowUpper.checked;
     if (envShowMid) state.indicators.env.showMid = envShowMid.checked;
     if (envShowLower) state.indicators.env.showLower = envShowLower.checked;
+    const envUC = document.getElementById('cgEnvUpperColor');
+    const envUS = document.getElementById('cgEnvUpperStyle');
+    const envUW = document.getElementById('cgEnvUpperWidth');
+    const envMC = document.getElementById('cgEnvMidColor');
+    const envMS = document.getElementById('cgEnvMidStyle');
+    const envMW = document.getElementById('cgEnvMidWidth');
+    const envLC = document.getElementById('cgEnvLowerColor');
+    const envLS = document.getElementById('cgEnvLowerStyle');
+    const envLW = document.getElementById('cgEnvLowerWidth');
+    if (envUC) state.indicators.env.upperColor = envUC.value;
+    if (envUS) state.indicators.env.upperStyle = envUS.value;
+    if (envUW) state.indicators.env.upperWidth = parseFloat(envUW.value) || 1.5;
+    if (envMC) state.indicators.env.midColor = envMC.value;
+    if (envMS) state.indicators.env.midStyle = envMS.value;
+    if (envMW) state.indicators.env.midWidth = parseFloat(envMW.value) || 1.5;
+    if (envLC) state.indicators.env.lowerColor = envLC.value;
+    if (envLS) state.indicators.env.lowerStyle = envLS.value;
+    if (envLW) state.indicators.env.lowerWidth = parseFloat(envLW.value) || 1.5;
 
     // Super Trend
     const stChk = document.getElementById('cgCfgStOn');

@@ -263,3 +263,135 @@ def resolve_korean_ticker(query: str) -> str:
     # 정확히 일치하는 종목명이 있으면 우선 선택 (예: '삼성전자' 검색 시 '삼성전자우'보다 '삼성전자' 우선)
     exact = next((m for m in matches if m["name"].upper() == cleaned), None)
     return exact["ticker"] if exact else matches[0]["ticker"]
+
+def get_sim_chart_data(code: str, timeframe: str = "1d", count: int = 300) -> dict:
+    """
+    네이버 금융 fchart XML 엔드포인트에서 국내주식 분봉/일/주/월봉 데이터를 조회하고
+    필요 시 3m/5m/30m/1h/4h 단위로 OHLCV 리샘플링하여 반환.
+    """
+    import xml.etree.ElementTree as ET
+    from datetime import datetime, timezone, timedelta
+
+    tf = (timeframe or "1d").strip().lower()
+    intraday_rules = {
+        "1m": None,
+        "3m": "3min",
+        "5m": "5min",
+        "30m": "30min",
+        "1h": "60min",
+        "4h": "240min",
+    }
+    daily_map = {
+        "1d": "day",
+        "1wk": "week",
+        "1mo": "month",
+    }
+
+    is_intraday = tf in intraday_rules
+    naver_tf = "minute" if is_intraday else daily_map.get(tf, "day")
+    req_count = 1500 if (is_intraday and intraday_rules[tf]) else count
+
+    url = (
+        f"https://fchart.stock.naver.com/sise.nhn"
+        f"?symbol={code}&timeframe={naver_tf}&count={req_count}&requestType=0"
+    )
+    res = requests.get(url, headers=HEADERS, timeout=10)
+    res.raise_for_status()
+
+    root = ET.fromstring(res.text.strip())
+    chartdata = root.find("chartdata")
+    stock_name = chartdata.attrib.get("name", code) if chartdata is not None else code
+
+    rows = []
+    if chartdata is not None:
+        for item in chartdata.findall("item"):
+            raw = item.attrib.get("data", "")
+            parts = raw.split("|")
+            if len(parts) < 6:
+                continue
+            dt_str, o_s, h_s, l_s, c_s, v_s = parts[:6]
+            try:
+                o_val = float(o_s)
+                h_val = float(h_s)
+                l_val = float(l_s)
+                c_val = float(c_s)
+                v_val = float(v_s)
+                if c_val <= 0:
+                    continue
+                if is_intraday and len(dt_str) >= 12:
+                    dt = datetime.strptime(dt_str[:12], "%Y%m%d%H%M")
+                else:
+                    dt = datetime.strptime(dt_str[:8], "%Y%m%d")
+                rows.append({
+                    "dt": dt,
+                    "open": o_val if o_val > 0 else c_val,
+                    "high": h_val if h_val > 0 else c_val,
+                    "low": l_val if l_val > 0 else c_val,
+                    "close": c_val,
+                    "volume": v_val,
+                })
+            except Exception:
+                continue
+
+    if not rows:
+        return {"name": stock_name, "current_price": 0, "change_pct": 0.0, "candles": []}
+
+    df = pd.DataFrame(rows).set_index("dt").sort_index()
+    df = df[~df.index.duplicated(keep="last")]
+
+    if is_intraday and intraday_rules[tf]:
+        df = df.resample(intraday_rules[tf], label="left", closed="left").agg({
+            "open": "first",
+            "high": "max",
+            "low": "min",
+            "close": "last",
+            "volume": "sum",
+        }).dropna(subset=["open", "close"])
+
+    df = df.tail(count)
+
+    kst = timezone(timedelta(hours=9))
+    candles = []
+    for idx_dt, row in df.iterrows():
+        if is_intraday:
+            time_val = int(idx_dt.replace(tzinfo=kst).timestamp())
+        else:
+            time_val = idx_dt.strftime("%Y-%m-%d")
+        candles.append({
+            "time": time_val,
+            "open": round(float(row["open"]), 2),
+            "high": round(float(row["high"]), 2),
+            "low": round(float(row["low"]), 2),
+            "close": round(float(row["close"]), 2),
+            "volume": int(row["volume"]),
+        })
+
+    current_price = candles[-1]["close"] if candles else 0
+    change_pct = 0.0
+
+    # 전일대비 등락률은 일봉 기준 최근 2거래일 종가로 계산 (분봉일 때도 정확한 전일대비 제공)
+    try:
+        if is_intraday:
+            d_url = f"https://fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=day&count=2&requestType=0"
+            d_res = requests.get(d_url, headers=HEADERS, timeout=6)
+            d_root = ET.fromstring(d_res.text.strip())
+            d_items = d_root.findall(".//item")
+            if len(d_items) >= 2:
+                prev_c = float(d_items[-2].attrib["data"].split("|")[4])
+                curr_c = float(d_items[-1].attrib["data"].split("|")[4])
+                if prev_c > 0:
+                    change_pct = round(((curr_c - prev_c) / prev_c) * 100.0, 2)
+        elif len(candles) >= 2:
+            prev_c = candles[-2]["close"]
+            if prev_c > 0:
+                change_pct = round(((current_price - prev_c) / prev_c) * 100.0, 2)
+    except Exception:
+        if len(candles) >= 2 and candles[-2]["close"] > 0:
+            change_pct = round(((current_price - candles[-2]["close"]) / candles[-2]["close"]) * 100.0, 2)
+
+    return {
+        "name": stock_name,
+        "current_price": current_price,
+        "change_pct": change_pct,
+        "candles": candles,
+    }

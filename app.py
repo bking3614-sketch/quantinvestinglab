@@ -12,7 +12,7 @@ import requests
 import yfinance as yf
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
-from naver_stock import fetch_all_stock_data, resolve_korean_ticker, search_korean_stocks
+from naver_stock import fetch_all_stock_data, resolve_korean_ticker, search_korean_stocks, get_sim_chart_data
 from cache import load_or_fetch_stock
 from flask import request, jsonify
 from bs4 import BeautifulSoup
@@ -3712,6 +3712,124 @@ def api_support_send():
         return jsonify({"ok": True, "mode": "smtp", "message": "의견이 성공적으로 전송되었습니다."})
     except Exception as e:
         return jsonify({"ok": False, "error": f"이메일 전송 중 오류가 발생했습니다: {str(e)}"}), 500
+
+
+@app.route("/api/sim/chart", methods=["GET"])
+def api_sim_chart():
+    raw_symbol = (request.args.get("symbol") or "").strip()
+    timeframe = (request.args.get("timeframe") or "1d").strip()
+
+    if not raw_symbol:
+        return jsonify({"error": "종목명 또는 티커(symbol)를 입력해 주세요."}), 400
+
+    valid_tfs = {"1m", "3m", "5m", "30m", "1h", "4h", "1d", "1wk", "1mo"}
+    if timeframe not in valid_tfs:
+        timeframe = "1d"
+
+    # 국내주식 판별: 6자리 숫자(.KS/.KQ 포함), 한글 포함, 또는 KRX 종목 마스터 매칭
+    cleaned = raw_symbol.upper().split(".")[0]
+    has_korean = bool(re.search(r"[가-힣]", raw_symbol))
+    is_kr = (cleaned.isdigit() and len(cleaned) == 6) or has_korean
+
+    if not is_kr:
+        try:
+            kr_matches = search_korean_stocks(raw_symbol, limit=3)
+            if any(m["name"].upper() == raw_symbol.upper() or m["ticker"] == cleaned for m in kr_matches):
+                is_kr = True
+        except Exception:
+            pass
+
+    if is_kr:
+        try:
+            code, resolved_name = resolve_kr_ticker(raw_symbol)
+            data = get_sim_chart_data(code, timeframe=timeframe, count=300)
+            return jsonify({
+                "symbol": code,
+                "name": data.get("name") or resolved_name or code,
+                "market": "KR",
+                "currency": "KRW",
+                "current_price": data.get("current_price", 0),
+                "change_pct": data.get("change_pct", 0.0),
+                "candles": data.get("candles", []),
+            })
+        except Exception as e:
+            return jsonify({"error": f"국내주식 차트 조회 실패: {str(e)}"}), 400
+
+    # 해외주식 / 미국 ETF (yfinance)
+    try:
+        us_symbol = raw_symbol.upper()
+        yf_map = {
+            "1m": ("1m", "5d", None),
+            "3m": ("1m", "5d", "3min"),
+            "5m": ("5m", "1mo", None),
+            "30m": ("30m", "1mo", None),
+            "1h": ("60m", "3mo", None),
+            "4h": ("60m", "6mo", "240min"),
+            "1d": ("1d", "2y", None),
+            "1wk": ("1wk", "5y", None),
+            "1mo": ("1mo", "10y", None),
+        }
+        yf_interval, yf_period, resample_rule = yf_map[timeframe]
+        tkr = yf.Ticker(us_symbol)
+        hist = tkr.history(period=yf_period, interval=yf_interval, auto_adjust=True)
+
+        if hist is None or hist.empty:
+            return jsonify({"error": f"'{us_symbol}' 시세 데이터를 찾을 수 없습니다."}), 404
+
+        if isinstance(hist.columns, pd.MultiIndex):
+            hist.columns = [c[0] for c in hist.columns]
+
+        df = hist[["Open", "High", "Low", "Close", "Volume"]].copy()
+        df.columns = ["open", "high", "low", "close", "volume"]
+        df = df.dropna(subset=["open", "close"])
+
+        if resample_rule:
+            df = df.resample(resample_rule, label="left", closed="left").agg({
+                "open": "first",
+                "high": "max",
+                "low": "min",
+                "close": "last",
+                "volume": "sum",
+            }).dropna(subset=["open", "close"])
+
+        df = df.tail(300)
+        is_intraday = timeframe in {"1m", "3m", "5m", "30m", "1h", "4h"}
+        candles = []
+        for idx_dt, row in df.iterrows():
+            ts = pd.Timestamp(idx_dt)
+            time_val = int(ts.timestamp()) if is_intraday else ts.strftime("%Y-%m-%d")
+            candles.append({
+                "time": time_val,
+                "open": round(float(row["open"]), 4),
+                "high": round(float(row["high"]), 4),
+                "low": round(float(row["low"]), 4),
+                "close": round(float(row["close"]), 4),
+                "volume": int(row["volume"] or 0),
+            })
+
+        current_price = candles[-1]["close"] if candles else 0
+        change_pct = 0.0
+        if len(candles) >= 2 and candles[-2]["close"] > 0:
+            change_pct = round(((current_price - candles[-2]["close"]) / candles[-2]["close"]) * 100.0, 2)
+
+        stock_name = us_symbol
+        try:
+            info = tkr.info or {}
+            stock_name = info.get("shortName") or info.get("longName") or us_symbol
+        except Exception:
+            pass
+
+        return jsonify({
+            "symbol": us_symbol,
+            "name": stock_name,
+            "market": "US",
+            "currency": "USD",
+            "current_price": current_price,
+            "change_pct": change_pct,
+            "candles": candles,
+        })
+    except Exception as e:
+        return jsonify({"error": f"해외주식 차트 조회 실패: {str(e)}"}), 500
 
 if __name__ == '__main__':
     loader_thread = threading.Thread(target=_load_or_fetch_data)

@@ -122,6 +122,13 @@
           <span>차트게임</span>
         </span>
       </button>
+
+      <button type="button" class="mobile-nav-item" data-target-tab="tabBtnSimTrading">
+        <span class="mobile-nav-left">
+          <i class="fa-solid fa-arrow-trend-up"></i>
+          <span>모의 시뮬레이션</span>
+        </span>
+      </button>
     </nav>
 
     <div class="mobile-drawer-footer">
@@ -168,6 +175,11 @@
         <button type="button" class="tab-btn" id="tabBtnChartGame" data-tab="chartgame">
           <i class="fa-solid fa-gamepad"></i>
           <span>차트게임</span>
+        </button>
+
+        <button type="button" class="tab-btn" id="tabBtnSimTrading" data-tab="simtrading">
+          <i class="fa-solid fa-arrow-trend-up"></i>
+          <span>모의 시뮬레이션</span>
         </button>
       </nav>
 
@@ -3321,6 +3333,241 @@
     <!-- ════════════════════════════════════════════════════════════
          [Tab 7] 매수/매도 신호등 체크리스트
          ════════════════════════════════════════════════════════════ -->
+    <!-- ════════════════════════════════════════════════════════════
+         [Tab] 실시간 모의 시뮬레이션 (키움 HTS 스타일)
+         ════════════════════════════════════════════════════════════ -->
+    <div class="tab-pane" id="paneSimTrading" style="display: none;">
+      <section id="simTradingView" class="sim-trading-view">
+        <!-- 상단 종목 검색 · 실시간 시세 · 초기화 바 -->
+        <div class="sim-topbar">
+          <div class="sim-search-group">
+            <input type="text" id="simSymbolInput" class="sim-search-input" list="simTickerDatalist" placeholder="종목명 또는 티커 (예: 삼성전자, 005930, SOXL, NVDA)">
+            <datalist id="simTickerDatalist">
+              <option value="삼성전자"></option>
+              <option value="005930"></option>
+              <option value="SK하이닉스"></option>
+              <option value="NAVER"></option>
+              <option value="현대차"></option>
+              <option value="SOXL"></option>
+              <option value="TQQQ"></option>
+              <option value="NVDA"></option>
+              <option value="AAPL"></option>
+              <option value="TSLA"></option>
+              <option value="QQQ"></option>
+              <option value="SPY"></option>
+            </datalist>
+            <button type="button" id="simSearchBtn" class="sim-search-btn"><i class="fa-solid fa-magnifying-glass"></i> 조회</button>
+          </div>
+
+          <div class="sim-quote-box">
+            <span class="sim-market-tag" id="simMarketTag">KRX</span>
+            <strong class="sim-stock-title" id="simStockTitle">삼성전자 (005930)</strong>
+            <span class="sim-current-price" id="simCurrentPrice">-</span>
+            <span class="sim-change-badge" id="simChangePct">0.00%</span>
+          </div>
+
+          <div class="sim-top-actions">
+            <label class="sim-auto-toggle" title="10초마다 실시간 시세 자동 갱신">
+              <input type="checkbox" id="simAutoRefreshToggle">
+              <span>10초 실시간</span>
+            </label>
+            <button type="button" id="simResetBtn" class="sim-reset-btn">🔄 초기화</button>
+          </div>
+        </div>
+
+        <!-- 타임프레임(말머리 분봉 드롭다운) & 보조지표 툴바 -->
+        <div class="sim-toolbar">
+          <div class="sim-timeframe-bar" id="simTimeframeBar">
+            <div class="sim-minute-dropdown">
+              <button type="button" class="sim-tf-btn" id="simMinuteBtn">분봉 <i class="fa-solid fa-chevron-down"></i></button>
+              <div class="sim-minute-menu" id="simMinuteMenu" style="display: none;">
+                <button type="button" class="sim-minute-opt" data-tf="1m">1분봉</button>
+                <button type="button" class="sim-minute-opt" data-tf="3m">3분봉</button>
+                <button type="button" class="sim-minute-opt" data-tf="5m">5분봉</button>
+                <button type="button" class="sim-minute-opt" data-tf="30m">30분봉</button>
+                <button type="button" class="sim-minute-opt" data-tf="1h">1시간</button>
+                <button type="button" class="sim-minute-opt" data-tf="4h">4시간</button>
+              </div>
+            </div>
+            <button type="button" class="sim-tf-btn active" data-tf="1d">일봉</button>
+            <button type="button" class="sim-tf-btn" data-tf="1wk">주봉</button>
+            <button type="button" class="sim-tf-btn" data-tf="1mo">월봉</button>
+          </div>
+
+          <div class="sim-ind-toolbar" id="simIndToolbar">
+            <button type="button" class="sim-ind-btn active" data-ind="ma">MA</button>
+            <button type="button" class="sim-ind-btn active" data-ind="vol">VOL</button>
+            <button type="button" class="sim-ind-btn active" data-ind="rsi">RSI</button>
+            <button type="button" class="sim-ind-btn" data-ind="env">ENV</button>
+            <button type="button" class="sim-ind-btn" data-ind="st">ST</button>
+            <button type="button" class="sim-ind-btn" data-ind="ichimoku">일목</button>
+            <button type="button" id="simOpenIndSettingsBtn" class="sim-ind-settings-btn"><i class="fa-solid fa-sliders"></i> 보조지표 설정</button>
+          </div>
+        </div>
+
+        <!-- 메인 2단 HTS 레이아웃 (좌: 차트 / 우: 주문·계좌) -->
+        <div class="sim-layout">
+          <div class="sim-chart-stage">
+            <div id="simMainChart" class="sim-chart-box"></div>
+            <div id="simVolumePane" class="sim-sub-pane">
+              <div class="sim-sub-label">거래량 (VOL)</div>
+              <div id="simVolumeChart" class="sim-sub-chart"></div>
+            </div>
+            <div id="simRsiPane" class="sim-sub-pane">
+              <div class="sim-sub-label">RSI: <span id="simRsiVal">-</span></div>
+              <div id="simRsiChart" class="sim-sub-chart"></div>
+            </div>
+          </div>
+
+          <aside class="sim-order-panel">
+            <!-- 계좌 요약 -->
+            <div class="sim-card">
+              <div class="sim-acc-grid">
+                <div><span>총 평가자산</span><strong id="simAccTotalAsset">50,000,000원</strong></div>
+                <div><span>주문 가능 예수금</span><strong id="simAccCash">50,000,000원</strong></div>
+                <div><span>보유 평가액</span><strong id="simAccHoldingsVal">0원</strong></div>
+                <div><span>평가손익</span><strong id="simAccUnrealized">0원</strong></div>
+                <div><span>실현손익</span><strong id="simAccRealized">0원</strong></div>
+                <div>
+                  <span>적용 환율 (USD)</span>
+                  <input type="number" id="simFxRateInput" class="sim-fx-input" value="1400" min="500" max="3000" step="10">
+                </div>
+              </div>
+            </div>
+
+            <!-- 매수/매도 주문창 -->
+            <div class="sim-card">
+              <div class="sim-side-tabs" id="simOrderSideTabs">
+                <button type="button" class="sim-side-btn buy active" data-side="BUY">매수</button>
+                <button type="button" class="sim-side-btn sell" data-side="SELL">매도</button>
+              </div>
+              <div class="sim-type-tabs" id="simOrderTypeTabs">
+                <button type="button" class="sim-type-btn active" data-otype="MARKET">시장가</button>
+                <button type="button" class="sim-type-btn" data-otype="LIMIT">지정가</button>
+              </div>
+
+              <div class="sim-order-field">
+                <label for="simOrderPriceInput">주문 단가</label>
+                <input type="number" id="simOrderPriceInput" class="sim-order-input" step="any" disabled>
+              </div>
+
+              <div class="sim-order-field">
+                <label for="simOrderQtyInput">주문 수량</label>
+                <input type="number" id="simOrderQtyInput" class="sim-order-input" value="1" min="0" step="any">
+              </div>
+
+              <div class="sim-ratio-group" id="simRatioGroup">
+                <button type="button" class="sim-ratio-btn" data-ratio="0.1">10%</button>
+                <button type="button" class="sim-ratio-btn" data-ratio="0.25">25%</button>
+                <button type="button" class="sim-ratio-btn" data-ratio="0.5">50%</button>
+                <button type="button" class="sim-ratio-btn" data-ratio="1">100%</button>
+              </div>
+
+              <div class="sim-est-row">
+                <span>예상 주문금액 (KRW)</span>
+                <strong id="simOrderEstKrw">0원</strong>
+              </div>
+
+              <button type="button" id="simExecuteOrderBtn" class="sim-exec-btn buy">매수 주문 실행</button>
+            </div>
+
+            <!-- 보유 종목 & 체결 내역 -->
+            <div class="sim-card">
+              <div class="sim-ptabs" id="simPortfolioTabs">
+                <button type="button" class="sim-ptab-btn active" data-ptab="holdings">보유 종목</button>
+                <button type="button" class="sim-ptab-btn" data-ptab="trades">체결 내역</button>
+              </div>
+              <div id="simHoldingsPane" class="sim-table-wrap">
+                <table class="sim-table">
+                  <thead><tr><th>종목</th><th>수량</th><th>평단가</th><th>현재가</th><th>수익률</th></tr></thead>
+                  <tbody id="simHoldingsBody"></tbody>
+                </table>
+              </div>
+              <div id="simTradesPane" class="sim-table-wrap" style="display: none;">
+                <table class="sim-table">
+                  <thead><tr><th>시간</th><th>구분</th><th>종목</th><th>수량/단가</th><th>실현손익</th></tr></thead>
+                  <tbody id="simTradesBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- 하단 인사이트 탭 ([재무제표] · [뉴스 및 시황]) -->
+        <section class="sim-insight-section" id="simInsightSection">
+          <div class="sim-insight-header">
+            <div class="sim-insight-tabs" id="simInsightTabs">
+              <button type="button" class="sim-ptab-btn active" data-itab="financials">📊 재무제표</button>
+              <button type="button" class="sim-ptab-btn" data-itab="news">📰 뉴스 및 시황</button>
+            </div>
+            <span class="sim-insight-meta" id="simInsightMeta">현재 종목 기준</span>
+          </div>
+          <div id="simPaneFinancials" class="sim-insight-body">
+            <div class="sim-insight-empty">종목을 조회하면 최근 분기 재무제표를 불러옵니다.</div>
+          </div>
+          <div id="simPaneNews" class="sim-insight-body" style="display: none;">
+            <div class="sim-insight-empty">종목을 조회하면 최신 뉴스 및 시황 요약을 불러옵니다.</div>
+          </div>
+        </section>
+
+        <!-- [💼 내 잔고] 전용 섹션 (키움증권 잔고 레이아웃) -->
+        <section class="sim-balance-section" id="simBalanceSection">
+          <div class="sim-balance-header">
+            <h3>💼 내 잔고</h3>
+            <button type="button" id="simBalRefreshBtn" class="sim-bal-refresh-btn" title="보유 종목 현재가 및 잔고 새로고침">
+              <i class="fa-solid fa-arrows-rotate"></i> 잔고 갱신
+            </button>
+          </div>
+
+          <!-- 상단 계좌 요약 카드 -->
+          <div class="sim-balance-summary-card">
+            <div class="sim-bal-hero-row">
+              <div class="sim-bal-hero-item">
+                <span class="sim-bal-label">총 평가손익(원)</span>
+                <strong class="sim-bal-hero-val" id="simBalTotalPnl">0원</strong>
+              </div>
+              <div class="sim-bal-hero-item align-right">
+                <span class="sim-bal-label">총 수익률(%)</span>
+                <strong class="sim-bal-hero-val" id="simBalTotalRetPct">0.00%</strong>
+              </div>
+            </div>
+
+            <div class="sim-bal-grid-2col">
+              <div class="sim-bal-col">
+                <div class="sim-bal-kv"><span>매입금액</span><strong id="simBalBuyAmount">0원</strong></div>
+                <div class="sim-bal-kv"><span>실현손익</span><strong id="simBalRealizedPnl">0원</strong></div>
+                <div class="sim-bal-kv">
+                  <span>원화예수금 <button type="button" class="sim-inline-refresh" id="simBalCashRefreshIcon" title="예수금·시세 갱신"><i class="fa-solid fa-rotate"></i></button></span>
+                  <strong id="simBalCashKrw">50,000,000원</strong>
+                </div>
+              </div>
+              <div class="sim-bal-col">
+                <div class="sim-bal-kv"><span>평가금액</span><strong id="simBalEvalAmount">0원</strong></div>
+                <div class="sim-bal-kv"><span>원화추정자산</span><strong id="simBalEstimatedAsset">50,000,000원</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 하단 보유 종목 상세 테이블 (4열 2단 구조) -->
+          <div class="sim-bal-table-wrap">
+            <table class="sim-bal-table">
+              <thead>
+                <tr>
+                  <th>종목명<br><small>티커코드</small></th>
+                  <th class="num">평가손익<br><small>수익률(%)</small></th>
+                  <th class="num">보유수량<br><small>가능수량</small></th>
+                  <th class="num">매입금액<br><small>평가금액</small></th>
+                </tr>
+              </thead>
+              <tbody id="simBalanceTableBody">
+                <tr><td colspan="4" class="sim-bal-empty">보유 중인 종목이 없습니다.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </div>
+
     <div class="tab-pane active" id="paneChecklist">
       <div class="cl-toolbar">
         <div class="cl-toolbar-title">
@@ -3691,18 +3938,66 @@
           <div class="cg-setting-row">
             <span class="cg-setting-label"><input type="checkbox" id="cgCfgEnvOn"> 엔벨로프 밴드 표시</span>
           </div>
-          <div class="cg-setting-row">
-            <span class="cg-setting-label">중심선 이평 기간</span>
-            <input type="number" id="cgCfgEnvPeriod" class="cg-setting-input" value="20" min="5" max="120">
+          <div class="env-param-grid">
+            <div class="env-param-item">
+              <label for="cgCfgEnvPeriod">중심선 이평 기간</label>
+              <input type="number" id="cgCfgEnvPeriod" class="cg-setting-input" value="20" min="5" max="120">
+            </div>
+            <div class="env-param-item">
+              <label for="cgCfgEnvRatio">이격도 비율 (%)</label>
+              <input type="number" id="cgCfgEnvRatio" class="cg-setting-input" value="10" step="0.5" min="1" max="50">
+            </div>
           </div>
-          <div class="cg-setting-row">
-            <span class="cg-setting-label">이격도 비율 (%)</span>
-            <input type="number" id="cgCfgEnvRatio" class="cg-setting-input" value="10" step="0.5" min="1" max="50">
+          <div class="env-line-row">
+            <label class="hts-chk"><input type="checkbox" id="cgEnvShowUpper" checked><span>상단선 표시</span></label>
+            <div class="env-line-controls">
+              <input type="color" id="cgEnvUpperColor" class="hts-color" value="#ef4444">
+              <select id="cgEnvUpperStyle" class="env-select">
+                <option value="solid" selected>실선</option>
+                <option value="dashed">점선</option>
+                <option value="dotted">짧은 점선</option>
+              </select>
+              <select id="cgEnvUpperWidth" class="env-select">
+                <option value="1">1px</option>
+                <option value="1.5" selected>1.5px</option>
+                <option value="2">2px</option>
+                <option value="3">3px</option>
+              </select>
+            </div>
           </div>
-          <div class="cg-setting-row" style="display: flex; gap: 16px; flex-wrap: wrap; padding-top: 4px;">
-            <label style="display: flex; align-items: center; gap: 4px; font-size: 0.82rem; color: #94a3b8; cursor: pointer;"><input type="checkbox" id="cgEnvShowUpper" checked> 상단선 표시</label>
-            <label style="display: flex; align-items: center; gap: 4px; font-size: 0.82rem; color: #94a3b8; cursor: pointer;"><input type="checkbox" id="cgEnvShowMid" checked> 중심선 표시</label>
-            <label style="display: flex; align-items: center; gap: 4px; font-size: 0.82rem; color: #94a3b8; cursor: pointer;"><input type="checkbox" id="cgEnvShowLower" checked> 하단선 표시</label>
+          <div class="env-line-row">
+            <label class="hts-chk"><input type="checkbox" id="cgEnvShowMid" checked><span>중심선 표시</span></label>
+            <div class="env-line-controls">
+              <input type="color" id="cgEnvMidColor" class="hts-color" value="#f59e0b">
+              <select id="cgEnvMidStyle" class="env-select">
+                <option value="solid" selected>실선</option>
+                <option value="dashed">점선</option>
+                <option value="dotted">짧은 점선</option>
+              </select>
+              <select id="cgEnvMidWidth" class="env-select">
+                <option value="1">1px</option>
+                <option value="1.5" selected>1.5px</option>
+                <option value="2">2px</option>
+                <option value="3">3px</option>
+              </select>
+            </div>
+          </div>
+          <div class="env-line-row">
+            <label class="hts-chk"><input type="checkbox" id="cgEnvShowLower" checked><span>하단선 표시</span></label>
+            <div class="env-line-controls">
+              <input type="color" id="cgEnvLowerColor" class="hts-color" value="#3b82f6">
+              <select id="cgEnvLowerStyle" class="env-select">
+                <option value="solid" selected>실선</option>
+                <option value="dashed">점선</option>
+                <option value="dotted">짧은 점선</option>
+              </select>
+              <select id="cgEnvLowerWidth" class="env-select">
+                <option value="1">1px</option>
+                <option value="1.5" selected>1.5px</option>
+                <option value="2">2px</option>
+                <option value="3">3px</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -3818,6 +4113,7 @@
   <script src="app.js"></script>
   <script src="custom_quant.js"></script>
   <script src="chart_game.js"></script>
+  <script src="sim_trading.js"></script>
   <!-- 커스텀 컬러 피커 팝오버 (전역 공용) -->
   <div id="cgColorPickerOverlay"></div>
   <div id="cgCustomColorPicker" role="dialog" aria-label="색상 선택">
@@ -3990,10 +4286,67 @@
 
           <!-- 4) 엔벨로프 -->
           <div class="hts-subpane" id="htsPane_env" style="display: none;">
-            <div class="hts-row"><span>중심선 색상</span><input type="color" id="htsEnvMidColor" class="hts-color" value="#f59e0b"></div>
-            <div class="hts-row"><span>상한선 색상</span><input type="color" id="htsEnvUpperColor" class="hts-color" value="#ef4444"></div>
-            <div class="hts-row"><span>하한선 색상</span><input type="color" id="htsEnvLowerColor" class="hts-color" value="#3b82f6"></div>
-            <div class="hts-row"><span>기간 / 편차(%)</span><div class="hts-pair"><input type="number" id="htsEnvPeriod" class="ai-settings-input hts-num" value="20" min="2" max="200"><input type="number" id="htsEnvRatio" class="ai-settings-input hts-num" value="20" min="1" max="100"></div></div>
+            <div class="env-param-grid">
+              <div class="env-param-item">
+                <label for="htsEnvPeriod">중심선 이평 기간</label>
+                <input type="number" id="htsEnvPeriod" class="ai-settings-input hts-num" value="20" min="2" max="200">
+              </div>
+              <div class="env-param-item">
+                <label for="htsEnvRatio">이격도 비율 (%)</label>
+                <input type="number" id="htsEnvRatio" class="ai-settings-input hts-num" value="10" step="0.5" min="1" max="100">
+              </div>
+            </div>
+            <div class="env-line-row">
+              <label class="hts-chk"><input type="checkbox" id="htsEnvShowUpper" checked><span>상단선 표시</span></label>
+              <div class="env-line-controls">
+                <input type="color" id="htsEnvUpperColor" class="hts-color" value="#ef4444">
+                <select id="htsEnvUpperStyle" class="env-select">
+                  <option value="solid" selected>실선</option>
+                  <option value="dashed">점선</option>
+                  <option value="dotted">짧은 점선</option>
+                </select>
+                <select id="htsEnvUpperWidth" class="env-select">
+                  <option value="1">1px</option>
+                  <option value="1.5" selected>1.5px</option>
+                  <option value="2">2px</option>
+                  <option value="3">3px</option>
+                </select>
+              </div>
+            </div>
+            <div class="env-line-row">
+              <label class="hts-chk"><input type="checkbox" id="htsEnvShowMid" checked><span>중심선 표시</span></label>
+              <div class="env-line-controls">
+                <input type="color" id="htsEnvMidColor" class="hts-color" value="#f59e0b">
+                <select id="htsEnvMidStyle" class="env-select">
+                  <option value="solid" selected>실선</option>
+                  <option value="dashed">점선</option>
+                  <option value="dotted">짧은 점선</option>
+                </select>
+                <select id="htsEnvMidWidth" class="env-select">
+                  <option value="1">1px</option>
+                  <option value="1.5" selected>1.5px</option>
+                  <option value="2">2px</option>
+                  <option value="3">3px</option>
+                </select>
+              </div>
+            </div>
+            <div class="env-line-row">
+              <label class="hts-chk"><input type="checkbox" id="htsEnvShowLower" checked><span>하단선 표시</span></label>
+              <div class="env-line-controls">
+                <input type="color" id="htsEnvLowerColor" class="hts-color" value="#3b82f6">
+                <select id="htsEnvLowerStyle" class="env-select">
+                  <option value="solid" selected>실선</option>
+                  <option value="dashed">점선</option>
+                  <option value="dotted">짧은 점선</option>
+                </select>
+                <select id="htsEnvLowerWidth" class="env-select">
+                  <option value="1">1px</option>
+                  <option value="1.5" selected>1.5px</option>
+                  <option value="2">2px</option>
+                  <option value="3">3px</option>
+                </select>
+              </div>
+            </div>
           </div>
 
           <!-- 5) Super Trend -->
@@ -4101,6 +4454,29 @@
         <button type="button" class="feedback-btn-cancel" id="btnCancelFeedback">취소</button>
         <button type="button" class="feedback-btn-submit" id="btnSubmitFeedback">메일 보내기</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 모의 시뮬레이션 시드머니 설정 / 초기화 모달 -->
+  <div id="simSeedModal" class="ai-settings-overlay" style="display: none;" role="dialog" aria-modal="true">
+    <div class="ai-settings-card" style="max-width: 420px;">
+      <div class="ai-settings-header">
+        <h3><i class="fa-solid fa-coins text-warning"></i> 모의투자 초기 자본금 설정</h3>
+        <button type="button" class="sb-login-close" id="simCloseSeedModalBtn" aria-label="닫기" style="position: static;">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p style="font-size:0.82rem;color:#94a3b8;margin-bottom:12px;">설정한 시드머니(예수금)로 계좌를 초기화합니다. 기존 보유 종목과 손익·체결 내역은 모두 리셋됩니다.</p>
+      <div class="sim-seed-presets">
+        <button type="button" class="sim-seed-preset" data-seed="10000000">1,000만원</button>
+        <button type="button" class="sim-seed-preset" data-seed="50000000">5,000만원</button>
+        <button type="button" class="sim-seed-preset" data-seed="100000000">1억원</button>
+      </div>
+      <div class="ai-settings-field" style="margin-top:12px;">
+        <label for="simCustomSeedInput">직접 입력 (원)</label>
+        <input type="number" id="simCustomSeedInput" class="ai-settings-input" value="50000000" min="100000" step="1000000">
+      </div>
+      <button type="button" id="simConfirmSeedBtn" class="ai-settings-save-btn">계좌 초기화 및 시작</button>
     </div>
   </div>
 

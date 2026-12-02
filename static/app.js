@@ -146,6 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tabBtnDynamic: document.getElementById('tabBtnDynamic'),
     tabBtnCustomQuant: document.getElementById('tabBtnCustomQuant'),
     tabBtnChartGame: document.getElementById('tabBtnChartGame'),
+    tabBtnSimTrading: document.getElementById('tabBtnSimTrading'),
     tabBtnChecklist: document.getElementById('tabBtnChecklist'),
     paneSeasonality: document.getElementById('paneSeasonality'),
     panePermanent: document.getElementById('panePermanent'),
@@ -153,6 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
     paneDynamic: document.getElementById('paneDynamic'),
     paneCustomQuant: document.getElementById('paneCustomQuant'),
     paneChartGame: document.getElementById('paneChartGame'),
+    paneSimTrading: document.getElementById('paneSimTrading'),
     paneChecklist: document.getElementById('paneChecklist'),
 
     // 🌟 [Tab 4] 동적 자산 배분 DOM 엘리먼트 🌟
@@ -1832,6 +1834,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (el.tabBtnDynamic) el.tabBtnDynamic.classList.toggle('active', tab === 'dynamic');
       if (el.tabBtnCustomQuant) el.tabBtnCustomQuant.classList.toggle('active', tab === 'customquant');
       if (el.tabBtnChartGame) el.tabBtnChartGame.classList.toggle('active', tab === 'chartgame');
+      if (el.tabBtnSimTrading) el.tabBtnSimTrading.classList.toggle('active', tab === 'simtrading');
       if (el.tabBtnChecklist) el.tabBtnChecklist.classList.toggle('active', tab === 'checklist');
 
       el.paneSeasonality.style.display = tab === 'seasonality' ? 'block' : 'none';
@@ -1840,11 +1843,16 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (el.paneDynamic) el.paneDynamic.style.display = tab === 'dynamic' ? 'block' : 'none';
       if (el.paneCustomQuant) el.paneCustomQuant.style.display = tab === 'customquant' ? 'block' : 'none';
       if (el.paneChartGame) el.paneChartGame.style.display = tab === 'chartgame' ? 'block' : 'none';
+      if (el.paneSimTrading) el.paneSimTrading.style.display = tab === 'simtrading' ? 'block' : 'none';
       if (el.paneChecklist) el.paneChecklist.style.display = tab === 'checklist' ? 'block' : 'none';
 
       if (tab === 'chartgame') {
         if (window.initChartGameIfNeeded) {
           window.initChartGameIfNeeded();
+        }
+      } else if (tab === 'simtrading') {
+        if (window.initSimTradingIfNeeded) {
+          window.initSimTradingIfNeeded();
         }
       } else if (tab === 'checklist') {
         initChecklistIfNeeded();
@@ -1868,6 +1876,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     if (el.tabBtnDynamic) el.tabBtnDynamic.addEventListener('click', () => activateTab('dynamic'));
     if (el.tabBtnCustomQuant) el.tabBtnCustomQuant.addEventListener('click', () => activateTab('customquant'));
     if (el.tabBtnChartGame) el.tabBtnChartGame.addEventListener('click', () => activateTab('chartgame'));
+    if (el.tabBtnSimTrading) el.tabBtnSimTrading.addEventListener('click', () => activateTab('simtrading'));
     if (el.tabBtnChecklist) el.tabBtnChecklist.addEventListener('click', () => activateTab('checklist'));
   }
 
@@ -4128,6 +4137,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnHome = document.getElementById("tabBtnChecklist");
   const btnStrategyGroup = document.getElementById("tabBtnStrategyGroup");
   const btnChartGame = document.getElementById("tabBtnChartGame");
+  const btnSimTrading = document.getElementById("tabBtnSimTrading");
   const subNavBar = document.getElementById("strategySubNavBar");
   const subBtns = document.querySelectorAll(".strategy-sub-btn");
 
@@ -4140,7 +4150,7 @@ document.addEventListener("DOMContentLoaded", () => {
     subNavBar.style.display = "block";
 
     // 메인 탭 활성 표시를 [전략]으로 변경
-    [btnHome, btnChartGame].forEach((b) => b && b.classList.remove("active"));
+    [btnHome, btnChartGame, btnSimTrading].forEach((b) => b && b.classList.remove("active"));
     btnStrategyGroup.classList.add("active");
 
     // 가장 최근 선택했던 전략(기본: My Quant Investing Labs) 실행
@@ -4155,7 +4165,7 @@ document.addEventListener("DOMContentLoaded", () => {
       lastStrategyBtn = btn;
       subNavBar.style.display = "block";
 
-      [btnHome, btnChartGame].forEach((b) => b && b.classList.remove("active"));
+      [btnHome, btnChartGame, btnSimTrading].forEach((b) => b && b.classList.remove("active"));
       btnStrategyGroup.classList.add("active");
 
       subBtns.forEach((sb) => sb.classList.remove("active"));
@@ -4164,7 +4174,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // 3) [HOME] 또는 [차트게임] 클릭 시 전략 서브바 닫기
-  [btnHome, btnChartGame].forEach((mainBtn) => {
+  [btnHome, btnChartGame, btnSimTrading].forEach((mainBtn) => {
     if (!mainBtn) return;
     mainBtn.addEventListener("click", () => {
       subNavBar.style.display = "none";

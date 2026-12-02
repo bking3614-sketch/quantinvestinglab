@@ -239,7 +239,12 @@
     ],
     vol: { upColor: '#ef4444', downColor: '#3b82f6', maOn: true, maColor: '#f59e0b', maPeriod: 20 },
     rsi: { color: '#a855f7', period: 14, obColor: '#ef4444', overbought: 70, osColor: '#3b82f6', oversold: 30 },
-    env: { midColor: '#f59e0b', upperColor: '#ef4444', lowerColor: '#3b82f6', period: 20, ratio: 20 },
+    envelope: {
+      period: 20, percent: 10,
+      showUpper: true, upperColor: '#ef4444', upperStyle: 'solid', upperWidth: 1.5,
+      showMiddle: true, middleColor: '#f59e0b', middleStyle: 'solid', middleWidth: 1.5,
+      showLower: true, lowerColor: '#3b82f6', lowerStyle: 'solid', lowerWidth: 1.5
+    },
     st: { upColor: '#10b981', downColor: '#ef4444', period: 10, multiplier: 3.0 },
     ichimoku: {
       convOn: true, convColor: '#ef4444', conversion: 9,
@@ -275,7 +280,7 @@
         : base.ma,
       vol: { ...base.vol, ...(raw.vol || {}) },
       rsi: { ...base.rsi, ...(raw.rsi || {}) },
-      env: { ...base.env, ...(raw.env || {}) },
+      envelope: { ...base.envelope, ...(raw.envelope || raw.env || {}) },
       st: { ...base.st, ...(raw.st || {}) },
       ichimoku: { ...base.ichimoku, ...(raw.ichimoku || {}) }
     };
@@ -313,11 +318,21 @@
     setVal('htsRsiOsColor', p.rsi.osColor);
     setVal('htsRsiOs', p.rsi.oversold);
 
-    setVal('htsEnvMidColor', p.env.midColor);
-    setVal('htsEnvUpperColor', p.env.upperColor);
-    setVal('htsEnvLowerColor', p.env.lowerColor);
-    setVal('htsEnvPeriod', p.env.period);
-    setVal('htsEnvRatio', p.env.ratio);
+    const ev = p.envelope || DEFAULT_CG_PREFS.envelope;
+    setVal('htsEnvPeriod', ev.period);
+    setVal('htsEnvRatio', ev.percent ?? ev.ratio ?? 10);
+    setChk('htsEnvShowUpper', ev.showUpper !== false);
+    setVal('htsEnvUpperColor', ev.upperColor || '#ef4444');
+    setVal('htsEnvUpperStyle', ev.upperStyle || 'solid');
+    setVal('htsEnvUpperWidth', String(ev.upperWidth ?? 1.5));
+    setChk('htsEnvShowMid', ev.showMiddle !== false);
+    setVal('htsEnvMidColor', ev.middleColor || ev.midColor || '#f59e0b');
+    setVal('htsEnvMidStyle', ev.middleStyle || 'solid');
+    setVal('htsEnvMidWidth', String(ev.middleWidth ?? 1.5));
+    setChk('htsEnvShowLower', ev.showLower !== false);
+    setVal('htsEnvLowerColor', ev.lowerColor || '#3b82f6');
+    setVal('htsEnvLowerStyle', ev.lowerStyle || 'solid');
+    setVal('htsEnvLowerWidth', String(ev.lowerWidth ?? 1.5));
 
     setVal('htsStUpColor', p.st.upColor);
     setVal('htsStDownColor', p.st.downColor);
@@ -376,12 +391,21 @@
         osColor: getStr('htsRsiOsColor', '#3b82f6'),
         oversold: Math.round(getNum('htsRsiOs', 30))
       },
-      env: {
-        midColor: getStr('htsEnvMidColor', '#f59e0b'),
-        upperColor: getStr('htsEnvUpperColor', '#ef4444'),
-        lowerColor: getStr('htsEnvLowerColor', '#3b82f6'),
+      envelope: {
         period: Math.round(getNum('htsEnvPeriod', 20)),
-        ratio: getNum('htsEnvRatio', 20)
+        percent: getNum('htsEnvRatio', 10),
+        showUpper: getChk('htsEnvShowUpper', true),
+        upperColor: getStr('htsEnvUpperColor', '#ef4444'),
+        upperStyle: getStr('htsEnvUpperStyle', 'solid'),
+        upperWidth: getNum('htsEnvUpperWidth', 1.5),
+        showMiddle: getChk('htsEnvShowMid', true),
+        middleColor: getStr('htsEnvMidColor', '#f59e0b'),
+        middleStyle: getStr('htsEnvMidStyle', 'solid'),
+        middleWidth: getNum('htsEnvMidWidth', 1.5),
+        showLower: getChk('htsEnvShowLower', true),
+        lowerColor: getStr('htsEnvLowerColor', '#3b82f6'),
+        lowerStyle: getStr('htsEnvLowerStyle', 'solid'),
+        lowerWidth: getNum('htsEnvLowerWidth', 1.5)
       },
       st: {
         upColor: getStr('htsStUpColor', '#10b981'),
