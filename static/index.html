@@ -3941,74 +3941,80 @@
       </div>
 
       <div id="settingsPaneCg" class="settings-pane" style="display: none;">
+        <!-- 상단 기본 ON/OFF 토글 칩 6개 -->
         <div class="ai-settings-field">
-          <label>기본 활성화 지표 선택</label>
-          <div class="cg-pref-chips-grid">
-            <label class="cg-pref-chip">
-              <input type="checkbox" id="cgPrefMa" checked>
-              <span>이동평균선 (MA)</span>
-            </label>
-            <label class="cg-pref-chip">
-              <input type="checkbox" id="cgPrefEnv">
-              <span>엔벨로프 (ENV)</span>
-            </label>
-            <label class="cg-pref-chip">
-              <input type="checkbox" id="cgPrefSt">
-              <span>슈퍼트렌드 (ST)</span>
-            </label>
-            <label class="cg-pref-chip">
-              <input type="checkbox" id="cgPrefIchimoku">
-              <span>일목균형표 (일목)</span>
-            </label>
-            <label class="cg-pref-chip">
-              <input type="checkbox" id="cgPrefRsi" checked>
-              <span>RSI (상대강도지수)</span>
-            </label>
-            <label class="cg-pref-chip">
-              <input type="checkbox" id="cgPrefVol" checked>
-              <span>거래량 (VOL)</span>
-            </label>
+          <label>다음 게임 시작 시 기본 활성화 지표</label>
+          <div class="cg-pref-chips-grid cg-pref-chips-3col">
+            <label class="cg-pref-chip"><input type="checkbox" id="htsOnMa" checked><span>이동평균선(MA)</span></label>
+            <label class="cg-pref-chip"><input type="checkbox" id="htsOnVol" checked><span>거래량(VOL)</span></label>
+            <label class="cg-pref-chip"><input type="checkbox" id="htsOnRsi" checked><span>RSI</span></label>
+            <label class="cg-pref-chip"><input type="checkbox" id="htsOnEnv"><span>엔벨로프(ENV)</span></label>
+            <label class="cg-pref-chip"><input type="checkbox" id="htsOnSt"><span>Super Trend</span></label>
+            <label class="cg-pref-chip"><input type="checkbox" id="htsOnIchi"><span>일목균형표</span></label>
           </div>
         </div>
 
-        <div class="ai-settings-field">
-          <label>이동평균선 (MA) 기간 4개</label>
-          <div class="cg-pref-grid-4">
-            <input type="number" id="cgPrefMa1" class="ai-settings-input" value="5" min="1" max="500">
-            <input type="number" id="cgPrefMa2" class="ai-settings-input" value="20" min="1" max="500">
-            <input type="number" id="cgPrefMa3" class="ai-settings-input" value="60" min="1" max="500">
-            <input type="number" id="cgPrefMa4" class="ai-settings-input" value="120" min="1" max="500">
-          </div>
+        <!-- 지표별 서브 탭 6개 -->
+        <div class="hts-subtabs" id="htsIndSubTabs" role="tablist">
+          <button type="button" class="hts-subtab-btn active" data-hts-tab="ma">이동평균선</button>
+          <button type="button" class="hts-subtab-btn" data-hts-tab="vol">거래량</button>
+          <button type="button" class="hts-subtab-btn" data-hts-tab="rsi">RSI</button>
+          <button type="button" class="hts-subtab-btn" data-hts-tab="env">엔벨로프</button>
+          <button type="button" class="hts-subtab-btn" data-hts-tab="st">Super Trend</button>
+          <button type="button" class="hts-subtab-btn" data-hts-tab="ichimoku">일목균형표</button>
         </div>
 
-        <div class="cg-pref-grid-3">
-          <div class="ai-settings-field">
-            <label for="cgPrefRsiPeriod">RSI 기간</label>
-            <input type="number" id="cgPrefRsiPeriod" class="ai-settings-input" value="14" min="2" max="100">
+        <div class="hts-subpanes">
+          <!-- 1) 이동평균선 -->
+          <div class="hts-subpane active" id="htsPane_ma">
+            <div class="hts-row"><label class="hts-chk"><input type="checkbox" id="htsMa1On" checked><span>1선</span></label><input type="color" id="htsMa1Color" class="hts-color" value="#eab308"><input type="number" id="htsMa1Period" class="ai-settings-input hts-num" value="5" min="1" max="500"></div>
+            <div class="hts-row"><label class="hts-chk"><input type="checkbox" id="htsMa2On" checked><span>2선</span></label><input type="color" id="htsMa2Color" class="hts-color" value="#ec4899"><input type="number" id="htsMa2Period" class="ai-settings-input hts-num" value="20" min="1" max="500"></div>
+            <div class="hts-row"><label class="hts-chk"><input type="checkbox" id="htsMa3On" checked><span>3선</span></label><input type="color" id="htsMa3Color" class="hts-color" value="#10b981"><input type="number" id="htsMa3Period" class="ai-settings-input hts-num" value="60" min="1" max="500"></div>
+            <div class="hts-row"><label class="hts-chk"><input type="checkbox" id="htsMa4On" checked><span>4선</span></label><input type="color" id="htsMa4Color" class="hts-color" value="#3b82f6"><input type="number" id="htsMa4Period" class="ai-settings-input hts-num" value="120" min="1" max="500"></div>
+            <div class="hts-row"><label class="hts-chk"><input type="checkbox" id="htsMa5On"><span>5선</span></label><input type="color" id="htsMa5Color" class="hts-color" value="#a855f7"><input type="number" id="htsMa5Period" class="ai-settings-input hts-num" value="240" min="1" max="500"></div>
           </div>
-          <div class="ai-settings-field">
-            <label for="cgPrefStPeriod">슈퍼트렌드 기간</label>
-            <input type="number" id="cgPrefStPeriod" class="ai-settings-input" value="10" min="2" max="100">
-          </div>
-          <div class="ai-settings-field">
-            <label for="cgPrefStMult">슈퍼트렌드 배수</label>
-            <input type="number" id="cgPrefStMult" class="ai-settings-input" value="3.0" step="0.1" min="0.5" max="10">
-          </div>
-        </div>
 
-        <div class="cg-pref-grid-2">
-          <div class="ai-settings-field">
-            <label for="cgPrefEnvPeriod">엔벨로프 기간</label>
-            <input type="number" id="cgPrefEnvPeriod" class="ai-settings-input" value="20" min="2" max="200">
+          <!-- 2) 거래량 -->
+          <div class="hts-subpane" id="htsPane_vol" style="display: none;">
+            <div class="hts-row"><span>양봉 거래량 색상</span><input type="color" id="htsVolUpColor" class="hts-color" value="#ef4444"></div>
+            <div class="hts-row"><span>음봉 거래량 색상</span><input type="color" id="htsVolDownColor" class="hts-color" value="#3b82f6"></div>
+            <div class="hts-row"><label class="hts-chk"><input type="checkbox" id="htsVolMaOn" checked><span>거래량 이평선 표시</span></label><input type="color" id="htsVolMaColor" class="hts-color" value="#f59e0b"><input type="number" id="htsVolMaPeriod" class="ai-settings-input hts-num" value="20" min="1" max="120"></div>
           </div>
-          <div class="ai-settings-field">
-            <label for="cgPrefEnvDev">엔벨로프 편차 (%)</label>
-            <input type="number" id="cgPrefEnvDev" class="ai-settings-input" value="20" min="1" max="100">
+
+          <!-- 3) RSI -->
+          <div class="hts-subpane" id="htsPane_rsi" style="display: none;">
+            <div class="hts-row"><span>RSI 라인 색상 / 기간</span><input type="color" id="htsRsiColor" class="hts-color" value="#a855f7"><input type="number" id="htsRsiPeriod" class="ai-settings-input hts-num" value="14" min="2" max="100"></div>
+            <div class="hts-row"><span>과매수 기준선 / 색상</span><input type="color" id="htsRsiObColor" class="hts-color" value="#ef4444"><input type="number" id="htsRsiOb" class="ai-settings-input hts-num" value="70" min="50" max="95"></div>
+            <div class="hts-row"><span>과매도 기준선 / 색상</span><input type="color" id="htsRsiOsColor" class="hts-color" value="#3b82f6"><input type="number" id="htsRsiOs" class="ai-settings-input hts-num" value="30" min="5" max="50"></div>
+          </div>
+
+          <!-- 4) 엔벨로프 -->
+          <div class="hts-subpane" id="htsPane_env" style="display: none;">
+            <div class="hts-row"><span>중심선 색상</span><input type="color" id="htsEnvMidColor" class="hts-color" value="#f59e0b"></div>
+            <div class="hts-row"><span>상한선 색상</span><input type="color" id="htsEnvUpperColor" class="hts-color" value="#ef4444"></div>
+            <div class="hts-row"><span>하한선 색상</span><input type="color" id="htsEnvLowerColor" class="hts-color" value="#3b82f6"></div>
+            <div class="hts-row"><span>기간 / 편차(%)</span><div class="hts-pair"><input type="number" id="htsEnvPeriod" class="ai-settings-input hts-num" value="20" min="2" max="200"><input type="number" id="htsEnvRatio" class="ai-settings-input hts-num" value="20" min="1" max="100"></div></div>
+          </div>
+
+          <!-- 5) Super Trend -->
+          <div class="hts-subpane" id="htsPane_st" style="display: none;">
+            <div class="hts-row"><span>상승 추세 색상</span><input type="color" id="htsStUpColor" class="hts-color" value="#10b981"></div>
+            <div class="hts-row"><span>하락 추세 색상</span><input type="color" id="htsStDownColor" class="hts-color" value="#ef4444"></div>
+            <div class="hts-row"><span>ATR 기간 / 배수</span><div class="hts-pair"><input type="number" id="htsStPeriod" class="ai-settings-input hts-num" value="10" min="2" max="100"><input type="number" id="htsStMult" class="ai-settings-input hts-num" value="3.0" step="0.1" min="0.5" max="10"></div></div>
+          </div>
+
+          <!-- 6) 일목균형표 -->
+          <div class="hts-subpane" id="htsPane_ichimoku" style="display: none;">
+            <div class="hts-row"><label class="hts-chk"><input type="checkbox" id="htsIchiConvOn" checked><span>전환선</span></label><input type="color" id="htsIchiConvColor" class="hts-color" value="#ef4444"><input type="number" id="htsIchiConvPeriod" class="ai-settings-input hts-num" value="9" min="2" max="100"></div>
+            <div class="hts-row"><label class="hts-chk"><input type="checkbox" id="htsIchiBaseOn" checked><span>기준선</span></label><input type="color" id="htsIchiBaseColor" class="hts-color" value="#3b82f6"><input type="number" id="htsIchiBasePeriod" class="ai-settings-input hts-num" value="26" min="2" max="200"></div>
+            <div class="hts-row"><label class="hts-chk"><input type="checkbox" id="htsIchiSpan1On" checked><span>선행스팬1</span></label><input type="color" id="htsIchiSpan1Color" class="hts-color" value="#10b981"></div>
+            <div class="hts-row"><label class="hts-chk"><input type="checkbox" id="htsIchiSpan2On" checked><span>선행스팬2</span></label><input type="color" id="htsIchiSpan2Color" class="hts-color" value="#f59e0b"><input type="number" id="htsIchiSpanBPeriod" class="ai-settings-input hts-num" value="52" min="2" max="300"></div>
+            <div class="hts-row"><label class="hts-chk"><input type="checkbox" id="htsIchiLagOn" checked><span>후행스팬</span></label><input type="color" id="htsIchiLagColor" class="hts-color" value="#a855f7"></div>
           </div>
         </div>
 
         <div class="cg-pref-actions">
-          <button type="button" id="cgPrefResetBtn" class="cg-pref-btn-reset">기본값 복원</button>
+          <button type="button" id="cgPrefResetBtn" class="cg-pref-btn-reset">🎨 기본 색상 초기화</button>
           <button type="button" id="cgPrefSaveBtn" class="ai-settings-save-btn">설정 저장하기</button>
         </div>
       </div>

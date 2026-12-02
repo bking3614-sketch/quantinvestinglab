@@ -841,6 +841,9 @@
       const up = mid.map(m => ({ time: m.time, value: m.value * (1 + ratio) }));
       const dn = mid.map(m => ({ time: m.time, value: m.value * (1 - ratio) }));
 
+      if (state.indicators.env.upperColor) state.indicatorSeries.env_up.applyOptions({ color: state.indicators.env.upperColor });
+      if (state.indicators.env.midColor) state.indicatorSeries.env_mid.applyOptions({ color: state.indicators.env.midColor });
+      if (state.indicators.env.lowerColor) state.indicatorSeries.env_dn.applyOptions({ color: state.indicators.env.lowerColor });
       state.indicatorSeries.env_up.setData(state.indicators.env.showUpper ? up : []);
       state.indicatorSeries.env_mid.setData(state.indicators.env.showMid ? mid : []);
       state.indicatorSeries.env_dn.setData(state.indicators.env.showLower ? dn : []);
@@ -892,11 +895,16 @@
           if (state.indicatorSeries[k]) state.indicatorSeries[k].applyOptions({ lineType: curvedType, priceFormat });
         });
       }
-      const chi = calcIchimoku(candles, state.indicators.ichimoku.conversion, state.indicators.ichimoku.base, state.indicators.ichimoku.spanB);
-      state.indicatorSeries.ichi_conv.setData(chi.conversion);
-      state.indicatorSeries.ichi_base.setData(chi.base);
-      state.indicatorSeries.ichi_spanA.setData(chi.spanA);
-      state.indicatorSeries.ichi_spanB.setData(chi.spanB);
+      const ic = state.indicators.ichimoku;
+      if (ic.convColor) state.indicatorSeries.ichi_conv.applyOptions({ color: ic.convColor });
+      if (ic.baseColor) state.indicatorSeries.ichi_base.applyOptions({ color: ic.baseColor });
+      if (ic.span1Color) state.indicatorSeries.ichi_spanA.applyOptions({ color: ic.span1Color });
+      if (ic.span2Color) state.indicatorSeries.ichi_spanB.applyOptions({ color: ic.span2Color });
+      const chi = calcIchimoku(candles, ic.conversion, ic.base, ic.spanB);
+      state.indicatorSeries.ichi_conv.setData(ic.convOn !== false ? chi.conversion : []);
+      state.indicatorSeries.ichi_base.setData(ic.baseOn !== false ? chi.base : []);
+      state.indicatorSeries.ichi_spanA.setData(ic.span1On !== false ? chi.spanA : []);
+      state.indicatorSeries.ichi_spanB.setData(ic.span2On !== false ? chi.spanB : []);
     } else {
       keys.forEach(k => {
         if (state.indicatorSeries[k]) state.indicatorSeries[k].setData([]);
@@ -906,6 +914,7 @@
 
   function renderRsiChart(candles) {
     if (state.indicators.rsi.on && state.indicatorSeries.rsiSeries) {
+      if (state.indicators.rsi.color) state.indicatorSeries.rsiSeries.applyOptions({ color: state.indicators.rsi.color });
       const rsiData = calcWilderRSI(candles, state.indicators.rsi.period);
       state.indicatorSeries.rsiSeries.setData(rsiData);
       // RSI 최신값 라벨 업데이트
@@ -924,14 +933,17 @@
 
   function renderVolumeChart(candles) {
     if (state.indicators.vol.on && state.indicatorSeries.volSeries) {
+      const upC = state.indicators.vol.upColor || 'rgba(239, 68, 68, 0.65)';
+      const dnC = state.indicators.vol.downColor || 'rgba(59, 130, 246, 0.65)';
       const volData = candles.map(c => ({
         time: c.time,
         value: c.volume,
-        color: c.close >= c.open ? 'rgba(239, 68, 68, 0.65)' : 'rgba(59, 130, 246, 0.65)'
+        color: c.close >= c.open ? upC : dnC
       }));
       state.indicatorSeries.volSeries.setData(volData);
 
-      const volMaData = calcSMA(candles, state.indicators.vol.maPeriod);
+      if (state.indicators.vol.maColor) state.indicatorSeries.volMaSeries.applyOptions({ color: state.indicators.vol.maColor });
+      const volMaData = state.indicators.vol.maOn === false ? [] : calcSMA(candles, state.indicators.vol.maPeriod);
       state.indicatorSeries.volMaSeries.setData(volMaData);
 
       // 최신 거래량 라벨 업데이트
@@ -1201,17 +1213,17 @@
     }
   }
 
-  const CG_PREFS_KEY = 'cg_indicator_prefs_v1';
+  const CG_PREFS_KEY = 'cg_hts_indicator_prefs_v1';
 
   function loadSavedIndicatorPrefs() {
     let raw = null;
     try {
-      const str = localStorage.getItem(CG_PREFS_KEY);
+      const str = localStorage.getItem(CG_PREFS_KEY) || localStorage.getItem('cg_indicator_prefs_v1');
       if (str) raw = JSON.parse(str);
     } catch (e) {}
 
-    if (!raw && window.sbUser && window.sbUser.user_metadata && window.sbUser.user_metadata.cg_indicator_prefs) {
-      raw = window.sbUser.user_metadata.cg_indicator_prefs;
+    if (!raw && window.sbUser && window.sbUser.user_metadata) {
+      raw = window.sbUser.user_metadata.cg_hts_indicator_prefs || window.sbUser.user_metadata.cg_indicator_prefs || null;
     }
     return (raw && typeof raw === 'object') ? raw : null;
   }
@@ -1226,7 +1238,15 @@
     if (en.rsi !== undefined) state.indicators.rsi.on = !!en.rsi;
     if (en.vol !== undefined) state.indicators.vol.on = !!en.vol;
 
-    if (Array.isArray(prefs.maPeriods)) {
+    if (Array.isArray(prefs.ma)) {
+      prefs.ma.slice(0, 5).forEach((m, idx) => {
+        if (!m || !state.indicators.ma.lines[idx]) return;
+        if (m.on !== undefined) state.indicators.ma.lines[idx].on = !!m.on;
+        if (m.color) state.indicators.ma.lines[idx].color = m.color;
+        const p = parseInt(m.period, 10);
+        if (!isNaN(p) && p > 0) state.indicators.ma.lines[idx].period = p;
+      });
+    } else if (Array.isArray(prefs.maPeriods)) {
       prefs.maPeriods.slice(0, 4).forEach((p, idx) => {
         const val = parseInt(p, 10);
         if (!isNaN(val) && val > 0 && state.indicators.ma.lines[idx]) {
@@ -1235,25 +1255,82 @@
       });
     }
 
-    if (prefs.rsiPeriod !== undefined) {
+    if (prefs.vol && typeof prefs.vol === 'object') {
+      if (prefs.vol.upColor) state.indicators.vol.upColor = prefs.vol.upColor;
+      if (prefs.vol.downColor) state.indicators.vol.downColor = prefs.vol.downColor;
+      if (prefs.vol.maOn !== undefined) state.indicators.vol.maOn = !!prefs.vol.maOn;
+      if (prefs.vol.maColor) state.indicators.vol.maColor = prefs.vol.maColor;
+      const vp = parseInt(prefs.vol.maPeriod, 10);
+      if (!isNaN(vp) && vp > 0) state.indicators.vol.maPeriod = vp;
+    }
+
+    if (prefs.rsi && typeof prefs.rsi === 'object') {
+      if (prefs.rsi.color) state.indicators.rsi.color = prefs.rsi.color;
+      if (prefs.rsi.obColor) state.indicators.rsi.obColor = prefs.rsi.obColor;
+      if (prefs.rsi.osColor) state.indicators.rsi.osColor = prefs.rsi.osColor;
+      const rp = parseInt(prefs.rsi.period, 10);
+      if (!isNaN(rp) && rp > 1) state.indicators.rsi.period = rp;
+      const ob = parseInt(prefs.rsi.overbought, 10);
+      if (!isNaN(ob)) state.indicators.rsi.overbought = ob;
+      const osVal = parseInt(prefs.rsi.oversold, 10);
+      if (!isNaN(osVal)) state.indicators.rsi.oversold = osVal;
+    } else if (prefs.rsiPeriod !== undefined) {
       const r = parseInt(prefs.rsiPeriod, 10);
       if (!isNaN(r) && r > 1) state.indicators.rsi.period = r;
     }
-    if (prefs.stPeriod !== undefined) {
-      const sp = parseInt(prefs.stPeriod, 10);
-      if (!isNaN(sp) && sp > 1) state.indicators.st.period = sp;
-    }
-    if (prefs.stMult !== undefined) {
-      const sm = parseFloat(prefs.stMult);
-      if (!isNaN(sm) && sm > 0) state.indicators.st.multiplier = sm;
-    }
-    if (prefs.envPeriod !== undefined) {
-      const ep = parseInt(prefs.envPeriod, 10);
+
+    if (prefs.env && typeof prefs.env === 'object') {
+      if (prefs.env.midColor) state.indicators.env.midColor = prefs.env.midColor;
+      if (prefs.env.upperColor) state.indicators.env.upperColor = prefs.env.upperColor;
+      if (prefs.env.lowerColor) state.indicators.env.lowerColor = prefs.env.lowerColor;
+      const ep = parseInt(prefs.env.period, 10);
       if (!isNaN(ep) && ep > 1) state.indicators.env.period = ep;
+      const er = parseFloat(prefs.env.ratio);
+      if (!isNaN(er) && er > 0) state.indicators.env.ratio = er;
+    } else {
+      if (prefs.envPeriod !== undefined) {
+        const ep = parseInt(prefs.envPeriod, 10);
+        if (!isNaN(ep) && ep > 1) state.indicators.env.period = ep;
+      }
+      if (prefs.envDev !== undefined) {
+        const ed = parseFloat(prefs.envDev);
+        if (!isNaN(ed) && ed > 0) state.indicators.env.ratio = ed;
+      }
     }
-    if (prefs.envDev !== undefined) {
-      const ed = parseFloat(prefs.envDev);
-      if (!isNaN(ed) && ed > 0) state.indicators.env.ratio = ed;
+
+    if (prefs.st && typeof prefs.st === 'object') {
+      if (prefs.st.upColor) state.indicators.st.colorUp = prefs.st.upColor;
+      if (prefs.st.downColor) state.indicators.st.colorDn = prefs.st.downColor;
+      const sp = parseInt(prefs.st.period, 10);
+      if (!isNaN(sp) && sp > 1) state.indicators.st.period = sp;
+      const sm = parseFloat(prefs.st.multiplier);
+      if (!isNaN(sm) && sm > 0) state.indicators.st.multiplier = sm;
+    } else {
+      if (prefs.stPeriod !== undefined) {
+        const sp = parseInt(prefs.stPeriod, 10);
+        if (!isNaN(sp) && sp > 1) state.indicators.st.period = sp;
+      }
+      if (prefs.stMult !== undefined) {
+        const sm = parseFloat(prefs.stMult);
+        if (!isNaN(sm) && sm > 0) state.indicators.st.multiplier = sm;
+      }
+    }
+
+    if (prefs.ichimoku && typeof prefs.ichimoku === 'object') {
+      const ic = prefs.ichimoku;
+      if (ic.convOn !== undefined) state.indicators.ichimoku.convOn = !!ic.convOn;
+      if (ic.convColor) state.indicators.ichimoku.convColor = ic.convColor;
+      if (ic.conversion) state.indicators.ichimoku.conversion = parseInt(ic.conversion, 10) || 9;
+      if (ic.baseOn !== undefined) state.indicators.ichimoku.baseOn = !!ic.baseOn;
+      if (ic.baseColor) state.indicators.ichimoku.baseColor = ic.baseColor;
+      if (ic.base) state.indicators.ichimoku.base = parseInt(ic.base, 10) || 26;
+      if (ic.span1On !== undefined) state.indicators.ichimoku.span1On = !!ic.span1On;
+      if (ic.span1Color) state.indicators.ichimoku.span1Color = ic.span1Color;
+      if (ic.span2On !== undefined) state.indicators.ichimoku.span2On = !!ic.span2On;
+      if (ic.span2Color) state.indicators.ichimoku.span2Color = ic.span2Color;
+      if (ic.spanB) state.indicators.ichimoku.spanB = parseInt(ic.spanB, 10) || 52;
+      if (ic.lagOn !== undefined) state.indicators.ichimoku.lagOn = !!ic.lagOn;
+      if (ic.lagColor) state.indicators.ichimoku.lagColor = ic.lagColor;
     }
   }
 
@@ -1267,6 +1344,7 @@
 
     if (dom.rsiPane) dom.rsiPane.style.display = state.indicators.rsi.on ? '' : 'none';
     if (dom.volumePane) dom.volumePane.style.display = state.indicators.vol.on ? '' : 'none';
+    if (typeof syncSwatchUI === 'function') syncSwatchUI();
     if (typeof updateTimeScaleVisibility === 'function') updateTimeScaleVisibility();
     if (typeof handleResize === 'function') handleResize();
   }
@@ -1275,24 +1353,66 @@
     const prefs = {
       enabled: {
         ma: !!state.indicators.ma.on,
+        vol: !!state.indicators.vol.on,
+        rsi: !!state.indicators.rsi.on,
         env: !!state.indicators.env.on,
         st: !!state.indicators.st.on,
-        ichimoku: !!state.indicators.ichimoku.on,
-        rsi: !!state.indicators.rsi.on,
-        vol: !!state.indicators.vol.on
+        ichimoku: !!state.indicators.ichimoku.on
       },
-      maPeriods: state.indicators.ma.lines.slice(0, 4).map(l => Number(l.period) || 20),
-      rsiPeriod: Number(state.indicators.rsi.period) || 14,
-      stPeriod: Number(state.indicators.st.period) || 10,
-      stMult: Number(state.indicators.st.multiplier) || 3.0,
-      envPeriod: Number(state.indicators.env.period) || 20,
-      envDev: Number(state.indicators.env.ratio) || 20
+      ma: state.indicators.ma.lines.slice(0, 5).map(l => ({
+        on: !!l.on,
+        color: l.color || '#eab308',
+        period: Number(l.period) || 20
+      })),
+      vol: {
+        upColor: state.indicators.vol.upColor || '#ef4444',
+        downColor: state.indicators.vol.downColor || '#3b82f6',
+        maOn: state.indicators.vol.maOn !== false,
+        maColor: state.indicators.vol.maColor || '#f59e0b',
+        maPeriod: Number(state.indicators.vol.maPeriod) || 20
+      },
+      rsi: {
+        color: state.indicators.rsi.color || '#a855f7',
+        period: Number(state.indicators.rsi.period) || 14,
+        obColor: state.indicators.rsi.obColor || '#ef4444',
+        overbought: Number(state.indicators.rsi.overbought) || 70,
+        osColor: state.indicators.rsi.osColor || '#3b82f6',
+        oversold: Number(state.indicators.rsi.oversold) || 30
+      },
+      env: {
+        midColor: state.indicators.env.midColor || '#f59e0b',
+        upperColor: state.indicators.env.upperColor || '#ef4444',
+        lowerColor: state.indicators.env.lowerColor || '#3b82f6',
+        period: Number(state.indicators.env.period) || 20,
+        ratio: Number(state.indicators.env.ratio) || 20
+      },
+      st: {
+        upColor: state.indicators.st.colorUp || '#10b981',
+        downColor: state.indicators.st.colorDn || '#ef4444',
+        period: Number(state.indicators.st.period) || 10,
+        multiplier: Number(state.indicators.st.multiplier) || 3.0
+      },
+      ichimoku: {
+        convOn: state.indicators.ichimoku.convOn !== false,
+        convColor: state.indicators.ichimoku.convColor || '#ef4444',
+        conversion: Number(state.indicators.ichimoku.conversion) || 9,
+        baseOn: state.indicators.ichimoku.baseOn !== false,
+        baseColor: state.indicators.ichimoku.baseColor || '#3b82f6',
+        base: Number(state.indicators.ichimoku.base) || 26,
+        span1On: state.indicators.ichimoku.span1On !== false,
+        span1Color: state.indicators.ichimoku.span1Color || '#10b981',
+        span2On: state.indicators.ichimoku.span2On !== false,
+        span2Color: state.indicators.ichimoku.span2Color || '#f59e0b',
+        spanB: Number(state.indicators.ichimoku.spanB) || 52,
+        lagOn: state.indicators.ichimoku.lagOn !== false,
+        lagColor: state.indicators.ichimoku.lagColor || '#a855f7'
+      }
     };
     try {
       localStorage.setItem(CG_PREFS_KEY, JSON.stringify(prefs));
     } catch (e) {}
     if (window.sbClient && window.sbUser && window.sbClient.auth && typeof window.sbClient.auth.updateUser === 'function') {
-      window.sbClient.auth.updateUser({ data: { cg_indicator_prefs: prefs } }).catch(() => {});
+      window.sbClient.auth.updateUser({ data: { cg_hts_indicator_prefs: prefs } }).catch(() => {});
     }
   }
 

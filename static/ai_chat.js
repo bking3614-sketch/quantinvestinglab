@@ -227,34 +227,31 @@
     }
   }
 
-  const CG_PREFS_KEY = 'cg_indicator_prefs_v1';
+  const CG_PREFS_KEY = 'cg_hts_indicator_prefs_v1';
   const DEFAULT_CG_PREFS = {
-    enabled: {
-      ma: true,
-      env: false,
-      st: false,
-      ichimoku: false,
-      rsi: true,
-      vol: true
-    },
-    maPeriods: [5, 20, 60, 120],
-    rsiPeriod: 14,
-    stPeriod: 10,
-    stMult: 3.0,
-    envPeriod: 20,
-    envDev: 20
+    enabled: { ma: true, vol: true, rsi: true, env: false, st: false, ichimoku: false },
+    ma: [
+      { on: true, color: '#eab308', period: 5 },
+      { on: true, color: '#ec4899', period: 20 },
+      { on: true, color: '#10b981', period: 60 },
+      { on: true, color: '#3b82f6', period: 120 },
+      { on: false, color: '#a855f7', period: 240 }
+    ],
+    vol: { upColor: '#ef4444', downColor: '#3b82f6', maOn: true, maColor: '#f59e0b', maPeriod: 20 },
+    rsi: { color: '#a855f7', period: 14, obColor: '#ef4444', overbought: 70, osColor: '#3b82f6', oversold: 30 },
+    env: { midColor: '#f59e0b', upperColor: '#ef4444', lowerColor: '#3b82f6', period: 20, ratio: 20 },
+    st: { upColor: '#10b981', downColor: '#ef4444', period: 10, multiplier: 3.0 },
+    ichimoku: {
+      convOn: true, convColor: '#ef4444', conversion: 9,
+      baseOn: true, baseColor: '#3b82f6', base: 26,
+      span1On: true, span1Color: '#10b981',
+      span2On: true, span2Color: '#f59e0b', spanB: 52,
+      lagOn: true, lagColor: '#a855f7'
+    }
   };
 
   function cloneDefaultCgPrefs() {
-    return {
-      enabled: { ...DEFAULT_CG_PREFS.enabled },
-      maPeriods: [...DEFAULT_CG_PREFS.maPeriods],
-      rsiPeriod: DEFAULT_CG_PREFS.rsiPeriod,
-      stPeriod: DEFAULT_CG_PREFS.stPeriod,
-      stMult: DEFAULT_CG_PREFS.stMult,
-      envPeriod: DEFAULT_CG_PREFS.envPeriod,
-      envDev: DEFAULT_CG_PREFS.envDev
-    };
+    return JSON.parse(JSON.stringify(DEFAULT_CG_PREFS));
   }
 
   function loadCgIndicatorPrefs() {
@@ -264,8 +261,8 @@
       if (str) raw = JSON.parse(str);
     } catch (e) {}
 
-    if (!raw && window.sbUser && window.sbUser.user_metadata && window.sbUser.user_metadata.cg_indicator_prefs) {
-      raw = window.sbUser.user_metadata.cg_indicator_prefs;
+    if (!raw && window.sbUser && window.sbUser.user_metadata && window.sbUser.user_metadata.cg_hts_indicator_prefs) {
+      raw = window.sbUser.user_metadata.cg_hts_indicator_prefs;
     }
 
     const base = cloneDefaultCgPrefs();
@@ -273,14 +270,14 @@
 
     return {
       enabled: { ...base.enabled, ...(raw.enabled || {}) },
-      maPeriods: Array.isArray(raw.maPeriods) && raw.maPeriods.length === 4
-        ? raw.maPeriods.map((v, idx) => Number(v) || base.maPeriods[idx])
-        : base.maPeriods,
-      rsiPeriod: Number(raw.rsiPeriod) || base.rsiPeriod,
-      stPeriod: Number(raw.stPeriod) || base.stPeriod,
-      stMult: Number(raw.stMult) || base.stMult,
-      envPeriod: Number(raw.envPeriod) || base.envPeriod,
-      envDev: Number(raw.envDev) || base.envDev
+      ma: Array.isArray(raw.ma) && raw.ma.length === 5
+        ? raw.ma.map((m, i) => ({ ...base.ma[i], ...(m || {}) }))
+        : base.ma,
+      vol: { ...base.vol, ...(raw.vol || {}) },
+      rsi: { ...base.rsi, ...(raw.rsi || {}) },
+      env: { ...base.env, ...(raw.env || {}) },
+      st: { ...base.st, ...(raw.st || {}) },
+      ichimoku: { ...base.ichimoku, ...(raw.ichimoku || {}) }
     };
   }
 
@@ -289,48 +286,124 @@
     const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
     const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
 
-    setChk('cgPrefMa', p.enabled.ma);
-    setChk('cgPrefEnv', p.enabled.env);
-    setChk('cgPrefSt', p.enabled.st);
-    setChk('cgPrefIchimoku', p.enabled.ichimoku);
-    setChk('cgPrefRsi', p.enabled.rsi);
-    setChk('cgPrefVol', p.enabled.vol);
+    setChk('htsOnMa', p.enabled.ma);
+    setChk('htsOnVol', p.enabled.vol);
+    setChk('htsOnRsi', p.enabled.rsi);
+    setChk('htsOnEnv', p.enabled.env);
+    setChk('htsOnSt', p.enabled.st);
+    setChk('htsOnIchi', p.enabled.ichimoku);
 
-    setVal('cgPrefMa1', p.maPeriods[0]);
-    setVal('cgPrefMa2', p.maPeriods[1]);
-    setVal('cgPrefMa3', p.maPeriods[2]);
-    setVal('cgPrefMa4', p.maPeriods[3]);
-    setVal('cgPrefRsiPeriod', p.rsiPeriod);
-    setVal('cgPrefStPeriod', p.stPeriod);
-    setVal('cgPrefStMult', p.stMult);
-    setVal('cgPrefEnvPeriod', p.envPeriod);
-    setVal('cgPrefEnvDev', p.envDev);
+    [1, 2, 3, 4, 5].forEach((n, idx) => {
+      const line = p.ma[idx] || DEFAULT_CG_PREFS.ma[idx];
+      setChk(`htsMa${n}On`, line.on);
+      setVal(`htsMa${n}Color`, line.color);
+      setVal(`htsMa${n}Period`, line.period);
+    });
+
+    setVal('htsVolUpColor', p.vol.upColor);
+    setVal('htsVolDownColor', p.vol.downColor);
+    setChk('htsVolMaOn', p.vol.maOn);
+    setVal('htsVolMaColor', p.vol.maColor);
+    setVal('htsVolMaPeriod', p.vol.maPeriod);
+
+    setVal('htsRsiColor', p.rsi.color);
+    setVal('htsRsiPeriod', p.rsi.period);
+    setVal('htsRsiObColor', p.rsi.obColor);
+    setVal('htsRsiOb', p.rsi.overbought);
+    setVal('htsRsiOsColor', p.rsi.osColor);
+    setVal('htsRsiOs', p.rsi.oversold);
+
+    setVal('htsEnvMidColor', p.env.midColor);
+    setVal('htsEnvUpperColor', p.env.upperColor);
+    setVal('htsEnvLowerColor', p.env.lowerColor);
+    setVal('htsEnvPeriod', p.env.period);
+    setVal('htsEnvRatio', p.env.ratio);
+
+    setVal('htsStUpColor', p.st.upColor);
+    setVal('htsStDownColor', p.st.downColor);
+    setVal('htsStPeriod', p.st.period);
+    setVal('htsStMult', p.st.multiplier);
+
+    setChk('htsIchiConvOn', p.ichimoku.convOn);
+    setVal('htsIchiConvColor', p.ichimoku.convColor);
+    setVal('htsIchiConvPeriod', p.ichimoku.conversion);
+    setChk('htsIchiBaseOn', p.ichimoku.baseOn);
+    setVal('htsIchiBaseColor', p.ichimoku.baseColor);
+    setVal('htsIchiBasePeriod', p.ichimoku.base);
+    setChk('htsIchiSpan1On', p.ichimoku.span1On);
+    setVal('htsIchiSpan1Color', p.ichimoku.span1Color);
+    setChk('htsIchiSpan2On', p.ichimoku.span2On);
+    setVal('htsIchiSpan2Color', p.ichimoku.span2Color);
+    setVal('htsIchiSpanBPeriod', p.ichimoku.spanB);
+    setChk('htsIchiLagOn', p.ichimoku.lagOn);
+    setVal('htsIchiLagColor', p.ichimoku.lagColor);
   }
 
   function collectCgPrefsFromInputs() {
     const getChk = (id, def) => { const el = document.getElementById(id); return el ? !!el.checked : def; };
+    const getStr = (id, def) => { const el = document.getElementById(id); return (el && el.value) ? el.value : def; };
     const getNum = (id, def) => { const el = document.getElementById(id); const v = el ? parseFloat(el.value) : NaN; return Number.isFinite(v) && v > 0 ? v : def; };
 
     return {
       enabled: {
-        ma: getChk('cgPrefMa', true),
-        env: getChk('cgPrefEnv', false),
-        st: getChk('cgPrefSt', false),
-        ichimoku: getChk('cgPrefIchimoku', false),
-        rsi: getChk('cgPrefRsi', true),
-        vol: getChk('cgPrefVol', true)
+        ma: getChk('htsOnMa', true),
+        vol: getChk('htsOnVol', true),
+        rsi: getChk('htsOnRsi', true),
+        env: getChk('htsOnEnv', false),
+        st: getChk('htsOnSt', false),
+        ichimoku: getChk('htsOnIchi', false)
       },
-      maPeriods: [
-        Math.round(getNum('cgPrefMa1', 5)),
-        Math.round(getNum('cgPrefMa2', 20)),
-        Math.round(getNum('cgPrefMa3', 60)),
-        Math.round(getNum('cgPrefMa4', 120))
-      ],
-      rsiPeriod: Math.round(getNum('cgPrefRsiPeriod', 14)),
-      stPeriod: Math.round(getNum('cgPrefStPeriod', 10)),
-      stMult: getNum('cgPrefStMult', 3.0),
-      envPeriod: Math.round(getNum('cgPrefEnvPeriod', 20)),
-      envDev: getNum('cgPrefEnvDev', 20)
+      ma: [1, 2, 3, 4, 5].map((n, idx) => {
+        const d = DEFAULT_CG_PREFS.ma[idx];
+        return {
+          on: getChk(`htsMa${n}On`, d.on),
+          color: getStr(`htsMa${n}Color`, d.color),
+          period: Math.round(getNum(`htsMa${n}Period`, d.period))
+        };
+      }),
+      vol: {
+        upColor: getStr('htsVolUpColor', '#ef4444'),
+        downColor: getStr('htsVolDownColor', '#3b82f6'),
+        maOn: getChk('htsVolMaOn', true),
+        maColor: getStr('htsVolMaColor', '#f59e0b'),
+        maPeriod: Math.round(getNum('htsVolMaPeriod', 20))
+      },
+      rsi: {
+        color: getStr('htsRsiColor', '#a855f7'),
+        period: Math.round(getNum('htsRsiPeriod', 14)),
+        obColor: getStr('htsRsiObColor', '#ef4444'),
+        overbought: Math.round(getNum('htsRsiOb', 70)),
+        osColor: getStr('htsRsiOsColor', '#3b82f6'),
+        oversold: Math.round(getNum('htsRsiOs', 30))
+      },
+      env: {
+        midColor: getStr('htsEnvMidColor', '#f59e0b'),
+        upperColor: getStr('htsEnvUpperColor', '#ef4444'),
+        lowerColor: getStr('htsEnvLowerColor', '#3b82f6'),
+        period: Math.round(getNum('htsEnvPeriod', 20)),
+        ratio: getNum('htsEnvRatio', 20)
+      },
+      st: {
+        upColor: getStr('htsStUpColor', '#10b981'),
+        downColor: getStr('htsStDownColor', '#ef4444'),
+        period: Math.round(getNum('htsStPeriod', 10)),
+        multiplier: getNum('htsStMult', 3.0)
+      },
+      ichimoku: {
+        convOn: getChk('htsIchiConvOn', true),
+        convColor: getStr('htsIchiConvColor', '#ef4444'),
+        conversion: Math.round(getNum('htsIchiConvPeriod', 9)),
+        baseOn: getChk('htsIchiBaseOn', true),
+        baseColor: getStr('htsIchiBaseColor', '#3b82f6'),
+        base: Math.round(getNum('htsIchiBasePeriod', 26)),
+        span1On: getChk('htsIchiSpan1On', true),
+        span1Color: getStr('htsIchiSpan1Color', '#10b981'),
+        span2On: getChk('htsIchiSpan2On', true),
+        span2Color: getStr('htsIchiSpan2Color', '#f59e0b'),
+        spanB: Math.round(getNum('htsIchiSpanBPeriod', 52)),
+        lagOn: getChk('htsIchiLagOn', true),
+        lagColor: getStr('htsIchiLagColor', '#a855f7')
+      }
     };
   }
 
@@ -445,6 +518,17 @@
       });
     }
 
+    const htsSubTabs = modal.querySelectorAll('.hts-subtab-btn');
+    htsSubTabs.forEach(sbtn => {
+      sbtn.addEventListener('click', () => {
+        const target = sbtn.getAttribute('data-hts-tab');
+        htsSubTabs.forEach(b => b.classList.toggle('active', b === sbtn));
+        modal.querySelectorAll('.hts-subpane').forEach(p => {
+          p.style.display = p.id === `htsPane_${target}` ? 'flex' : 'none';
+        });
+      });
+    });
+
     const cgSaveBtn = document.getElementById('cgPrefSaveBtn');
     if (cgSaveBtn) {
       cgSaveBtn.addEventListener('click', () => {
@@ -454,7 +538,7 @@
         } catch (e) {}
         window.dispatchEvent(new CustomEvent('cg-indicator-prefs-updated', { detail: prefs }));
         if (window.sbClient && window.sbUser && window.sbClient.auth && typeof window.sbClient.auth.updateUser === 'function') {
-          window.sbClient.auth.updateUser({ data: { cg_indicator_prefs: prefs } }).catch(() => {});
+          window.sbClient.auth.updateUser({ data: { cg_hts_indicator_prefs: prefs } }).catch(() => {});
         }
         closeSettingsModal();
       });

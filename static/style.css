@@ -4614,3 +4614,102 @@ textarea:focus-visible {
   flex: 1;
   margin-top: 0;
 }
+
+/* HTS 스타일 환경설정 지표 서브탭 & 컬러 피커 */
+.settings-modal-card {
+  max-width: 560px;
+}
+
+.cg-pref-chips-3col {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.hts-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.hts-subtab-btn {
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.72);
+  color: #94a3b8;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.hts-subtab-btn.active {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+.hts-subpanes {
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.hts-subpane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+}
+
+.hts-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  min-width: 110px;
+}
+
+.hts-chk input {
+  accent-color: #3b82f6;
+}
+
+.hts-color {
+  width: 34px;
+  height: 26px;
+  padding: 1px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: #0f172a;
+  cursor: pointer;
+}
+
+.hts-num {
+  width: 82px !important;
+  padding: 5px 8px !important;
+  font-size: 0.8rem !important;
+  text-align: right;
+}
+
+.hts-pair {
+  display: flex;
+  gap: 6px;
+}
+
+@media (max-width: 540px) {
+  .cg-pref-chips-3col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
