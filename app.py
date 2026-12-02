@@ -4194,8 +4194,11 @@ def api_screener_run():
         filters.get(k) not in (None, "", "ALL", False) for k in (flow_keys | deep_fin_keys)
     )
 
+    req_started_at = time.time()
+    is_vercel = bool(os.environ.get("VERCEL"))
+
     # 1) 유니버스 수집 및 1차 고속 필터링 (시장, 시총, 기본 PER/ROE/외인소진율)
-    pages = 2 if market_filter == "ALL" else 3
+    pages = (1 if market_filter == "ALL" else 2) if is_vercel else (2 if market_filter == "ALL" else 3)
     universe = fetch_screener_kr_universe(market=market_filter, pages_per_market=pages)
     total_scanned = len(universe)
 
@@ -4211,8 +4214,9 @@ def api_screener_run():
             continue
         pre_filtered.append(st)
 
-    # 과도한 API 호출 방지를 위해 시총 상위 최대 120종목 대상으로 차트/RS 스캔
-    scan_pool = pre_filtered[:120]
+    # Vercel 서버리스 10초 타임아웃 방지를 위해 환경별 스캔 상한 적용 (Vercel: 60, 로컬: 100)
+    scan_limit = 60 if is_vercel else 100
+    scan_pool = pre_filtered[:scan_limit]
 
     # 2) 병렬 일봉 OHLCV 수집 -> 수익률(1M/3M/6M/12M), 기술지표, 가격위치, 거래대금 산출
     ohlcv_map = {}
@@ -4418,29 +4422,32 @@ def api_screener_run():
         }
         pattern_candidates.append(merged)
 
-    # 5) 수급·밸류·재무·업종 상세 조회 (필터가 있거나 상위 반환 종목 채우기용 최대 40개)
-    detail_pool = pattern_candidates[:60] if need_detail else pattern_candidates[:max_results]
+    # 5) 수급·밸류·재무·업종 상세 조회 (Vercel 타임아웃 방지용 상한 & 잔여 시간 가드 적용)
+    detail_cap = 30 if is_vercel else 60
+    detail_pool = pattern_candidates[:detail_cap] if need_detail else pattern_candidates[:min(max_results, detail_cap)]
     detail_map = {}
-    with ThreadPoolExecutor(max_workers=10) as pool:
-        fut_map = {
-            pool.submit(fetch_screener_detail_and_flows, st["ticker"], st.get("price")): st["ticker"]
-            for st in detail_pool
-        }
-        for fut in as_completed(fut_map):
-            tk = fut_map[fut]
-            try:
-                detail_map[tk] = fut.result()
-            except Exception:
-                detail_map[tk] = {}
+    if (time.time() - req_started_at) < 7.5 and detail_pool:
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            fut_map = {
+                pool.submit(fetch_screener_detail_and_flows, st["ticker"], st.get("price")): st["ticker"]
+                for st in detail_pool
+            }
+            for fut in as_completed(fut_map):
+                tk = fut_map[fut]
+                try:
+                    detail_map[tk] = fut.result()
+                except Exception:
+                    detail_map[tk] = {}
 
-    # OpenDART 키가 있으면 상위 후보에 최신 분기 재무 보완
+    # OpenDART 키가 있고 잔여 시간이 충분할 때만 상위 후보에 최신 분기 재무 보완
     used_opendart = False
-    if dart_api_key and detail_pool:
+    dart_cap = 15 if is_vercel else 25
+    if dart_api_key and detail_pool and (time.time() - req_started_at) < 7.0:
         used_opendart = True
-        with ThreadPoolExecutor(max_workers=6) as pool:
+        with ThreadPoolExecutor(max_workers=8) as pool:
             fut_map = {
                 pool.submit(_scr_enrich_opendart, st["ticker"], dart_api_key): st["ticker"]
-                for st in detail_pool[:25]
+                for st in detail_pool[:dart_cap]
             }
             for fut in as_completed(fut_map):
                 tk = fut_map[fut]
