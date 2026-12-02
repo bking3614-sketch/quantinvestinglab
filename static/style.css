@@ -2644,6 +2644,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   }
 
   .top-nav .status-badge {
+    display: none !important;
     padding: 3px 8px !important;
     font-size: 10px !important;
     line-height: 1.15 !important;
@@ -4070,4 +4071,28 @@ textarea:focus-visible {
   .prefix-trigger-btn {
     width: 100%;
   }
+}
+
+/* 모바일 드로어 하단 데이터 상태 배지 */
+.mobile-drawer-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: #e2e8f0;
+  word-break: keep-all;
+}
+
+.mobile-drawer-status .status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--color-bull);
+  flex-shrink: 0;
 }

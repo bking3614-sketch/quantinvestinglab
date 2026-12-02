@@ -908,6 +908,18 @@ async function checkDataStatus() {
       el.dataStatusBadge.style.borderColor = 'rgba(16, 185, 129, 0.35)';
       el.dataStatusBadge.querySelector('.status-dot').style.backgroundColor = '#10b981';
       el.dataStatusBadge.querySelector('.status-dot').classList.remove('pulsing');
+      const mText = document.getElementById('mobileDataStatusText');
+      const mBadge = document.getElementById('mobileDataStatusBadge');
+      const mDot = document.getElementById('mobileDataStatusDot');
+      if (mText) mText.textContent = el.dataStatusText.textContent;
+      if (mBadge) {
+        mBadge.style.background = 'rgba(16, 185, 129, 0.15)';
+        mBadge.style.borderColor = 'rgba(16, 185, 129, 0.35)';
+      }
+      if (mDot) {
+        mDot.style.backgroundColor = '#10b981';
+        mDot.classList.remove('pulsing');
+      }
       return 'ready';
     } else if (st.error) {
       state.isDataReady = false;
@@ -915,6 +927,17 @@ async function checkDataStatus() {
       el.dataStatusBadge.style.background = 'rgba(239, 68, 68, 0.15)';
       el.dataStatusBadge.style.borderColor = 'rgba(239, 68, 68, 0.35)';
       el.dataStatusBadge.querySelector('.status-dot').style.backgroundColor = '#ef4444';
+      const mText = document.getElementById('mobileDataStatusText');
+      const mBadge = document.getElementById('mobileDataStatusBadge');
+      const mDot = document.getElementById('mobileDataStatusDot');
+      if (mText) mText.textContent = el.dataStatusText.textContent;
+      if (mBadge) {
+        mBadge.style.background = 'rgba(239, 68, 68, 0.15)';
+        mBadge.style.borderColor = 'rgba(239, 68, 68, 0.35)';
+      }
+      if (mDot) {
+        mDot.style.backgroundColor = '#ef4444';
+      }
       return 'error';
     }
     return 'loading';
