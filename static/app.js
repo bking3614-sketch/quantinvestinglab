@@ -4171,6 +4171,33 @@ document.addEventListener("DOMContentLoaded", () => {
       btnStrategyGroup.classList.remove("active");
     });
   });
+
+  // 4) PC 화면(> 768px)에서 [전략 (STRATEGY)] 마우스 호버 시 하위 메뉴 자동 표시
+  let hoverCloseTimer = null;
+
+  function openSubNavOnHover() {
+    if (window.innerWidth <= 768) return;
+    if (hoverCloseTimer) {
+      clearTimeout(hoverCloseTimer);
+      hoverCloseTimer = null;
+    }
+    subNavBar.style.display = "block";
+  }
+
+  function scheduleSubNavClose() {
+    if (window.innerWidth <= 768) return;
+    if (hoverCloseTimer) clearTimeout(hoverCloseTimer);
+    hoverCloseTimer = setTimeout(() => {
+      if (!btnStrategyGroup.classList.contains("active")) {
+        subNavBar.style.display = "none";
+      }
+    }, 180);
+  }
+
+  btnStrategyGroup.addEventListener("mouseenter", openSubNavOnHover);
+  btnStrategyGroup.addEventListener("mouseleave", scheduleSubNavClose);
+  subNavBar.addEventListener("mouseenter", openSubNavOnHover);
+  subNavBar.addEventListener("mouseleave", scheduleSubNavClose);
 });
 
 // ==============================================================================

@@ -231,6 +231,16 @@
     const modal = document.getElementById('aiSettingsModal');
     if (!modal) return;
     syncModalFields();
+    const nickInp = document.getElementById('userNicknameInput');
+    if (nickInp) {
+      let savedNick = '';
+      try { savedNick = localStorage.getItem('mq_user_nickname') || ''; } catch (e) {}
+      if (!savedNick && window.sbUser) {
+        const meta = window.sbUser.user_metadata || {};
+        savedNick = meta.full_name || meta.name || (window.sbUser.email || '').split('@')[0] || '';
+      }
+      nickInp.value = savedNick;
+    }
     modal.classList.add('show');
     modal.style.display = 'flex';
   }
@@ -287,6 +297,17 @@
           model = customVal || PROVIDER_MODELS[provider][0].value;
         }
         const apiKey = keyInp ? keyInp.value.trim() : '';
+        const nickInp = document.getElementById('userNicknameInput');
+        if (nickInp) {
+          try {
+            const nickVal = nickInp.value.trim();
+            if (nickVal) localStorage.setItem('mq_user_nickname', nickVal);
+            else localStorage.removeItem('mq_user_nickname');
+          } catch (e) {}
+          if (window.sbAuth && typeof window.sbAuth.refreshProfileUI === 'function') {
+            window.sbAuth.refreshProfileUI();
+          }
+        }
         saveSettings({ provider, model, apiKey });
         closeSettingsModal();
       });
