@@ -14,23 +14,123 @@
   window.sbUser = window.sbUser || null;
   let lastInitError = null;
 
-  function handlePendingCareerRedirect(user) {
-    if (!user) return;
-    try {
-      if (sessionStorage.getItem('cg_pending_career') === '1') {
-        closeLoginModal();
-        const tabBtn = document.getElementById('tabBtnChartGame');
-        if (tabBtn && !tabBtn.classList.contains('active')) {
-          tabBtn.click();
-        }
+  function updateAuthGateUI(user) {
+    const gate = document.getElementById('appIntroGate');
+    const appContainer = document.querySelector('.app-container');
+    const introStatusEl = document.getElementById('introAuthStatusMsg');
+
+    if (user) {
+      if (gate) gate.style.display = 'none';
+      if (appContainer) appContainer.style.display = '';
+      closeLoginModal();
+
+      // 최초 로그인 시 전역 환경설정(#aiSettingsModal) 1회 자동 오픈
+      if (user.id) {
+        const onboardKey = 'mq_onboarded_' + user.id;
+        try {
+          if (!localStorage.getItem(onboardKey)) {
+            localStorage.setItem(onboardKey, '1');
+            setTimeout(() => {
+              if (window.QuantAiChat && typeof window.QuantAiChat.openSettingsModal === 'function') {
+                window.QuantAiChat.openSettingsModal();
+              } else {
+                const modal = document.getElementById('aiSettingsModal');
+                if (modal) modal.style.display = 'flex';
+              }
+            }, 300);
+          }
+        } catch (e) {}
       }
+    } else {
+      if (gate) gate.style.display = 'flex';
+      if (appContainer) appContainer.style.display = 'none';
+      if (introStatusEl && lastInitError) {
+        introStatusEl.textContent = `연결 오류: ${lastInitError}`;
+      }
+    }
+  }
+
+  function getDisplayNickname(user) {
+    if (!user) return '트레이더';
+    try {
+      const saved = (localStorage.getItem('mq_user_nickname') || '').trim();
+      if (saved) return saved;
     } catch (e) {}
+    const meta = user.user_metadata || {};
+    if (meta.full_name) return String(meta.full_name).trim();
+    if (meta.name) return String(meta.name).trim();
+    if (user.email) return String(user.email).split('@')[0];
+    return '트레이더';
+  }
+
+  function applyAvatarPair(imgEl, fallbackEl, avatarUrl, initialChar) {
+    if (!imgEl || !fallbackEl) return;
+    if (avatarUrl) {
+      imgEl.onload = () => {
+        imgEl.style.display = 'block';
+        fallbackEl.style.display = 'none';
+      };
+      imgEl.onerror = () => {
+        imgEl.style.display = 'none';
+        fallbackEl.style.display = 'inline-flex';
+        fallbackEl.textContent = initialChar;
+      };
+      imgEl.src = avatarUrl;
+    } else {
+      imgEl.style.display = 'none';
+      fallbackEl.style.display = 'inline-flex';
+      fallbackEl.textContent = initialChar;
+    }
+  }
+
+  function updateUserProfileUI(user) {
+    const nameEl = document.getElementById('dropdownProfileName');
+    const emailEl = document.getElementById('dropdownProfileEmail');
+    const navImg = document.getElementById('userProfileAvatarImg');
+    const navFb = document.getElementById('userProfileFallback');
+    const ddImg = document.getElementById('dropdownProfileAvatarImg');
+    const ddFb = document.getElementById('dropdownProfileFallback');
+
+    if (!user) {
+      if (nameEl) nameEl.textContent = '트레이더';
+      if (emailEl) emailEl.textContent = '-';
+      if (navImg) navImg.style.display = 'none';
+      if (ddImg) ddImg.style.display = 'none';
+      if (navFb) {
+        navFb.style.display = 'inline-flex';
+        navFb.innerHTML = '<i class="fa-solid fa-user"></i>';
+      }
+      if (ddFb) {
+        ddFb.style.display = 'inline-flex';
+        ddFb.innerHTML = '<i class="fa-solid fa-user"></i>';
+      }
+      return;
+    }
+
+    const displayName = getDisplayNickname(user);
+    const email = user.email || '';
+    const meta = user.user_metadata || {};
+    const avatarUrl = meta.avatar_url || meta.picture || '';
+    const initialChar = (displayName || email || 'U').trim().charAt(0).toUpperCase();
+
+    if (nameEl) nameEl.textContent = displayName;
+    if (emailEl) emailEl.textContent = email || user.id || '-';
+    applyAvatarPair(navImg, navFb, avatarUrl, initialChar);
+    applyAvatarPair(ddImg, ddFb, avatarUrl, initialChar);
+  }
+
+  function closeProfileDropdown() {
+    const dd = document.getElementById('userProfileDropdown');
+    const btn = document.getElementById('userProfileMenuBtn');
+    if (dd) dd.style.display = 'none';
+    if (btn) btn.setAttribute('aria-expanded', 'false');
   }
 
   function dispatchAuthChanged(user) {
     window.sbUser = user || null;
     updateAuthModalUI();
-    handlePendingCareerRedirect(window.sbUser);
+    updateUserProfileUI(window.sbUser);
+    updateAuthGateUI(window.sbUser);
     window.dispatchEvent(new CustomEvent('sb-auth-changed', {
       detail: { user: window.sbUser }
     }));
@@ -124,9 +224,7 @@
       return;
     }
 
-    try {
-      sessionStorage.setItem('cg_pending_career', '1');
-    } catch (e) {}
+
 
     try {
       const { error } = await window.sbClient.auth.signInWithOAuth({
@@ -142,6 +240,8 @@
         statusEl.textContent = `Google 로그인 오류: ${msg}`;
         statusEl.style.color = '#fca5a5';
       }
+      const introStatusEl = document.getElementById('introAuthStatusMsg');
+      if (introStatusEl) introStatusEl.textContent = `Google 로그인 오류: ${msg}`;
     }
   }
 
@@ -164,6 +264,53 @@
       });
     }
     if (googleBtn) googleBtn.addEventListener('click', signInWithGoogle);
+    const introBtn = document.getElementById('introGoogleStartBtn');
+    if (introBtn) introBtn.addEventListener('click', signInWithGoogle);
+
+    const profileBtn = document.getElementById('userProfileMenuBtn');
+    const profileDd = document.getElementById('userProfileDropdown');
+    const profileWrap = document.getElementById('userProfileWrap');
+    const prefBtn = document.getElementById('menuOpenPreferencesBtn');
+    const logoutBtn = document.getElementById('menuLogoutBtn');
+
+    if (profileBtn && profileDd) {
+      profileBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = profileDd.style.display === 'block';
+        profileDd.style.display = isOpen ? 'none' : 'block';
+        profileBtn.setAttribute('aria-expanded', String(!isOpen));
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      if (profileWrap && !profileWrap.contains(e.target)) {
+        closeProfileDropdown();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeProfileDropdown();
+    });
+
+    if (prefBtn) {
+      prefBtn.addEventListener('click', () => {
+        closeProfileDropdown();
+        if (window.QuantAiChat && typeof window.QuantAiChat.openSettingsModal === 'function') {
+          window.QuantAiChat.openSettingsModal();
+        } else {
+          const modal = document.getElementById('aiSettingsModal');
+          if (modal) modal.style.display = 'flex';
+        }
+      });
+    }
+
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', async () => {
+        closeProfileDropdown();
+        await signOut();
+        dispatchAuthChanged(null);
+      });
+    }
   }
 
   window.sbAuth = {
@@ -172,6 +319,7 @@
     closeLoginModal,
     signInWithGoogle,
     signOut,
+    refreshProfileUI: () => updateUserProfileUI(window.sbUser),
     isConfigured: () => Boolean(window.sbClient)
   };
 

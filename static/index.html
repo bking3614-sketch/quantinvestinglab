@@ -30,6 +30,36 @@
   </script>
 </head>
 <body>
+  <!-- 전용 인트로 랜딩 게이트 (비로그인 시 표시) -->
+  <section id="appIntroGate" class="intro-gate" aria-label="My Quant Investing Labs 시작 화면">
+    <div class="intro-grid-bg" aria-hidden="true"></div>
+    <div class="intro-card">
+      <div class="intro-logo-wrap">
+        <img src="/icon-192.png" alt="My Quant Investing Labs" class="intro-logo-img">
+      </div>
+      <span class="intro-top-badge">AI-POWERED QUANT &amp; TRADING LAB</span>
+      <h1 class="intro-title">My Quant Investing Labs</h1>
+      <ul class="intro-features">
+        <li><span class="intro-num">①</span> 5대 퀀트 전략 &amp; 백테스트 터미널</li>
+        <li><span class="intro-num">②</span> 한·미 기업 펀더멘털 &amp; 공시 AI 분석</li>
+        <li><span class="intro-num">③</span> 실전 차트 매매 훈련 &amp; 데이터 모드</li>
+      </ul>
+      <button type="button" id="introGoogleStartBtn" class="intro-google-cta">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+        </svg>
+        <span>Google 계정으로 로그인하고 시작하기</span>
+      </button>
+      <p id="introAuthStatusMsg" class="intro-status-msg"></p>
+      <p class="intro-privacy-note">
+        계속 진행 시 <a href="/privacy" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a>에 동의하게 됩니다.
+      </p>
+    </div>
+  </section>
+
   <!-- 모바일 전용 슬라이드 드로어 메뉴 -->
   <div class="mobile-drawer-backdrop" id="mobileDrawerBackdrop" aria-hidden="true"></div>
   <aside class="mobile-drawer" id="mobileDrawer" aria-hidden="true" aria-label="모바일 내비게이션 메뉴">
@@ -106,7 +136,7 @@
     </div>
   </aside>
 
-  <div class="app-container">
+  <div class="app-container" style="display: none;">
     <!-- 상단 글로벌 네비게이션 헤더 -->
     <header class="top-nav">
       <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="메뉴 열기" aria-expanded="false" aria-controls="mobileDrawer">
@@ -149,6 +179,34 @@
         <button class="btn-refresh" id="btnRefreshData" title="Yahoo Finance 최신 데이터 새로고침">
           <i class="fa-solid fa-arrows-rotate"></i>
         </button>
+        <div class="user-profile-wrap" id="userProfileWrap">
+          <button type="button" class="user-profile-btn" id="userProfileMenuBtn" aria-haspopup="true" aria-expanded="false" title="계정 및 환경설정">
+            <img id="userProfileAvatarImg" class="user-profile-avatar-img" alt="프로필 사진" style="display: none;">
+            <span id="userProfileFallback" class="user-profile-fallback"><i class="fa-solid fa-user"></i></span>
+          </button>
+          <div class="user-profile-dropdown" id="userProfileDropdown" role="menu" style="display: none;">
+            <div class="user-dropdown-header">
+              <div class="user-dropdown-avatar">
+                <img id="dropdownProfileAvatarImg" class="user-profile-avatar-img" alt="프로필 사진" style="display: none;">
+                <span id="dropdownProfileFallback" class="user-profile-fallback"><i class="fa-solid fa-user"></i></span>
+              </div>
+              <div class="user-dropdown-info">
+                <strong id="dropdownProfileName">트레이더</strong>
+                <span id="dropdownProfileEmail">-</span>
+              </div>
+            </div>
+            <div class="user-dropdown-divider"></div>
+            <button type="button" class="user-dropdown-item" id="menuOpenPreferencesBtn" role="menuitem">
+              <i class="fa-solid fa-gear"></i>
+              <span>환경설정</span>
+            </button>
+            <div class="user-dropdown-divider"></div>
+            <button type="button" class="user-dropdown-item logout" id="menuLogoutBtn" role="menuitem">
+              <i class="fa-solid fa-arrow-right-from-bracket"></i>
+              <span>로그아웃</span>
+            </button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -3833,6 +3891,11 @@
         <button type="button" class="sb-login-close" id="aiBtnCloseSettings" aria-label="닫기" style="position: static;">
           <i class="fa-solid fa-xmark"></i>
         </button>
+      </div>
+
+      <div class="ai-settings-field">
+        <label for="userNicknameInput">표시 닉네임 (선택)</label>
+        <input type="text" id="userNicknameInput" class="ai-settings-input" maxlength="30" placeholder="대시보드에 표시할 닉네임">
       </div>
 
       <div class="ai-settings-field">
