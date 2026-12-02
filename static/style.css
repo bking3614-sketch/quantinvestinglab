@@ -5450,3 +5450,20 @@ textarea:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* 매수/매도 체크리스트 사용자 직접 체크박스 */
+.cl-manual-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.cl-manual-check {
+  width: 15px;
+  height: 15px;
+  accent-color: #10b981;
+  cursor: pointer;
+  flex-shrink: 0;
+}

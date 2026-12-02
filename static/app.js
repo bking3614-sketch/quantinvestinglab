@@ -3753,7 +3753,23 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     return { text: `0/${total} · 대기`, cls: 'tier-0' };
   }
 
-  function renderChecklistRows(tbody, items) {
+  const CL_MANUAL_KEY = 'mq_checklist_manual_v1';
+
+  function loadManualChecklistState() {
+    try {
+      const raw = localStorage.getItem(CL_MANUAL_KEY);
+      if (raw) return JSON.parse(raw) || {};
+    } catch (e) {}
+    return {};
+  }
+
+  function saveManualChecklistState(st) {
+    try {
+      localStorage.setItem(CL_MANUAL_KEY, JSON.stringify(st || {}));
+    } catch (e) {}
+  }
+
+  function renderChecklistRows(tbody, items, onManualChange) {
     if (!tbody) return;
     if (!Array.isArray(items) || items.length === 0) {
       tbody.innerHTML = '<tr><td colspan="4" class="cl-empty-cell">체크리스트 데이터가 없습니다.</td></tr>';
@@ -3762,44 +3778,85 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     tbody.innerHTML = items.map(item => {
       const isOn = !!item.met;
       const cls = isOn ? 'on' : 'off';
+      const lightCell = item.manualKey
+        ? `
+          <label class="cl-manual-check-label" title="직접 확인 후 체크">
+            <input type="checkbox" class="cl-manual-check" data-manual-key="${item.manualKey}" ${isOn ? 'checked' : ''}>
+            <span class="cl-light ${cls}"></span>
+            <span class="cl-light-text ${cls}">${isOn ? 'ON' : 'OFF'}</span>
+          </label>
+        `
+        : `
+          <span class="cl-light-wrap">
+            <span class="cl-light ${cls}"></span>
+            <span class="cl-light-text ${cls}">${isOn ? 'ON' : 'OFF'}</span>
+          </span>
+        `;
+
       return `
         <tr>
-          <td>
-            <span class="cl-light-wrap">
-              <span class="cl-light ${cls}"></span>
-              <span class="cl-light-text ${cls}">${isOn ? 'ON' : 'OFF'}</span>
-            </span>
-          </td>
+          <td>${lightCell}</td>
           <td style="font-weight: 600;">${item.title}</td>
           <td style="color: #94a3b8; font-size: 0.75rem;">${item.rule}</td>
           <td style="font-family: var(--font-mono); font-size: 0.76rem;">${item.current}</td>
         </tr>
       `;
     }).join('');
+
+    tbody.querySelectorAll('.cl-manual-check').forEach(chk => {
+      chk.addEventListener('change', () => {
+        const key = chk.getAttribute('data-manual-key');
+        const st = loadManualChecklistState();
+        st[key] = chk.checked;
+        saveManualChecklistState(st);
+        if (typeof onManualChange === 'function') onManualChange();
+      });
+    });
   }
 
   function renderChecklistTables(res) {
-    const buyItems = res.buy_checklist || [];
-    const sellItems = res.sell_checklist || [];
-    const buyOn = res.buy_on_count !== undefined ? res.buy_on_count : buyItems.filter(i => i.met).length;
-    const sellOn = res.sell_on_count !== undefined ? res.sell_on_count : sellItems.filter(i => i.met).length;
+    const manual = loadManualChecklistState();
+
+    const buyBase = (res.buy_checklist || []).slice();
+    const buyManualChecked = !!manual.buy_ants_dry;
+    buyBase.push({
+      manualKey: 'buy_ants_dry',
+      met: buyManualChecked,
+      title: "'개미 돈이 말랐다.'는 뉴스를 보았는가?",
+      rule: '직접 확인 후 체크',
+      current: buyManualChecked ? '체크됨' : '미체크'
+    });
+
+    const sellBase = (res.sell_checklist || []).slice();
+    const sellManualChecked = !!manual.sell_this_time_diff;
+    sellBase.push({
+      manualKey: 'sell_this_time_diff',
+      met: sellManualChecked,
+      title: "'이번엔 다르다.'를 3번 이상 들었는가?",
+      rule: '직접 확인 후 체크',
+      current: sellManualChecked ? '체크됨' : '미체크'
+    });
+
+    const buyOn = buyBase.filter(i => i.met).length;
+    const sellOn = sellBase.filter(i => i.met).length;
 
     const buyBadge = document.getElementById('clBuyBadge');
     if (buyBadge) {
-      const info = formatChecklistBadge(buyOn, buyItems.length || 6, 'buy');
+      const info = formatChecklistBadge(buyOn, buyBase.length, 'buy');
       buyBadge.textContent = info.text;
       buyBadge.className = `cl-signal-badge ${info.cls}`;
     }
 
     const sellBadge = document.getElementById('clSellBadge');
     if (sellBadge) {
-      const info = formatChecklistBadge(sellOn, sellItems.length || 5, 'sell');
+      const info = formatChecklistBadge(sellOn, sellBase.length, 'sell');
       sellBadge.textContent = info.text;
       sellBadge.className = `cl-signal-badge ${info.cls}`;
     }
 
-    renderChecklistRows(document.getElementById('clBuyTableBody'), buyItems);
-    renderChecklistRows(document.getElementById('clSellTableBody'), sellItems);
+    const rerender = () => renderChecklistTables(res);
+    renderChecklistRows(document.getElementById('clBuyTableBody'), buyBase, rerender);
+    renderChecklistRows(document.getElementById('clSellTableBody'), sellBase, rerender);
   }
 
   // ════════════════════════════════════════════════════════════
