@@ -3631,6 +3631,11 @@ def api_stock_analysis_us():
         return jsonify({"status": "error", "message": f"해외주식 분석 오류: {str(e)}"}), 500
 
 # PWA 필수 파일들을 루트(/) 경로에서도 서빙하도록 연결 (Vercel과 경로 통일)
+
+@app.route("/privacy", methods=["GET"])
+def serve_privacy():
+    return send_from_directory("static", "privacy.html")
+
 @app.route("/manifest.json")
 def serve_manifest():
     return send_from_directory("static", "manifest.json", mimetype="application/manifest+json")
@@ -3646,6 +3651,63 @@ def serve_icon_192():
 @app.route("/icon-512.png")
 def serve_icon_512():
     return send_from_directory("static", "icon-512.png", mimetype="image/png")
+
+
+@app.route("/api/support/send", methods=["POST"])
+def api_support_send():
+    import smtplib
+    from email.message import EmailMessage
+
+    payload = request.get_json(silent=True) or {}
+    inquiry_type = str(payload.get("type") or "문의사항").strip()
+    reply_email = str(payload.get("reply_email") or "").strip()
+    subject = str(payload.get("subject") or "").strip()
+    content = str(payload.get("content") or "").strip()
+
+    if not subject or not content:
+        return jsonify({"ok": False, "error": "제목과 내용을 모두 입력해 주세요."}), 400
+
+    recipient = (os.environ.get("SUPPORT_EMAIL") or os.environ.get("SMTP_USER") or "ahnpower@naver.com").strip()
+    smtp_host = (os.environ.get("SMTP_HOST") or "").strip()
+    smtp_port = int(os.environ.get("SMTP_PORT") or 587)
+    smtp_user = (os.environ.get("SMTP_USER") or "").strip()
+    smtp_pass = (os.environ.get("SMTP_PASS") or "").strip()
+
+    if not (smtp_host and smtp_user and smtp_pass and recipient):
+        return jsonify({
+            "ok": False,
+            "mode": "mailto_fallback",
+            "recipient": recipient,
+            "error": "서버 SMTP 이메일 설정이 아직 완료되지 않았습니다."
+        }), 200
+
+    try:
+        msg = EmailMessage()
+        msg["Subject"] = f"[My Quant Investing Labs | {inquiry_type}] {subject}"
+        msg["From"] = smtp_user
+        msg["To"] = recipient
+        if reply_email:
+            msg["Reply-To"] = reply_email
+
+        body_lines = [
+            f"유형: {inquiry_type}",
+            f"회신 이메일: {reply_email or '미입력'}",
+            f"제목: {subject}",
+            "",
+            "--- 내용 ---",
+            content,
+        ]
+        msg.set_content("\n".join(body_lines))
+
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=12) as server:
+            server.ehlo()
+            server.starttls()
+            server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+
+        return jsonify({"ok": True, "mode": "smtp", "message": "의견이 성공적으로 전송되었습니다."})
+    except Exception as e:
+        return jsonify({"ok": False, "error": f"이메일 전송 중 오류가 발생했습니다: {str(e)}"}), 500
 
 if __name__ == '__main__':
     loader_thread = threading.Thread(target=_load_or_fetch_data)

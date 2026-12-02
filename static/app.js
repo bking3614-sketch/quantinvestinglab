@@ -4311,3 +4311,172 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
+
+
+// ==============================================================================
+// [Support & Feedback] 하단 고객센터 & 의견 남기기(이메일 문의) 제어
+// ==============================================================================
+document.addEventListener("DOMContentLoaded", () => {
+  const btnOpenSupport = document.getElementById("btnOpenSupport");
+  const supportModal = document.getElementById("supportModal");
+  const btnCloseSupport = document.getElementById("btnCloseSupport");
+  const btnOpenFeedback = document.getElementById("btnOpenFeedbackFromSupport");
+
+  const feedbackModal = document.getElementById("feedbackModal");
+  const btnCloseFeedback = document.getElementById("btnCloseFeedback");
+  const btnCancelFeedback = document.getElementById("btnCancelFeedback");
+  const typeGrid = document.getElementById("feedbackTypeGrid");
+  const replyEmailInput = document.getElementById("feedbackReplyEmail");
+  const subjectInput = document.getElementById("feedbackSubject");
+  const contentInput = document.getElementById("feedbackContent");
+  const subjectCount = document.getElementById("feedbackSubjectCount");
+  const contentCount = document.getElementById("feedbackContentCount");
+  const statusMsg = document.getElementById("feedbackStatusMsg");
+  const btnSubmitFeedback = document.getElementById("btnSubmitFeedback");
+
+  let selectedType = "버그 리포트";
+
+  function openSupport() {
+    if (!supportModal) return;
+    supportModal.style.display = "flex";
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeSupport() {
+    if (!supportModal) return;
+    supportModal.style.display = "none";
+    document.body.style.overflow = "";
+  }
+
+  function openFeedback() {
+    if (!feedbackModal) return;
+    if (statusMsg) {
+      statusMsg.style.display = "none";
+      statusMsg.textContent = "";
+    }
+    feedbackModal.style.display = "flex";
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeFeedback() {
+    if (!feedbackModal) return;
+    feedbackModal.style.display = "none";
+    if (!supportModal || supportModal.style.display === "none") {
+      document.body.style.overflow = "";
+    }
+  }
+
+  function showFeedbackStatus(text, isSuccess) {
+    if (!statusMsg) return;
+    statusMsg.textContent = text;
+    statusMsg.className = `feedback-status ${isSuccess ? "success" : "error"}`;
+    statusMsg.style.display = "block";
+  }
+
+  if (btnOpenSupport) btnOpenSupport.addEventListener("click", openSupport);
+  if (btnCloseSupport) btnCloseSupport.addEventListener("click", closeSupport);
+  if (supportModal) {
+    supportModal.addEventListener("click", (e) => {
+      if (e.target === supportModal) closeSupport();
+    });
+  }
+
+  if (btnOpenFeedback) btnOpenFeedback.addEventListener("click", openFeedback);
+  if (btnCloseFeedback) btnCloseFeedback.addEventListener("click", closeFeedback);
+  if (btnCancelFeedback) btnCancelFeedback.addEventListener("click", closeFeedback);
+  if (feedbackModal) {
+    feedbackModal.addEventListener("click", (e) => {
+      if (e.target === feedbackModal) closeFeedback();
+    });
+  }
+
+  if (typeGrid) {
+    typeGrid.querySelectorAll(".feedback-type-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        typeGrid.querySelectorAll(".feedback-type-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedType = btn.getAttribute("data-type") || "문의사항";
+      });
+    });
+  }
+
+  if (subjectInput && subjectCount) {
+    subjectInput.addEventListener("input", () => {
+      subjectCount.textContent = String(subjectInput.value.length);
+    });
+  }
+
+  if (contentInput && contentCount) {
+    contentInput.addEventListener("input", () => {
+      contentCount.textContent = String(contentInput.value.length);
+    });
+  }
+
+  if (btnSubmitFeedback) {
+    btnSubmitFeedback.addEventListener("click", async () => {
+      const subject = subjectInput ? subjectInput.value.trim() : "";
+      const content = contentInput ? contentInput.value.trim() : "";
+      const replyEmail = replyEmailInput ? replyEmailInput.value.trim() : "";
+
+      if (!subject) {
+        showFeedbackStatus("제목을 입력해 주세요.", false);
+        if (subjectInput) subjectInput.focus();
+        return;
+      }
+      if (!content) {
+        showFeedbackStatus("내용을 입력해 주세요.", false);
+        if (contentInput) contentInput.focus();
+        return;
+      }
+
+      btnSubmitFeedback.disabled = true;
+      btnSubmitFeedback.textContent = "전송 중...";
+
+      try {
+        const resp = await fetch("/api/support/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: selectedType,
+            reply_email: replyEmail,
+            subject,
+            content
+          })
+        });
+        const res = await resp.json();
+
+        if (res.ok) {
+          showFeedbackStatus(res.message || "소중한 의견이 성공적으로 전송되었습니다!", true);
+          if (subjectInput) subjectInput.value = "";
+          if (contentInput) contentInput.value = "";
+          if (subjectCount) subjectCount.textContent = "0";
+          if (contentCount) contentCount.textContent = "0";
+          setTimeout(() => {
+            closeFeedback();
+          }, 1300);
+        } else if (res.mode === "mailto_fallback") {
+          if (res.recipient) {
+            const mailSubject = encodeURIComponent(`[My Quant Investing Labs | ${selectedType}] ${subject}`);
+            const mailBody = encodeURIComponent(
+              `유형: ${selectedType}\n회신 이메일: ${replyEmail || "미입력"}\n\n${content}`
+            );
+            window.location.href = `mailto:${res.recipient}?subject=${mailSubject}&body=${mailBody}`;
+            showFeedbackStatus("기본 메일 앱으로 연결했습니다. 메일 앱에서 전송을 완료해 주세요.", true);
+          } else {
+            showFeedbackStatus(
+              "서버 환경변수(SUPPORT_EMAIL, SMTP_HOST, SMTP_USER, SMTP_PASS)가 설정되지 않아 메일을 발송할 수 없습니다.",
+              false
+            );
+          }
+        } else {
+          showFeedbackStatus(res.error || "전송에 실패했습니다.", false);
+        }
+      } catch (err) {
+        showFeedbackStatus(`네트워크 오류가 발생했습니다: ${err.message}`, false);
+      } finally {
+        btnSubmitFeedback.disabled = false;
+        btnSubmitFeedback.textContent = "의견 보내기";
+      }
+    });
+  }
+});

@@ -3540,3 +3540,440 @@ textarea:focus-visible {
   cursor: not-allowed;
   transform: none !important;
 }
+
+/* ==============================================================================
+   하단 일반 푸터(비고정) & 고객센터 / 의견 남기기 모달
+   ============================================================================== */
+.site-footer {
+  position: static;
+  width: 100%;
+  margin-top: 32px;
+  padding: 20px 24px 28px;
+  border-top: 1px solid var(--border-subtle);
+  background: rgba(10, 14, 23, 0.6);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.site-footer-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.footer-support-link {
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.footer-support-link:hover {
+  color: #a78bfa;
+  text-decoration: underline;
+}
+
+.site-footer-disclaimer {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.site-footer-copy {
+  font-size: 0.72rem;
+  color: #475569;
+}
+
+/* 고객센터 오버레이 */
+.support-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 28px 16px;
+  overflow-y: auto;
+}
+
+.support-dialog {
+  width: 100%;
+  max-width: 720px;
+  background: #111827;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.support-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.support-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.support-icon-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(124, 58, 237, 0.18);
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  color: #a78bfa;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+.support-title-wrap h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.support-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(30, 41, 59, 0.7);
+  color: #cbd5e1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.support-close-btn:hover {
+  background: rgba(51, 65, 85, 0.9);
+  color: #fff;
+}
+
+.support-notice-box {
+  background: rgba(30, 41, 59, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 10px;
+  padding: 13px 16px;
+  font-size: 0.86rem;
+  color: #cbd5e1;
+}
+
+.support-inquiry-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 18px;
+  border-radius: 12px;
+  background: #162032;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+
+.support-inquiry-card:hover {
+  border-color: #a78bfa;
+  background: #1c2a42;
+  transform: translateY(-1px);
+}
+
+.support-inquiry-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(124, 58, 237, 0.16);
+  color: #a78bfa;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.support-inquiry-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.support-inquiry-text strong {
+  font-size: 0.95rem;
+  color: #f8fafc;
+}
+
+.support-inquiry-text span {
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
+
+.support-inquiry-arrow {
+  color: #64748b;
+}
+
+.support-faq-heading {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  margin-top: 4px;
+}
+
+.support-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.support-faq-item {
+  background: #162032;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.support-faq-q {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #f8fafc;
+  margin-bottom: 6px;
+}
+
+.support-faq-a {
+  font-size: 0.81rem;
+  color: #94a3b8;
+  line-height: 1.5;
+}
+
+/* 의견 남기기 모달 */
+.feedback-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2600;
+  background: rgba(2, 6, 23, 0.82);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.feedback-dialog {
+  width: 100%;
+  max-width: 480px;
+  background: #111827;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.feedback-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.feedback-header h3 {
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #f8fafc;
+  margin-bottom: 4px;
+}
+
+.feedback-subtitle {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  line-height: 1.45;
+}
+
+.feedback-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.feedback-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.feedback-type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.feedback-type-btn {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: #162032;
+  color: #cbd5e1;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: all 0.16s ease;
+}
+
+.feedback-type-btn:hover {
+  border-color: rgba(167, 139, 250, 0.6);
+}
+
+.feedback-type-btn.active {
+  border-color: #8b5cf6;
+  background: rgba(124, 58, 237, 0.2);
+  color: #ffffff;
+}
+
+.ft-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ft-desc {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.feedback-input,
+.feedback-textarea {
+  width: 100%;
+  background: #0d131f;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: #f8fafc;
+  font-size: 0.86rem;
+  font-family: inherit;
+}
+
+.feedback-input:focus,
+.feedback-textarea:focus {
+  outline: none;
+  border-color: #8b5cf6;
+}
+
+.feedback-counter {
+  text-align: right;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.feedback-status {
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.feedback-status.success {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #34d399;
+}
+
+.feedback-status.error {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
+
+.feedback-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.feedback-btn-cancel {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.feedback-btn-submit {
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: none;
+  background: linear-gradient(135deg, #7c3aed, #6366f1);
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.feedback-btn-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* 푸터 개인정보 처리방침 링크 & Google 로그인 모달 동의 문구 */
+.footer-divider {
+  color: #334155;
+  font-size: 0.78rem;
+}
+
+.footer-privacy-link {
+  padding: 4px 8px;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.18s ease;
+}
+
+.footer-privacy-link:hover {
+  color: #a78bfa;
+  text-decoration: underline;
+}
+
+.sb-login-privacy-note {
+  margin-top: 12px;
+  font-size: 0.76rem;
+  color: #94a3b8;
+  text-align: center;
+  line-height: 1.45;
+}
+
+.sb-login-privacy-note a {
+  color: #a78bfa;
+  font-weight: 600;
+  text-decoration: underline;
+}

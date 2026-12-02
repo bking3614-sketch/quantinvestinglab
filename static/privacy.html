@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>개인정보 처리방침 | My Quant Investing Labs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #0b0f19;
+      --bg-card: #131b2e;
+      --bg-table-head: #19233b;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-accent: rgba(139, 92, 246, 0.45);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent: #8b5cf6;
+      --accent-soft: rgba(139, 92, 246, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+      padding: 24px 16px 64px;
+    }
+
+    .privacy-container {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .privacy-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .btn-back-dashboard {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      text-decoration: none;
+      font-size: 0.86rem;
+      font-weight: 600;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+    }
+
+    .btn-back-dashboard:hover {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: var(--border-accent);
+      transform: translateY(-1px);
+    }
+
+    .privacy-hero {
+      background: linear-gradient(135deg, rgba(19, 27, 46, 0.95), rgba(30, 41, 59, 0.85));
+      border: 1px solid var(--border-accent);
+      border-radius: 16px;
+      padding: 28px 26px;
+      margin-bottom: 22px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    .privacy-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border-accent);
+      color: #c4b5fd;
+      font-size: 0.74rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .privacy-hero h1 {
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+      color: #ffffff;
+    }
+
+    .privacy-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 22px;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+    }
+
+    .privacy-meta strong {
+      color: #ffffff;
+    }
+
+    .privacy-article {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 16px;
+    }
+
+    .privacy-article h2 {
+      font-size: 1.06rem;
+      font-weight: 700;
+      color: #c4b5fd;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .privacy-article p,
+    .privacy-article li {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      word-break: keep-all;
+    }
+
+    .privacy-article p + p {
+      margin-top: 8px;
+    }
+
+    .privacy-article ul,
+    .privacy-article ol {
+      padding-left: 20px;
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin-top: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      min-width: 560px;
+    }
+
+    th {
+      background: var(--bg-table-head);
+      color: #f8fafc;
+      font-weight: 700;
+      text-align: left;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    td {
+      padding: 11px 14px;
+      color: var(--text-secondary);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.09);
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .highlight-note {
+      margin-top: 10px;
+      padding: 11px 14px;
+      border-radius: 9px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #a7f3d0;
+      font-size: 0.84rem;
+    }
+
+    .privacy-footer {
+      margin-top: 28px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    a {
+      color: #a78bfa;
+    }
+
+    @media (max-width: 640px) {
+      .privacy-hero {
+        padding: 20px 18px;
+      }
+
+      .privacy-hero h1 {
+        font-size: 1.35rem;
+      }
+
+      .privacy-article {
+        padding: 18px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="privacy-container">
+    <div class="privacy-topbar">
+      <a href="/" class="btn-back-dashboard">← 대시보드로 돌아가기</a>
+    </div>
+
+    <header class="privacy-hero">
+      <span class="privacy-badge">개인정보 보호법 제30조 준수</span>
+      <h1>My Quant Investing Labs 개인정보 처리방침</h1>
+      <div class="privacy-meta">
+        <span><strong>시행일:</strong> 2026년 12월 2일</span>
+        <span><strong>서비스명:</strong> My Quant Investing Labs</span>
+        <span><strong>개인정보 보호책임자:</strong> My Quant Investing Labs 운영자</span>
+        <span><strong>이메일:</strong> <a href="mailto:ahnpower@naver.com">ahnpower@naver.com</a></span>
+      </div>
+    </header>
+
+    <section class="privacy-article">
+      <h2>제1조 (총칙 및 데이터 처리 구조)</h2>
+      <p>My Quant Investing Labs(이하 "서비스")는 「개인정보 보호법」 제30조에 따라 정보주체의 개인정보를 보호하고 이와 관련한 고충을 신속하고 원활하게 처리하기 위하여 다음과 같이 개인정보 처리방침을 수립·공개합니다.</p>
+      <ul>
+        <li><strong>비로그인 이용 원칙:</strong> 계절성 스위칭, 영구 포트폴리오, 올웨더 포트폴리오, 동적 자산 배분, 마법공식 스크리너 및 일반 차트게임 기능은 별도의 회원가입이나 로그인 없이 이용할 수 있으며, 이 경우 개인을 식별할 수 있는 정보를 수집하지 않습니다.</li>
+        <li><strong>Google OAuth 커리어 모드:</strong> 차트게임의 커리어 기록 저장 및 랭킹 연동을 원하는 이용자에 한하여 Google OAuth 로그인을 제공합니다.</li>
+        <li><strong>AI API 키(BYOK) 브라우저 격리 저장:</strong> 이용자가 AI 애널리스트 기능 사용을 위해 직접 입력하는 Gemini, OpenAI, Anthropic API 키는 이용자 기기의 브라우저 <code>localStorage</code>에만 저장되며, 서비스 백엔드 서버 데이터베이스에는 일절 저장하지 않습니다.</li>
+      </ul>
+    </section>
+
+    <section class="privacy-article">
+      <h2>제2조 (처리하는 개인정보 항목 및 수집 방법)</h2>
+      <p>서비스는 최소한의 개인정보만을 수집하며, 고유식별정보(주민등록번호, 여권번호, 운전면허번호, 외국인등록번호) 및 민감정보는 일절 수집하지 않습니다.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>구분</th>
+              <th>수집·처리 항목</th>
+              <th>수집 방법</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Google OAuth 로그인 (선택)</td>
+              <td>이메일 주소, 고유 식별자(UID), 닉네임(프로필 이름)</td>
+              <td>Google OAuth 2.0 인증 동의 시 Supabase Auth를 통해 수집</td>
+            </tr>
+            <tr>
+              <td>차트게임 커리어 기록 (선택)</td>
+              <td>누적 자산, 승률, 평균 수익률, 손익비, 게임 플레이 로그</td>
+              <td>로그인 상태에서 차트게임 진행 시 자동 생성·저장</td>
+            </tr>
+            <tr>
+              <td>접속 및 보안 로그 (자동)</td>
+              <td>접속 IP 주소, User-Agent(브라우저/OS 정보), 접속 일시</td>
+              <td>웹 호스팅 및 API 요청 처리 과정에서 자동 생성</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="highlight-note">
+        고유식별정보 및 민감정보(건강, 사상·신념, 금융계좌 비밀번호 등)는 수집하거나 처리하지 않습니다.
+      </div>
+    </section>
+
+    <section class="privacy-article">
+      <h2>제3조 (개인정보의 처리 목적)</h2>
+      <p>서비스는 수집한 개인정보를 다음의 목적에 한하여 처리합니다.</p>
+      <ul>
+        <li><strong>회원 식별 및 커리어 모드·랭킹 제공:</strong> Google 로그인 이용자의 차트게임 커리어 기록 저장, 조회 및 랭킹 서비스 제공</li>
+        <li><strong>고객 문의 응대:</strong> 고객센터 문의하기를 통한 버그 신고, 기능 제안 및 회신 처리</li>
+        <li><strong>서비스 안정성 및 보안 유지:</strong> 비정상 접근 차단, 서버 장애 대응 및 보안 로그 분석</li>
+      </ul>
+    </section>
+
+    <section class="privacy-article">
+      <h2>제4조 (보유 및 이용 기간, 파기 절차 및 방법)</h2>
+      <ul>
+        <li><strong>회원 정보 및 커리어 기록:</strong> 회원 탈퇴 요청 시 지체 없이 복구 불가능한 방법으로 영구 삭제합니다.</li>
+        <li><strong>접속 및 보안 로그:</strong> 서비스 보안 및 장애 대응 목적 달성 후 최대 3개월 이내에 자동 삭제합니다.</li>
+        <li><strong>브라우저 저장 정보(localStorage):</strong> AI API 키, 전략 프리셋 등 브라우저에 저장된 데이터는 이용자가 브라우저 설정 또는 앱 내 초기화·삭제를 통해 즉시 파기할 수 있습니다.</li>
+      </ul>
+    </section>
+
+    <section class="privacy-article">
+      <h2>제5조 (개인정보의 제3자 제공)</h2>
+      <p>서비스는 정보주체의 개인정보를 제3조에서 명시한 범위 내에서만 처리하며, 원칙적으로 정보주체의 동의 없이 개인정보를 외부에 제공하지 않습니다. 다만, 「개인정보 보호법」 제17조 및 제18조에 해당하는 경우(정보주체의 별도 동의가 있거나 법률에 특별한 규정이 있는 경우 등)에 한하여 예외적으로 제공할 수 있습니다.</p>
+    </section>
+
+    <section class="privacy-article">
+      <h2>제6조 (개인정보 처리 위탁 및 국외 이전)</h2>
+      <p>서비스는 안정적인 클라우드 인증, 호스팅 및 AI 분석 연동을 위해 아래와 같이 국외 소재 인프라 및 API 서비스를 이용하고 있습니다.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>수탁자 / 이전받는 자</th>
+              <th>이전 국가</th>
+              <th>위탁·처리 업무 내용</th>
+              <th>보유 및 이용 기간</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Supabase Inc.</td>
+              <td>미국</td>
+              <td>Google OAuth 인증 처리 및 차트게임 커리어 DB 보관</td>
+              <td>회원 탈퇴 시까지</td>
+            </tr>
+            <tr>
+              <td>Vercel Inc.</td>
+              <td>미국</td>
+              <td>웹 애플리케이션 호스팅 및 서버리스 API 실행, 접속 로그 처리</td>
+              <td>최대 3개월</td>
+            </tr>
+            <tr>
+              <td>Google LLC / OpenAI, LLC / Anthropic, PBC</td>
+              <td>미국</td>
+              <td>이용자가 직접 입력한 API 키를 통한 AI 애널리스트 질의·응답 처리 시(BYOK)</td>
+              <td>각 API 제공사 정책 준수 (본 서비스 미저장)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin-top: 10px;"><strong>국외 이전 거부 방법:</strong> 이용자는 Google 로그인을 사용하지 않고 비로그인 상태로 대시보드를 이용하거나, AI 애널리스트 기능에 개인 API 키를 입력하지 않음으로써 해당 국외 이전을 거부할 수 있습니다.</p>
+    </section>
+
+    <section class="privacy-article">
+      <h2>제7조 (정보주체의 권리·의무 및 행사 방법)</h2>
+      <p>정보주체는 언제든지 자신의 개인정보에 대하여 열람, 정정, 삭제, 처리정지를 요구할 수 있습니다. 권리 행사는 개인정보 보호책임자 이메일(<a href="mailto:ahnpower@naver.com">ahnpower@naver.com</a>)을 통해 요청하실 수 있으며, 서비스는 지체 없이 검토하여 요청 접수일로부터 <strong>10일 이내</strong>에 처리 결과를 통지합니다.</p>
+    </section>
+
+    <section class="privacy-article">
+      <h2>제8조 (만 14세 미만 아동의 개인정보 처리)</h2>
+      <p>본 서비스는 만 14세 미만 아동을 대상으로 하지 않으며, 만 14세 미만 아동의 개인정보를 의도적으로 수집하지 않습니다. 만 14세 미만 아동의 개인정보가 수집된 사실을 인지한 경우 지체 없이 해당 정보를 파기합니다.</p>
+    </section>
+
+    <section class="privacy-article">
+      <h2>제9조 (개인정보의 안전성 확보 조치)</h2>
+      <ul>
+        <li><strong>데이터베이스 접근 통제:</strong> Supabase Row Level Security(RLS) 행 수준 보안을 적용하여 본인 계정 데이터 외 무단 접근을 차단합니다.</li>
+        <li><strong>전송 구간 암호화:</strong> 모든 웹 및 API 통신은 HTTPS(TLS) 암호화 프로토콜을 통해 보호됩니다.</li>
+        <li><strong>API 키 보호 및 로그 마스킹:</strong> 이용자가 입력한 AI API 키는 서버에 저장하지 않으며, 오류 응답이나 서버 로그 생성 시 API 키 등 민감 문자열이 노출되지 않도록 마스킹 처리합니다.</li>
+      </ul>
+    </section>
+
+    <section class="privacy-article">
+      <h2>제10조 (개인정보 보호책임자 및 권익침해 구제 기관)</h2>
+      <p>개인정보 처리에 관한 문의, 불만 처리, 피해 구제 요청은 아래 개인정보 보호책임자에게 연락하실 수 있습니다.</p>
+      <ul>
+        <li><strong>개인정보 보호책임자:</strong> My Quant Investing Labs 운영자</li>
+        <li><strong>이메일:</strong> <a href="mailto:ahnpower@naver.com">ahnpower@naver.com</a></li>
+      </ul>
+      <p style="margin-top: 10px;">기타 개인정보 침해에 대한 신고나 상담이 필요한 경우 아래 기관에 문의하실 수 있습니다.</p>
+      <ul>
+        <li>개인정보침해신고센터 (한국인터넷진흥원): 국번없이 118 (<a href="https://privacy.kisa.or.kr" target="_blank" rel="noopener noreferrer">privacy.kisa.or.kr</a>)</li>
+        <li>개인정보분쟁조정위원회: 1833-6972 (<a href="https://www.kopico.go.kr" target="_blank" rel="noopener noreferrer">www.kopico.go.kr</a>)</li>
+        <li>대검찰청 사이버수사과: 국번없이 1301 (<a href="https://www.spo.go.kr" target="_blank" rel="noopener noreferrer">www.spo.go.kr</a>)</li>
+        <li>경찰청 사이버수사국: 국번없이 182 (<a href="https://ecrm.police.go.kr" target="_blank" rel="noopener noreferrer">ecrm.police.go.kr</a>)</li>
+      </ul>
+    </section>
+
+    <section class="privacy-article">
+      <h2>제11조 (개인정보 처리방침의 변경)</h2>
+      <p>본 개인정보 처리방침은 <strong>2026년 12월 2일</strong>부터 시행됩니다. 법령·정책 또는 서비스 변경에 따라 내용이 추가·삭제·수정되는 경우에는 변경 사항 시행일 최소 <strong>7일 전</strong>에 서비스 내 공지사항 또는 본 페이지를 통해 고지합니다.</p>
+    </section>
+
+    <footer class="privacy-footer">
+      © 2026 My Quant Investing Labs. All Rights Reserved.
+    </footer>
+  </div>
+</body>
+</html>
