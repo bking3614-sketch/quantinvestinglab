@@ -1716,7 +1716,7 @@
 /* --------------------------------------------------------------------------
    [2] 태블릿 세로 모드 (아이패드 프로 12.9인치 세로: 641px ~ 1024px)
    -------------------------------------------------------------------------- */
-@media (min-width: 641px) and (max-width: 1024px) {
+@media (min-width: 769px) and (max-width: 1024px) {
   /* 상단 헤더 2단 정돈 (1줄: 브랜드+상태, 2줄: 6개 탭 전체 배치) */
   .top-nav {
     height: auto !important;
@@ -1811,13 +1811,7 @@
    [3] 스마트폰 전용 (갤럭시 S23 플러스 등 640px 이하)
    -------------------------------------------------------------------------- */
 @media (max-width: 640px) {
-  /* 상단 헤더 슬림화 & 6개 메인 탭 가로 스와이프 바 */
-  .top-nav {
-    height: auto !important;
-    padding: 10px 12px !important;
-    flex-wrap: wrap !important;
-    gap: 8px !important;
-  }
+  /* 상단 헤더는 style.css의 <=768px 고정 바(56px, 1줄 정렬)를 그대로 유지 */
 
   .brand {
     gap: 10px !important;
@@ -3088,5 +3082,32 @@
   #paneHome table th:nth-child(4),
   #paneHome table td:nth-child(4) {
     width: 26% !important;
+  }
+}
+/* 모든 탭 공통 모바일(<=768px) 최상단 고정 헤더 보장 */
+@media (max-width: 768px) {
+  .app-container {
+    padding-top: 56px !important;
+  }
+
+  .top-nav {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    height: 56px !important;
+    padding: 8px 12px !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    white-space: nowrap !important;
+    background: rgba(11, 15, 25, 0.96) !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    z-index: 1000 !important;
   }
 }
