@@ -3977,3 +3977,97 @@ textarea:focus-visible {
   font-weight: 600;
   text-decoration: underline;
 }
+
+/* 말머리 드롭다운 + 제목 통합 입력 바 */
+.feedback-composer-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.prefix-dropdown {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.prefix-trigger-btn {
+  height: 100%;
+  min-width: 126px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #162032;
+  color: #f8fafc;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.prefix-trigger-btn:hover,
+.prefix-trigger-btn[aria-expanded="true"] {
+  border-color: #8b5cf6;
+  background: #1c2a42;
+}
+
+.prefix-selected-pill.has-prefix {
+  color: #c4b5fd;
+}
+
+.prefix-chevron {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.prefix-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 175px;
+  list-style: none;
+  background: #0f172a;
+  border: 1px solid rgba(139, 92, 246, 0.45);
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+  z-index: 2700;
+}
+
+.prefix-option {
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.prefix-option:hover {
+  background: rgba(139, 92, 246, 0.18);
+  color: #ffffff;
+}
+
+.prefix-option.active {
+  background: rgba(139, 92, 246, 0.28);
+  color: #e9d5ff;
+  font-weight: 700;
+}
+
+.feedback-subject-input {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .feedback-composer-row {
+    flex-direction: column;
+  }
+
+  .prefix-trigger-btn {
+    width: 100%;
+  }
+}

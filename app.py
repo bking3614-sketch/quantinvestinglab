@@ -3636,6 +3636,10 @@ def api_stock_analysis_us():
 def serve_privacy():
     return send_from_directory("static", "privacy.html")
 
+@app.route("/sitemap", methods=["GET"])
+def serve_sitemap():
+    return send_from_directory("static", "sitemap.html")
+
 @app.route("/manifest.json")
 def serve_manifest():
     return send_from_directory("static", "manifest.json", mimetype="application/manifest+json")

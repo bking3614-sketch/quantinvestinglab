@@ -3531,9 +3531,11 @@
     <!-- 하단 일반 푸터 (고정 메뉴 아님 - 스크롤 최하단 배치) -->
     <footer class="site-footer" id="siteFooter">
       <div class="site-footer-links">
+        <a href="/privacy" target="_blank" rel="noopener noreferrer" class="footer-privacy-link">개인정보 처리방침</a>
+        <span class="footer-divider" aria-hidden="true">|</span>
         <button type="button" class="footer-support-link" id="btnOpenSupport">고객센터</button>
         <span class="footer-divider" aria-hidden="true">|</span>
-        <a href="/privacy" target="_blank" rel="noopener noreferrer" class="footer-privacy-link">개인정보 처리방침</a>
+        <a href="/sitemap" target="_blank" rel="noopener noreferrer" class="footer-privacy-link">사이트맵</a>
       </div>
       <p class="site-footer-disclaimer">본 정보는 투자 참고용이며, 투자 판단의 책임은 이용자 본인에게 있습니다.</p>
       <p class="site-footer-copy">© 2026 My Quant Investing Labs. All Rights Reserved.</p>
@@ -3892,66 +3894,41 @@
         </div>
         <i class="fa-solid fa-chevron-right support-inquiry-arrow"></i>
       </button>
-
-      <h3 class="support-faq-heading">자주 묻는 질문</h3>
-      <div class="support-faq-list">
-        <div class="support-faq-item">
-          <div class="support-faq-q">Q. My Quant Investing Labs는 유료인가요?</div>
-          <div class="support-faq-a">A. 아니요, 모든 백테스트·스크리닝·차트게임 핵심 기능은 무료로 제공됩니다. (AI 애널리스트 기능은 본인이 보유한 API 키를 입력해 사용합니다.)</div>
-        </div>
-        <div class="support-faq-item">
-          <div class="support-faq-q">Q. 제공되는 시세·백테스트 데이터는 실시간인가요?</div>
-          <div class="support-faq-a">A. Yahoo Finance 및 국내 공시·시세 데이터를 기반으로 제공되며, 1970년대 등 ETF 상장 이전 구간은 기초 지수·금리를 활용한 역산 합성 데이터가 포함될 수 있습니다.</div>
-        </div>
-        <div class="support-faq-item">
-          <div class="support-faq-q">Q. 대시보드의 백테스트 결과를 보고 바로 투자해도 되나요?</div>
-          <div class="support-faq-a">A. 서비스가 제공하는 모든 데이터와 백테스트 결과는 투자 참고용이며 특정 종목의 매수·매도 추천이 아닙니다. 모든 투자 판단과 책임은 이용자 본인에게 있습니다.</div>
-        </div>
-        <div class="support-faq-item">
-          <div class="support-faq-q">Q. AI 분석이나 최신 주가 조회가 되지 않을 때는 어떻게 하나요?</div>
-          <div class="support-faq-a">A. 상단 새로고침 버튼으로 데이터를 갱신하거나, AI 설정(⚙️) 모달에서 API 키와 모델 선택이 올바른지 확인해 주세요. 문제가 지속되면 문의하기로 알려주세요.</div>
-        </div>
-        <div class="support-faq-item">
-          <div class="support-faq-q">Q. 전략 프리셋이나 AI API 키는 어디에 저장되나요?</div>
-          <div class="support-faq-a">A. 사용자 설정·프리셋 및 AI API 키는 외부 서버에 저장되지 않고 브라우저 localStorage에만 안전하게 보관됩니다.</div>
-        </div>
-      </div>
     </div>
   </div>
 
-  <!-- 의견 남기기(이메일 문의) 모달 -->
+  <!-- 문의하기(말머리 선택 + 이메일 전송) 모달 -->
   <div id="feedbackModal" class="feedback-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="feedbackModalTitle">
     <div class="feedback-dialog">
       <div class="feedback-header">
         <div>
-          <h3 id="feedbackModalTitle">의견 남기기</h3>
-          <p class="feedback-subtitle">서비스 개선에 도움이 되는 의견을 보내주세요.<br>여러분의 목소리가 서비스의 방향이 됩니다.</p>
+          <h3 id="feedbackModalTitle"><i class="fa-regular fa-paper-plane text-primary"></i> 운영자에게 메일 보내기</h3>
+          <p class="feedback-subtitle">말머리를 선택하고 내용을 작성하면 운영자 이메일(ahnpower@naver.com)로 전달됩니다.</p>
         </div>
-        <button type="button" class="support-close-btn" id="btnCloseFeedback" aria-label="의견 남기기 닫기">
+        <button type="button" class="support-close-btn" id="btnCloseFeedback" aria-label="문의하기 닫기">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
 
       <div class="feedback-field">
-        <label class="feedback-label">유형</label>
-        <div class="feedback-type-grid" id="feedbackTypeGrid">
-          <button type="button" class="feedback-type-btn active" data-type="버그 리포트">
-            <span class="ft-title"><i class="fa-solid fa-bug"></i> 버그 리포트</span>
-            <span class="ft-desc">오류나 문제점 신고</span>
-          </button>
-          <button type="button" class="feedback-type-btn" data-type="기능 제안">
-            <span class="ft-title"><i class="fa-regular fa-lightbulb"></i> 기능 제안</span>
-            <span class="ft-desc">새 기능이나 개선 제안</span>
-          </button>
-          <button type="button" class="feedback-type-btn" data-type="문의사항">
-            <span class="ft-title"><i class="fa-regular fa-comment-dots"></i> 문의사항</span>
-            <span class="ft-desc">질문이나 도움 요청</span>
-          </button>
-          <button type="button" class="feedback-type-btn" data-type="자유 형식">
-            <span class="ft-title"><i class="fa-regular fa-pen-to-square"></i> 자유 형식</span>
-            <span class="ft-desc">기타 의견</span>
-          </button>
+        <label class="feedback-label">말머리 &amp; 제목</label>
+        <div class="feedback-composer-row">
+          <div class="prefix-dropdown" id="feedbackPrefixDropdown">
+            <button type="button" class="prefix-trigger-btn" id="feedbackPrefixBtn" aria-haspopup="listbox" aria-expanded="false">
+              <span class="prefix-selected-pill" id="feedbackPrefixPill">말머리 선택</span>
+              <i class="fa-solid fa-chevron-down prefix-chevron"></i>
+            </button>
+            <ul class="prefix-menu" id="feedbackPrefixMenu" role="listbox" style="display: none;">
+              <li class="prefix-option active" data-type="일반" data-label="말머리 선택 안 함">말머리 선택 안 함</li>
+              <li class="prefix-option" data-type="버그 리포트" data-label="[버그 리포트]">🐛 [버그 리포트]</li>
+              <li class="prefix-option" data-type="기능 제안" data-label="[기능 제안]">💡 [기능 제안]</li>
+              <li class="prefix-option" data-type="문의사항" data-label="[문의사항]">💬 [문의사항]</li>
+              <li class="prefix-option" data-type="자유 형식" data-label="[자유 형식]">📝 [자유 형식]</li>
+            </ul>
+          </div>
+          <input type="text" id="feedbackSubject" class="feedback-input feedback-subject-input" maxlength="100" placeholder="제목을 입력해 주세요">
         </div>
+        <div class="feedback-counter"><span id="feedbackSubjectCount">0</span>/100</div>
       </div>
 
       <div class="feedback-field">
@@ -3960,14 +3937,8 @@
       </div>
 
       <div class="feedback-field">
-        <label class="feedback-label" for="feedbackSubject">제목</label>
-        <input type="text" id="feedbackSubject" class="feedback-input" maxlength="100" placeholder="제목을 입력하세요">
-        <div class="feedback-counter"><span id="feedbackSubjectCount">0</span>/100</div>
-      </div>
-
-      <div class="feedback-field">
         <label class="feedback-label" for="feedbackContent">내용</label>
-        <textarea id="feedbackContent" class="feedback-textarea" maxlength="2000" rows="5" placeholder="상세한 내용을 입력해 주세요..."></textarea>
+        <textarea id="feedbackContent" class="feedback-textarea" maxlength="2000" rows="5" placeholder="내용을 입력해 주세요..."></textarea>
         <div class="feedback-counter"><span id="feedbackContentCount">0</span>/2000</div>
       </div>
 
@@ -3975,7 +3946,7 @@
 
       <div class="feedback-actions">
         <button type="button" class="feedback-btn-cancel" id="btnCancelFeedback">취소</button>
-        <button type="button" class="feedback-btn-submit" id="btnSubmitFeedback">의견 보내기</button>
+        <button type="button" class="feedback-btn-submit" id="btnSubmitFeedback">메일 보내기</button>
       </div>
     </div>
   </div>

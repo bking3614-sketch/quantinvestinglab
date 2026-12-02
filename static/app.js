@@ -4325,7 +4325,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const feedbackModal = document.getElementById("feedbackModal");
   const btnCloseFeedback = document.getElementById("btnCloseFeedback");
   const btnCancelFeedback = document.getElementById("btnCancelFeedback");
-  const typeGrid = document.getElementById("feedbackTypeGrid");
+  const prefixDropdown = document.getElementById("feedbackPrefixDropdown");
+  const prefixBtn = document.getElementById("feedbackPrefixBtn");
+  const prefixPill = document.getElementById("feedbackPrefixPill");
+  const prefixMenu = document.getElementById("feedbackPrefixMenu");
   const replyEmailInput = document.getElementById("feedbackReplyEmail");
   const subjectInput = document.getElementById("feedbackSubject");
   const contentInput = document.getElementById("feedbackContent");
@@ -4334,7 +4337,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const statusMsg = document.getElementById("feedbackStatusMsg");
   const btnSubmitFeedback = document.getElementById("btnSubmitFeedback");
 
-  let selectedType = "버그 리포트";
+  let selectedType = "일반";
 
   function openSupport() {
     if (!supportModal) return;
@@ -4390,13 +4393,33 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  if (typeGrid) {
-    typeGrid.querySelectorAll(".feedback-type-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        typeGrid.querySelectorAll(".feedback-type-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        selectedType = btn.getAttribute("data-type") || "문의사항";
+  if (prefixBtn && prefixMenu && prefixPill) {
+    prefixBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const isOpen = prefixMenu.style.display === "block";
+      prefixMenu.style.display = isOpen ? "none" : "block";
+      prefixBtn.setAttribute("aria-expanded", String(!isOpen));
+    });
+
+    prefixMenu.querySelectorAll(".prefix-option").forEach((opt) => {
+      opt.addEventListener("click", () => {
+        prefixMenu.querySelectorAll(".prefix-option").forEach((o) => o.classList.remove("active"));
+        opt.classList.add("active");
+        selectedType = opt.getAttribute("data-type") || "일반";
+        const label = opt.getAttribute("data-label") || "말머리 선택";
+        prefixPill.textContent = selectedType === "일반" ? "말머리 선택" : label;
+        prefixPill.classList.toggle("has-prefix", selectedType !== "일반");
+        prefixMenu.style.display = "none";
+        prefixBtn.setAttribute("aria-expanded", "false");
+        if (subjectInput) subjectInput.focus();
       });
+    });
+
+    document.addEventListener("click", (e) => {
+      if (prefixDropdown && !prefixDropdown.contains(e.target)) {
+        prefixMenu.style.display = "none";
+        prefixBtn.setAttribute("aria-expanded", "false");
+      }
     });
   }
 
@@ -4475,7 +4498,7 @@ document.addEventListener("DOMContentLoaded", () => {
         showFeedbackStatus(`네트워크 오류가 발생했습니다: ${err.message}`, false);
       } finally {
         btnSubmitFeedback.disabled = false;
-        btnSubmitFeedback.textContent = "의견 보내기";
+        btnSubmitFeedback.textContent = "메일 보내기";
       }
     });
   }

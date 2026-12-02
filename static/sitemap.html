@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>사이트맵 | My Quant Investing Labs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #0b0f19;
+      --bg-card: #131b2e;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-accent: rgba(139, 92, 246, 0.45);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      line-height: 1.65;
+      padding: 24px 16px 64px;
+    }
+
+    .sitemap-container {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .sitemap-topbar {
+      margin-bottom: 24px;
+    }
+
+    .btn-back-dashboard {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      text-decoration: none;
+      font-size: 0.86rem;
+      font-weight: 600;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+    }
+
+    .btn-back-dashboard:hover {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: var(--border-accent);
+      transform: translateY(-1px);
+    }
+
+    .sitemap-hero {
+      background: linear-gradient(135deg, rgba(19, 27, 46, 0.95), rgba(30, 41, 59, 0.85));
+      border: 1px solid var(--border-accent);
+      border-radius: 16px;
+      padding: 26px;
+      margin-bottom: 22px;
+    }
+
+    .sitemap-hero h1 {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
+
+    .sitemap-hero p {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    .sitemap-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .sitemap-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 20px 22px;
+    }
+
+    .sitemap-card h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #c4b5fd;
+      margin-bottom: 12px;
+    }
+
+    .sitemap-card ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sitemap-card li {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    .sitemap-card a {
+      color: #e2e8f0;
+      text-decoration: none;
+      transition: color 0.16s ease;
+    }
+
+    .sitemap-card a:hover {
+      color: #a78bfa;
+      text-decoration: underline;
+    }
+
+    .sitemap-desc {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .sitemap-footer {
+      margin-top: 28px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="sitemap-container">
+    <div class="sitemap-topbar">
+      <a href="/" class="btn-back-dashboard">← 대시보드로 돌아가기</a>
+    </div>
+
+    <header class="sitemap-hero">
+      <h1>My Quant Investing Labs 사이트맵</h1>
+      <p>서비스 내 주요 메뉴와 퀀트 전략·분석·정책 페이지 구조를 한눈에 확인할 수 있습니다.</p>
+    </header>
+
+    <div class="sitemap-grid">
+      <section class="sitemap-card">
+        <h2>메인 대시보드</h2>
+        <ul>
+          <li>
+            <a href="/">HOME (투자 체크리스트 &amp; 종목 분석)</a>
+            <span class="sitemap-desc">공포·탐욕 지수, RSI, 매수·매도 시그널 및 국내·미국 개별 종목 분석</span>
+          </li>
+          <li>
+            <a href="/">차트게임 (Chart Training Center)</a>
+            <span class="sitemap-desc">실제 과거 주가 캔들 기반 모의 트레이딩, 재무·뉴스 패널, 커리어 랭킹</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="sitemap-card">
+        <h2>퀀트 전략 (STRATEGY)</h2>
+        <ul>
+          <li>
+            <a href="/">My Quant Investing Labs (계절성 스위칭)</a>
+            <span class="sitemap-desc">레버리지 ETF 계절성 스위칭 및 정기 리밸런싱 백테스트</span>
+          </li>
+          <li>
+            <a href="/">영구 포트폴리오 (Harry Browne)</a>
+            <span class="sitemap-desc">SPY · TLT · GLD · BIL 1970년대~현재 장기 위기 방어 검증</span>
+          </li>
+          <li>
+            <a href="/">올웨더 포트폴리오 (Ray Dalio)</a>
+            <span class="sitemap-desc">사계절 리스크 패리티 5대 자산 배분 시뮬레이션</span>
+          </li>
+          <li>
+            <a href="/">동적 자산 배분 (Dynamic)</a>
+            <span class="sitemap-desc">BAA · HAA · LAA · RAA · GTAA · GEM 라이브 시그널 및 백테스트</span>
+          </li>
+          <li>
+            <a href="/">마법공식 (Custom Quant)</a>
+            <span class="sitemap-desc">원클릭 추천 프리셋, 다중 팩터 스크리닝, 과최적화 검증 및 백테스트</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="sitemap-card">
+        <h2>지원 및 정책</h2>
+        <ul>
+          <li>
+            <a href="/privacy">개인정보 처리방침</a>
+            <span class="sitemap-desc">개인정보 보호법 제30조 준수 개인정보 처리 및 보호 안내</span>
+          </li>
+          <li>
+            <a href="mailto:ahnpower@naver.com">고객센터 문의 (ahnpower@naver.com)</a>
+            <span class="sitemap-desc">하단 푸터 고객센터 또는 이메일을 통한 버그 신고 및 기능 제안</span>
+          </li>
+          <li>
+            <a href="/sitemap">사이트맵</a>
+            <span class="sitemap-desc">전체 서비스 메뉴 및 페이지 안내</span>
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <footer class="sitemap-footer">
+      © 2026 My Quant Investing Labs. All Rights Reserved.
+    </footer>
+  </div>
+</body>
+</html>
