@@ -227,10 +227,118 @@
     }
   }
 
+  const CG_PREFS_KEY = 'cg_indicator_prefs_v1';
+  const DEFAULT_CG_PREFS = {
+    enabled: {
+      ma: true,
+      env: false,
+      st: false,
+      ichimoku: false,
+      rsi: true,
+      vol: true
+    },
+    maPeriods: [5, 20, 60, 120],
+    rsiPeriod: 14,
+    stPeriod: 10,
+    stMult: 3.0,
+    envPeriod: 20,
+    envDev: 20
+  };
+
+  function cloneDefaultCgPrefs() {
+    return {
+      enabled: { ...DEFAULT_CG_PREFS.enabled },
+      maPeriods: [...DEFAULT_CG_PREFS.maPeriods],
+      rsiPeriod: DEFAULT_CG_PREFS.rsiPeriod,
+      stPeriod: DEFAULT_CG_PREFS.stPeriod,
+      stMult: DEFAULT_CG_PREFS.stMult,
+      envPeriod: DEFAULT_CG_PREFS.envPeriod,
+      envDev: DEFAULT_CG_PREFS.envDev
+    };
+  }
+
+  function loadCgIndicatorPrefs() {
+    let raw = null;
+    try {
+      const str = localStorage.getItem(CG_PREFS_KEY);
+      if (str) raw = JSON.parse(str);
+    } catch (e) {}
+
+    if (!raw && window.sbUser && window.sbUser.user_metadata && window.sbUser.user_metadata.cg_indicator_prefs) {
+      raw = window.sbUser.user_metadata.cg_indicator_prefs;
+    }
+
+    const base = cloneDefaultCgPrefs();
+    if (!raw || typeof raw !== 'object') return base;
+
+    return {
+      enabled: { ...base.enabled, ...(raw.enabled || {}) },
+      maPeriods: Array.isArray(raw.maPeriods) && raw.maPeriods.length === 4
+        ? raw.maPeriods.map((v, idx) => Number(v) || base.maPeriods[idx])
+        : base.maPeriods,
+      rsiPeriod: Number(raw.rsiPeriod) || base.rsiPeriod,
+      stPeriod: Number(raw.stPeriod) || base.stPeriod,
+      stMult: Number(raw.stMult) || base.stMult,
+      envPeriod: Number(raw.envPeriod) || base.envPeriod,
+      envDev: Number(raw.envDev) || base.envDev
+    };
+  }
+
+  function applyCgPrefsToInputs(prefs) {
+    const p = prefs || loadCgIndicatorPrefs();
+    const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+
+    setChk('cgPrefMa', p.enabled.ma);
+    setChk('cgPrefEnv', p.enabled.env);
+    setChk('cgPrefSt', p.enabled.st);
+    setChk('cgPrefIchimoku', p.enabled.ichimoku);
+    setChk('cgPrefRsi', p.enabled.rsi);
+    setChk('cgPrefVol', p.enabled.vol);
+
+    setVal('cgPrefMa1', p.maPeriods[0]);
+    setVal('cgPrefMa2', p.maPeriods[1]);
+    setVal('cgPrefMa3', p.maPeriods[2]);
+    setVal('cgPrefMa4', p.maPeriods[3]);
+    setVal('cgPrefRsiPeriod', p.rsiPeriod);
+    setVal('cgPrefStPeriod', p.stPeriod);
+    setVal('cgPrefStMult', p.stMult);
+    setVal('cgPrefEnvPeriod', p.envPeriod);
+    setVal('cgPrefEnvDev', p.envDev);
+  }
+
+  function collectCgPrefsFromInputs() {
+    const getChk = (id, def) => { const el = document.getElementById(id); return el ? !!el.checked : def; };
+    const getNum = (id, def) => { const el = document.getElementById(id); const v = el ? parseFloat(el.value) : NaN; return Number.isFinite(v) && v > 0 ? v : def; };
+
+    return {
+      enabled: {
+        ma: getChk('cgPrefMa', true),
+        env: getChk('cgPrefEnv', false),
+        st: getChk('cgPrefSt', false),
+        ichimoku: getChk('cgPrefIchimoku', false),
+        rsi: getChk('cgPrefRsi', true),
+        vol: getChk('cgPrefVol', true)
+      },
+      maPeriods: [
+        Math.round(getNum('cgPrefMa1', 5)),
+        Math.round(getNum('cgPrefMa2', 20)),
+        Math.round(getNum('cgPrefMa3', 60)),
+        Math.round(getNum('cgPrefMa4', 120))
+      ],
+      rsiPeriod: Math.round(getNum('cgPrefRsiPeriod', 14)),
+      stPeriod: Math.round(getNum('cgPrefStPeriod', 10)),
+      stMult: getNum('cgPrefStMult', 3.0),
+      envPeriod: Math.round(getNum('cgPrefEnvPeriod', 20)),
+      envDev: getNum('cgPrefEnvDev', 20)
+    };
+  }
+
   function openSettingsModal() {
     const modal = document.getElementById('aiSettingsModal');
     if (!modal) return;
     syncModalFields();
+    applyCgPrefsToInputs(loadCgIndicatorPrefs());
     const nickInp = document.getElementById('userNicknameInput');
     if (nickInp) {
       let savedNick = '';
@@ -309,6 +417,45 @@
           }
         }
         saveSettings({ provider, model, apiKey });
+        closeSettingsModal();
+      });
+    }
+
+    // 환경설정 모달 탭 전환 (AI API 설정 <-> 차트게임 지표 설정)
+    const tabBtns = modal.querySelectorAll('.settings-tab-btn');
+    const paneAi = document.getElementById('settingsPaneAi');
+    const paneCg = document.getElementById('settingsPaneCg');
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-settings-tab') || 'ai';
+        tabBtns.forEach(b => {
+          const active = b === btn;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        if (paneAi) paneAi.style.display = target === 'ai' ? 'block' : 'none';
+        if (paneCg) paneCg.style.display = target === 'cg' ? 'block' : 'none';
+      });
+    });
+
+    const cgResetBtn = document.getElementById('cgPrefResetBtn');
+    if (cgResetBtn) {
+      cgResetBtn.addEventListener('click', () => {
+        applyCgPrefsToInputs(cloneDefaultCgPrefs());
+      });
+    }
+
+    const cgSaveBtn = document.getElementById('cgPrefSaveBtn');
+    if (cgSaveBtn) {
+      cgSaveBtn.addEventListener('click', () => {
+        const prefs = collectCgPrefsFromInputs();
+        try {
+          localStorage.setItem(CG_PREFS_KEY, JSON.stringify(prefs));
+        } catch (e) {}
+        window.dispatchEvent(new CustomEvent('cg-indicator-prefs-updated', { detail: prefs }));
+        if (window.sbClient && window.sbUser && window.sbClient.auth && typeof window.sbClient.auth.updateUser === 'function') {
+          window.sbClient.auth.updateUser({ data: { cg_indicator_prefs: prefs } }).catch(() => {});
+        }
         closeSettingsModal();
       });
     }

@@ -3883,55 +3883,135 @@
     </div>
   </div>
 
-  <!-- 전역 AI API 설정 모달 -->
+  <!-- 전역 환경설정 모달 (AI API 설정 + 차트게임 기본 보조지표 설정) -->
   <div id="aiSettingsModal" class="ai-settings-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="aiSettingsTitle">
-    <div class="ai-settings-card">
+    <div class="ai-settings-card settings-modal-card">
       <div class="ai-settings-header">
-        <h3 id="aiSettingsTitle"><i class="fa-solid fa-gear text-primary"></i> AI 애널리스트 API 설정</h3>
+        <h3 id="aiSettingsTitle"><i class="fa-solid fa-gear text-primary"></i> 환경설정</h3>
         <button type="button" class="sb-login-close" id="aiBtnCloseSettings" aria-label="닫기" style="position: static;">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
 
-      <div class="ai-settings-field">
-        <label for="userNicknameInput">표시 닉네임 (선택)</label>
-        <input type="text" id="userNicknameInput" class="ai-settings-input" maxlength="30" placeholder="대시보드에 표시할 닉네임">
+      <div class="settings-tabs" id="settingsModalTabs" role="tablist">
+        <button type="button" class="settings-tab-btn active" data-settings-tab="ai" role="tab" aria-selected="true">🤖 AI API 설정</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="cg" role="tab" aria-selected="false">📈 차트게임 지표 설정</button>
       </div>
 
-      <div class="ai-settings-field">
-        <label>AI 서비스 제공자</label>
-        <div class="ai-provider-radios">
-          <label class="ai-provider-radio active">
-            <input type="radio" name="aiProviderRadio" value="gemini" checked>
-            <span>Google Gemini</span>
-          </label>
-          <label class="ai-provider-radio">
-            <input type="radio" name="aiProviderRadio" value="openai">
-            <span>OpenAI (ChatGPT)</span>
-          </label>
-          <label class="ai-provider-radio">
-            <input type="radio" name="aiProviderRadio" value="anthropic">
-            <span>Anthropic (Claude)</span>
-          </label>
+      <div id="settingsPaneAi" class="settings-pane">
+        <div class="ai-settings-field">
+          <label for="userNicknameInput">표시 닉네임 (선택)</label>
+          <input type="text" id="userNicknameInput" class="ai-settings-input" maxlength="30" placeholder="대시보드에 표시할 닉네임">
+        </div>
+
+        <div class="ai-settings-field">
+          <label>AI 서비스 제공자</label>
+          <div class="ai-provider-radios">
+            <label class="ai-provider-radio active">
+              <input type="radio" name="aiProviderRadio" value="gemini" checked>
+              <span>Google Gemini</span>
+            </label>
+            <label class="ai-provider-radio">
+              <input type="radio" name="aiProviderRadio" value="openai">
+              <span>OpenAI (ChatGPT)</span>
+            </label>
+            <label class="ai-provider-radio">
+              <input type="radio" name="aiProviderRadio" value="anthropic">
+              <span>Anthropic (Claude)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="ai-settings-field">
+          <label for="aiModelSelect">모델 선택</label>
+          <select id="aiModelSelect" class="ai-settings-select"></select>
+        </div>
+
+        <div class="ai-settings-field">
+          <label for="aiApiKeyInput">API Key (브라우저 localStorage 저장)</label>
+          <div class="ai-key-input-wrap">
+            <input type="password" id="aiApiKeyInput" class="ai-settings-input" placeholder="AI API 키를 입력하세요">
+            <button type="button" id="aiToggleKeyVisBtn" class="ai-key-eye-btn" title="키 보기/숨기기">
+              <i class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" id="aiSaveSettingsBtn" class="ai-settings-save-btn">저장하기</button>
+      </div>
+
+      <div id="settingsPaneCg" class="settings-pane" style="display: none;">
+        <div class="ai-settings-field">
+          <label>기본 활성화 지표 선택</label>
+          <div class="cg-pref-chips-grid">
+            <label class="cg-pref-chip">
+              <input type="checkbox" id="cgPrefMa" checked>
+              <span>이동평균선 (MA)</span>
+            </label>
+            <label class="cg-pref-chip">
+              <input type="checkbox" id="cgPrefEnv">
+              <span>엔벨로프 (ENV)</span>
+            </label>
+            <label class="cg-pref-chip">
+              <input type="checkbox" id="cgPrefSt">
+              <span>슈퍼트렌드 (ST)</span>
+            </label>
+            <label class="cg-pref-chip">
+              <input type="checkbox" id="cgPrefIchimoku">
+              <span>일목균형표 (일목)</span>
+            </label>
+            <label class="cg-pref-chip">
+              <input type="checkbox" id="cgPrefRsi" checked>
+              <span>RSI (상대강도지수)</span>
+            </label>
+            <label class="cg-pref-chip">
+              <input type="checkbox" id="cgPrefVol" checked>
+              <span>거래량 (VOL)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="ai-settings-field">
+          <label>이동평균선 (MA) 기간 4개</label>
+          <div class="cg-pref-grid-4">
+            <input type="number" id="cgPrefMa1" class="ai-settings-input" value="5" min="1" max="500">
+            <input type="number" id="cgPrefMa2" class="ai-settings-input" value="20" min="1" max="500">
+            <input type="number" id="cgPrefMa3" class="ai-settings-input" value="60" min="1" max="500">
+            <input type="number" id="cgPrefMa4" class="ai-settings-input" value="120" min="1" max="500">
+          </div>
+        </div>
+
+        <div class="cg-pref-grid-3">
+          <div class="ai-settings-field">
+            <label for="cgPrefRsiPeriod">RSI 기간</label>
+            <input type="number" id="cgPrefRsiPeriod" class="ai-settings-input" value="14" min="2" max="100">
+          </div>
+          <div class="ai-settings-field">
+            <label for="cgPrefStPeriod">슈퍼트렌드 기간</label>
+            <input type="number" id="cgPrefStPeriod" class="ai-settings-input" value="10" min="2" max="100">
+          </div>
+          <div class="ai-settings-field">
+            <label for="cgPrefStMult">슈퍼트렌드 배수</label>
+            <input type="number" id="cgPrefStMult" class="ai-settings-input" value="3.0" step="0.1" min="0.5" max="10">
+          </div>
+        </div>
+
+        <div class="cg-pref-grid-2">
+          <div class="ai-settings-field">
+            <label for="cgPrefEnvPeriod">엔벨로프 기간</label>
+            <input type="number" id="cgPrefEnvPeriod" class="ai-settings-input" value="20" min="2" max="200">
+          </div>
+          <div class="ai-settings-field">
+            <label for="cgPrefEnvDev">엔벨로프 편차 (%)</label>
+            <input type="number" id="cgPrefEnvDev" class="ai-settings-input" value="20" min="1" max="100">
+          </div>
+        </div>
+
+        <div class="cg-pref-actions">
+          <button type="button" id="cgPrefResetBtn" class="cg-pref-btn-reset">기본값 복원</button>
+          <button type="button" id="cgPrefSaveBtn" class="ai-settings-save-btn">설정 저장하기</button>
         </div>
       </div>
-
-      <div class="ai-settings-field">
-        <label for="aiModelSelect">모델 선택</label>
-        <select id="aiModelSelect" class="ai-settings-select"></select>
-      </div>
-
-      <div class="ai-settings-field">
-        <label for="aiApiKeyInput">API Key (브라우저 localStorage 저장)</label>
-        <div class="ai-key-input-wrap">
-          <input type="password" id="aiApiKeyInput" class="ai-settings-input" placeholder="AI API 키를 입력하세요">
-          <button type="button" id="aiToggleKeyVisBtn" class="ai-key-eye-btn" title="키 보기/숨기기">
-            <i class="fa-regular fa-eye"></i>
-          </button>
-        </div>
-      </div>
-
-      <button type="button" id="aiSaveSettingsBtn" class="ai-settings-save-btn">저장하기</button>
     </div>
   </div>
 
