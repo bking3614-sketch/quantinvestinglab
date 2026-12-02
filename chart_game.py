@@ -393,7 +393,7 @@ def _get_sec_cik_map() -> Dict[str, str]:
     return cik_map
 
 
-def _fetch_sec_edgar_quarterly(ticker: str, target_date_str: str) -> Optional[List[Dict[str, Any]]]:
+def _fetch_sec_edgar_quarterly(ticker: str, target_date_str: str, limit: int = 4) -> Optional[List[Dict[str, Any]]]:
     """
     SEC EDGAR XBRL companyfacts API를 통해 filed <= target_date 인 분기 재무제표 추출
     - 미래 실적 누수(Look-Ahead Bias) 엄격 차단
@@ -528,7 +528,7 @@ def _fetch_sec_edgar_quarterly(ticker: str, target_date_str: str) -> Optional[Li
             })
 
         quarters.sort(key=lambda x: x["date"])
-        return quarters[-4:] if quarters else None
+        return quarters[-limit:] if quarters else None
     except Exception as e:
         logger.debug(f"SEC EDGAR fetch failed for {ticker}: {e}")
         return None
@@ -605,7 +605,8 @@ def _fetch_opendart_quarterly(stock_code: str, target_date_str: str, dart_api_ke
 
     # 11013: 1분기(03-31), 11012: 반기(06-30), 11014: 3분기(09-30), 11011: 사업보고서(12-31)
     report_plans = []
-    for y in [target_year - 2, target_year - 1, target_year]:
+    lookback_years = 3 if limit > 4 else 2
+    for y in range(target_year - lookback_years, target_year + 1):
         report_plans.extend([
             (y, "11013", f"{y} 1Q", f"{y}-03-31"),
             (y, "11012", f"{y} 2Q", f"{y}-06-30"),
@@ -737,7 +738,7 @@ def _fetch_opendart_quarterly(stock_code: str, target_date_str: str, dart_api_ke
         })
 
     quarters.sort(key=lambda x: x["date"])
-    return quarters[-4:] if quarters else None
+    return quarters[-limit:] if quarters else None
 
 
 def _get_val_from_df(df: Optional[pd.DataFrame], possible_keys: List[str], col: Any) -> float:
@@ -757,7 +758,7 @@ def _get_val_from_df(df: Optional[pd.DataFrame], possible_keys: List[str], col: 
     return 0.0
 
 
-def _fetch_yfinance_quarterly(ticker: str, target_date_str: str) -> List[Dict[str, Any]]:
+def _fetch_yfinance_quarterly(ticker: str, target_date_str: str, limit: int = 4) -> List[Dict[str, Any]]:
     """yfinance를 통한 분기 재무제표 폴백 (Q1~Q3: +42일, Q4: +75일 Look-Ahead Bias 차단)"""
     global _FINANCIALS_RAW_CACHE
     if ticker not in _FINANCIALS_RAW_CACHE:
@@ -829,7 +830,7 @@ def _fetch_yfinance_quarterly(ticker: str, target_date_str: str) -> List[Dict[st
         })
 
     quarters.sort(key=lambda x: x["date"])
-    return quarters[-4:] if quarters else []
+    return quarters[-limit:] if quarters else []
 
 
 @chart_game_bp.route("/financials", methods=["GET", "POST"])
@@ -844,11 +845,21 @@ def get_chart_financials():
     raw_ticker = str(req_data.get("ticker") or request.args.get("ticker", "")).strip().upper()
     target_date = str(req_data.get("date") or request.args.get("date", "")).strip()
     dart_api_key = str(req_data.get("dart_api_key") or request.args.get("dart_api_key") or os.environ.get("OPENDART_API_KEY", "")).strip()
+    try:
+        years = int(req_data.get("years") or request.args.get("years") or 1)
+    except (ValueError, TypeError):
+        years = 1
+    years = max(1, min(5, years))
+    try:
+        limit = int(req_data.get("limit") or request.args.get("limit") or (years * 4))
+    except (ValueError, TypeError):
+        limit = years * 4
+    limit = max(4, min(20, limit))
 
     if not raw_ticker or not target_date:
         return jsonify({"status": "error", "message": "ticker and date are required"}), 400
 
-    cache_key = f"{raw_ticker}_{target_date}_{bool(dart_api_key)}"
+    cache_key = f"{raw_ticker}_{target_date}_{bool(dart_api_key)}_{limit}_{years}"
     if cache_key in _FINANCIALS_RESP_CACHE:
         return jsonify(_FINANCIALS_RESP_CACHE[cache_key])
 
@@ -860,14 +871,14 @@ def get_chart_financials():
 
     # 1) 미국 주식: SEC EDGAR 우선 조회
     if not is_kr:
-        quarters = _fetch_sec_edgar_quarterly(raw_ticker, target_date)
+        quarters = _fetch_sec_edgar_quarterly(raw_ticker, target_date, limit=limit)
         if quarters:
             source = "SEC EDGAR"
 
     # 2) 한국 주식: OpenDART API 우선 조회 (키 등록 시)
     if is_kr:
         if dart_api_key:
-            quarters = _fetch_opendart_quarterly(raw_ticker, target_date, dart_api_key)
+            quarters = _fetch_opendart_quarterly(raw_ticker, target_date, dart_api_key, limit=limit)
             if quarters:
                 source = "OpenDART"
         else:
@@ -875,9 +886,63 @@ def get_chart_financials():
 
     # 3) 실패 시 yfinance 폴백
     if not quarters:
-        quarters = _fetch_yfinance_quarterly(raw_ticker, target_date)
+        quarters = _fetch_yfinance_quarterly(raw_ticker, target_date, limit=limit)
         if is_kr and not dart_api_key:
             dart_required = True
+
+    # 최근 N개년 연간 실적 집계 (분기 데이터 합산 및 기말 자산/부채 반영)
+    annual_map = {}
+    for q in (quarters or []):
+        yr = str(q.get("quarter_label") or q.get("date") or "")[:4]
+        if not yr.isdigit():
+            continue
+        if yr not in annual_map:
+            annual_map[yr] = {
+                "year": yr,
+                "count": 0,
+                "revenue": 0.0,
+                "operating_income": 0.0,
+                "net_income": 0.0,
+                "total_assets": 0.0,
+                "total_liabilities": 0.0,
+                "total_equity": 0.0,
+                "date": q.get("date", ""),
+            }
+        entry = annual_map[yr]
+        entry["count"] += 1
+        entry["revenue"] += float(q.get("revenue") or 0.0)
+        entry["operating_income"] += float(q.get("operating_income") or 0.0)
+        entry["net_income"] += float(q.get("net_income") or 0.0)
+        if q.get("total_assets"):
+            entry["total_assets"] = float(q["total_assets"])
+        if q.get("total_liabilities"):
+            entry["total_liabilities"] = float(q["total_liabilities"])
+        if q.get("total_equity"):
+            entry["total_equity"] = float(q["total_equity"])
+        if q.get("date", "") > entry["date"]:
+            entry["date"] = q["date"]
+
+    annual_list = []
+    for yr in sorted(annual_map.keys())[-years:]:
+        e = annual_map[yr]
+        rev = e["revenue"]
+        op_i = e["operating_income"]
+        net_i = e["net_income"]
+        eq = e["total_equity"]
+        liab = e["total_liabilities"]
+        annual_list.append({
+            "quarter_label": f"{yr} 연간" if e["count"] >= 4 else f"{yr} ({e['count']}Q누적)",
+            "date": e["date"],
+            "revenue": rev,
+            "operating_income": op_i,
+            "net_income": net_i,
+            "op_margin": round((op_i / rev) * 100, 2) if rev > 0 else 0.0,
+            "net_margin": round((net_i / rev) * 100, 2) if rev > 0 else 0.0,
+            "total_assets": e["total_assets"],
+            "total_liabilities": liab,
+            "total_equity": eq,
+            "debt_ratio": round((liab / eq) * 100, 1) if eq > 0 else 0.0,
+        })
 
     resp_data = {
         "status": "success",
@@ -887,7 +952,8 @@ def get_chart_financials():
         "source": source,
         "dart_required": dart_required,
         "latest_quarter": quarters[-1]["quarter_label"] if quarters else None,
-        "quarters": quarters or []
+        "quarters": quarters or [],
+        "annual": annual_list
     }
 
     _FINANCIALS_RESP_CACHE[cache_key] = resp_data

@@ -5574,3 +5574,73 @@ textarea:focus-visible {
   font-weight: 700;
   cursor: pointer;
 }
+
+/* 모의 시뮬레이션 3년(12분기/3개년) 재무제표 토글 & 좌측 고정 가로 스크롤 표 */
+.sim-fin-mode-tabs {
+  display: inline-flex;
+  gap: 6px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.sim-fin-mode-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.75);
+  color: #94a3b8;
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sim-fin-mode-btn.active {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+.sim-fin-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 10px;
+}
+
+.sim-fin-matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.77rem;
+  white-space: nowrap;
+}
+
+.sim-fin-matrix-table th,
+.sim-fin-matrix-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  text-align: right;
+  font-family: var(--font-mono);
+}
+
+.sim-fin-matrix-table th {
+  background: #162032;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.sim-fin-matrix-table .sim-sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  text-align: left;
+  font-family: var(--font-main);
+  background: #131b2e;
+  color: #e2e8f0;
+  border-right: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.sim-fin-matrix-table thead .sim-sticky-col {
+  background: #19233b;
+  z-index: 3;
+}
