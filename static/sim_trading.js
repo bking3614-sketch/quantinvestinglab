@@ -1392,6 +1392,19 @@
     });
   }
 
+  window.openSimTradingSymbol = function (symbol) {
+    const sym = String(symbol || '').trim();
+    if (!sym) return;
+    state.symbol = sym;
+    const inp = document.getElementById('simSearchInput');
+    if (inp) inp.value = sym;
+    if (!state.initialized) {
+      window.initSimTradingIfNeeded();
+    } else {
+      fetchSimChart(sym, state.timeframe);
+    }
+  };
+
   window.initSimTradingIfNeeded = function () {
     if (!state.initialized) {
       const hadAccount = loadAccount();

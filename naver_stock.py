@@ -395,3 +395,299 @@ def get_sim_chart_data(code: str, timeframe: str = "1d", count: int = 300) -> di
         "change_pct": change_pct,
         "candles": candles,
     }
+
+
+# ==============================================================================
+# [통합 스크리너 전용] KRX 유니버스 / 일봉 OHLCV / 수급·재무 수집 헬퍼
+# ==============================================================================
+def fetch_screener_kr_universe(market: str = "ALL", pages_per_market: int = 2) -> list[dict]:
+    """
+    네이버 금융 시가총액 순위 페이지에서 KOSPI/KOSDAQ 주요 종목 목록과 기본 지표를 고속 수집.
+    반환 필드: ticker, name, market, price, change_pct, market_cap(억), per, roe, foreign_exhaust_pct
+    """
+    m_upper = (market or "ALL").strip().upper()
+    targets = []
+    if m_upper in ("ALL", "KOSPI"):
+        targets.append(("KOSPI", 0))
+    if m_upper in ("ALL", "KOSDAQ"):
+        targets.append(("KOSDAQ", 1))
+    if not targets:
+        targets = [("KOSPI", 0), ("KOSDAQ", 1)]
+
+    results = []
+    seen = set()
+
+    def _to_num(txt):
+        if not txt:
+            return None
+        s = str(txt).replace(",", "").replace("%", "").replace("+", "").strip()
+        if s in ("", "N/A", "-", "nan"):
+            return None
+        try:
+            return float(s)
+        except Exception:
+            return None
+
+    for mkt_name, sosok in targets:
+        for page in range(1, pages_per_market + 1):
+            try:
+                url = f"https://finance.naver.com/sise/sise_market_sum.naver?sosok={sosok}&page={page}"
+                res = requests.get(url, headers=HEADERS, timeout=8)
+                res.encoding = "euc-kr"
+                soup = BeautifulSoup(res.text, "lxml")
+                rows = soup.select("table.type_2 tbody tr")
+                for tr in rows:
+                    a_tag = tr.select_one("a.tltle")
+                    if not a_tag:
+                        continue
+                    href = a_tag.get("href", "")
+                    m = re.search(r"code=(\d{6})", href)
+                    if not m:
+                        continue
+                    code = m.group(1)
+                    if code in seen:
+                        continue
+                    seen.add(code)
+                    name = a_tag.get_text(strip=True)
+                    tds = tr.find_all("td")
+                    if len(tds) < 12:
+                        continue
+                    price = _to_num(tds[2].get_text(strip=True))
+                    change_pct = _to_num(tds[4].get_text(strip=True))
+                    # 등락률 부호 보정 (하락 아이콘/클래스 확인)
+                    rate_txt = tds[4].get_text(strip=True)
+                    if "-" in rate_txt and change_pct is not None and change_pct > 0:
+                        change_pct = -change_pct
+                    mcap = _to_num(tds[6].get_text(strip=True))
+                    foreign_pct = _to_num(tds[8].get_text(strip=True))
+                    per = _to_num(tds[10].get_text(strip=True))
+                    roe = _to_num(tds[11].get_text(strip=True))
+                    results.append({
+                        "ticker": code,
+                        "name": name,
+                        "market": mkt_name,
+                        "price": price,
+                        "change_pct": change_pct if change_pct is not None else 0.0,
+                        "market_cap": mcap,
+                        "foreign_exhaust_pct": foreign_pct,
+                        "per": per,
+                        "roe": roe,
+                    })
+            except Exception:
+                continue
+
+    if not results:
+        for item in _load_krx_stock_list()[:100]:
+            results.append({
+                "ticker": item["ticker"],
+                "name": item["name"],
+                "market": item.get("market", "KOSPI"),
+                "price": None,
+                "change_pct": 0.0,
+                "market_cap": None,
+                "foreign_exhaust_pct": None,
+                "per": None,
+                "roe": None,
+            })
+
+    return results
+
+
+def fetch_screener_ohlcv(code: str, count: int = 265) -> pd.DataFrame:
+    """
+    네이버 금융 fchart XML에서 일봉 OHLCV(최대 count일)를 DataFrame으로 고속 반환
+    """
+    import xml.etree.ElementTree as ET
+
+    url = (
+        f"https://fchart.stock.naver.com/sise.nhn"
+        f"?symbol={code}&timeframe=day&count={count}&requestType=0"
+    )
+    res = requests.get(url, headers=HEADERS, timeout=8)
+    res.raise_for_status()
+    root = ET.fromstring(res.text.strip())
+    chartdata = root.find("chartdata")
+    if chartdata is None:
+        return pd.DataFrame()
+
+    rows = []
+    for item in chartdata.findall("item"):
+        parts = item.attrib.get("data", "").split("|")
+        if len(parts) < 6:
+            continue
+        try:
+            dt = pd.to_datetime(parts[0][:8], format="%Y%m%d")
+            o_v, h_v, l_v, c_v, v_v = float(parts[1]), float(parts[2]), float(parts[3]), float(parts[4]), float(parts[5])
+            if c_v <= 0:
+                continue
+            rows.append({
+                "date": dt,
+                "open": o_v if o_v > 0 else c_v,
+                "high": h_v if h_v > 0 else c_v,
+                "low": l_v if l_v > 0 else c_v,
+                "close": c_v,
+                "volume": v_v,
+            })
+        except Exception:
+            continue
+
+    if not rows:
+        return pd.DataFrame()
+    return pd.DataFrame(rows).set_index("date").sort_index()
+
+
+def fetch_screener_detail_and_flows(code: str, curr_price: float | None = None) -> dict:
+    """
+    네이버 모바일 API(/integration, /trend) + 종목 메인 페이지에서
+    수급(외국인/기관/연기금/사모펀드 5일, 연속순매수, 외인소진율, 신용비율, 유통비율)과
+    밸류/재무(PER, 예상PER, PBR, PSR, ROE, 영업이익률, 부채비율, 배당수익률, 업종, 상장일) 수집
+    """
+    out = {
+        "industry": "",
+        "foreign_5d": None,
+        "inst_5d": None,
+        "pension_5d": None,
+        "private_fund_5d": None,
+        "foreign_consec_days": 0,
+        "inst_consec_days": 0,
+        "foreign_exhaust_pct": None,
+        "credit_ratio": None,
+        "float_ratio": None,
+        "per": None,
+        "fwd_per": None,
+        "pbr": None,
+        "psr": None,
+        "peg": None,
+        "por": None,
+        "div_yield": None,
+        "roe": None,
+        "opm_4q": None,
+        "debt_ratio": None,
+        "profit_only_4q": None,
+        "revenue": None,
+    }
+
+    def _pnum(v):
+        if v is None:
+            return None
+        s = str(v).replace(",", "").replace("배", "").replace("%", "").replace("원", "").replace("억", "").strip()
+        try:
+            return float(s)
+        except Exception:
+            return None
+
+    # 1) 투자지표 & 업종 (/integration)
+    try:
+        r_int = requests.get(f"https://m.stock.naver.com/api/stock/{code}/integration", headers=HEADERS, timeout=6)
+        if r_int.status_code == 200:
+            jd = r_int.json()
+            out["industry"] = str(jd.get("industryCodeName") or jd.get("sectorName") or "").strip()
+            for item in jd.get("totalInfos", []):
+                ck = item.get("code", "")
+                val = _pnum(item.get("value"))
+                if ck == "per" and val is not None:
+                    out["per"] = val
+                elif ck == "cnsPer" and val is not None:
+                    out["fwd_per"] = val
+                elif ck == "pbr" and val is not None:
+                    out["pbr"] = val
+                elif ck == "dividendYieldRatio" and val is not None:
+                    out["div_yield"] = val
+                elif ck == "foreignRate" and val is not None:
+                    out["foreign_exhaust_pct"] = val
+    except Exception:
+        pass
+
+    # 2) 투자자별 매매동향 5일 & 연속순매수 (/trend)
+    try:
+        r_tr = requests.get(f"https://m.stock.naver.com/api/stock/{code}/trend?pageSize=20&page=1", headers=HEADERS, timeout=6)
+        if r_tr.status_code == 200:
+            tr_list = r_tr.json()
+            if isinstance(tr_list, list) and tr_list:
+                def _to_q(val):
+                    if val is None:
+                        return 0.0
+                    try:
+                        return float(str(val).replace(",", "").replace("+", "").strip())
+                    except Exception:
+                        return 0.0
+
+                ref_p = curr_price or _to_q(tr_list[0].get("closePrice")) or 0.0
+                scale_eok = (ref_p / 1e8) if ref_p > 0 else 0.0
+
+                sub5 = tr_list[:5]
+                f_5d_q = sum(_to_q(x.get("foreignerPureBuyQuant")) for x in sub5)
+                i_5d_q = sum(_to_q(x.get("organPureBuyQuant")) for x in sub5)
+                if scale_eok > 0:
+                    out["foreign_5d"] = round(f_5d_q * scale_eok, 2)
+                    out["inst_5d"] = round(i_5d_q * scale_eok, 2)
+
+                f_consec = 0
+                for x in tr_list:
+                    if _to_q(x.get("foreignerPureBuyQuant")) > 0:
+                        f_consec += 1
+                    else:
+                        break
+                i_consec = 0
+                for x in tr_list:
+                    if _to_q(x.get("organPureBuyQuant")) > 0:
+                        i_consec += 1
+                    else:
+                        break
+                out["foreign_consec_days"] = f_consec
+                out["inst_consec_days"] = i_consec
+    except Exception:
+        pass
+
+    # 3) 네이버 금융 메인 페이지 재무 테이블에서 매출액/영업이익률/부채비율/ROE 보완
+    try:
+        r_main = requests.get(f"https://finance.naver.com/item/main.naver?code={code}", headers=HEADERS, timeout=6)
+        r_main.encoding = "euc-kr"
+        tables = pd.read_html(StringIO(r_main.text))
+        for df in tables:
+            if isinstance(df.columns, pd.MultiIndex) and "주요재무정보" in str(df.columns[0]):
+                df_copy = df.copy()
+                df_copy.columns = [f"{c[0]}_{c[1]}" for c in df_copy.columns]
+                first_col = df_copy.columns[0]
+                annual_cols = [c for c in df_copy.columns[1:] if "연간" in str(c) and "E" not in str(c)]
+                quarter_cols = [c for c in df_copy.columns[1:] if "분기" in str(c) and "E" not in str(c)]
+                latest_a = annual_cols[-1] if annual_cols else None
+                latest_q = quarter_cols[-1] if quarter_cols else None
+
+                def _find_row(keyword):
+                    m = df_copy[df_copy[first_col].astype(str).str.contains(keyword, na=False)]
+                    return m.iloc[0] if not m.empty else None
+
+                rev_row = _find_row("매출액")
+                opm_row = _find_row("영업이익률")
+                roe_row = _find_row("ROE")
+                debt_row = _find_row("부채비율")
+                ni_row = _find_row("당기순이익")
+
+                if rev_row is not None and latest_a:
+                    v = _pnum(rev_row[latest_a])
+                    if v is not None:
+                        out["revenue"] = v
+                if opm_row is not None and (latest_a or latest_q):
+                    v = _pnum(opm_row[latest_a or latest_q])
+                    if v is not None:
+                        out["opm_4q"] = v
+                if roe_row is not None and (latest_a or latest_q):
+                    v = _pnum(roe_row[latest_a or latest_q])
+                    if v is not None:
+                        out["roe"] = v
+                if debt_row is not None and (latest_q or latest_a):
+                    v = _pnum(debt_row[latest_q or latest_a])
+                    if v is not None:
+                        out["debt_ratio"] = v
+                if ni_row is not None and quarter_cols:
+                    q_vals = [_pnum(ni_row[c]) for c in quarter_cols[-4:]]
+                    valid_q = [x for x in q_vals if x is not None]
+                    if valid_q:
+                        out["profit_only_4q"] = all(x > 0 for x in valid_q)
+                        out["q_profit_only"] = valid_q[-1] > 0
+                break
+    except Exception:
+        pass
+
+    return out

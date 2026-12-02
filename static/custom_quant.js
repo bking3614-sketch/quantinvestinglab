@@ -71,6 +71,9 @@
       filterNoDeficitAnnual: document.getElementById('cqFilterNoDeficitAnnual'),
       filterNoChinese: document.getElementById('cqFilterNoChinese'),
       filterSmallCapOnly: document.getElementById('cqFilterSmallCapOnly'),
+      filterProfit4Q: document.getElementById('cqFilterProfit4Q'),
+      filterMaxDebtRatio: document.getElementById('cqFilterMaxDebtRatio'),
+      filterMinTradingValue: document.getElementById('cqFilterMinTradingValue'),
       btnAddFilter: document.getElementById('cqBtnAddFilter'),
       filterList: document.getElementById('cqFilterList'),
       weightGroup: document.getElementById('cqWeightGroup'),
@@ -829,7 +832,8 @@
       exclude_administrative: !!dom.filterNoManaged?.checked,
       exclude_loss: !!dom.filterNoDeficitQuarter?.checked || !!dom.filterNoDeficitAnnual?.checked,
       exclude_china: !!dom.filterNoChinese?.checked,
-      small_cap_bottom_20: !!dom.filterSmallCapOnly?.checked
+      small_cap_bottom_20: !!dom.filterSmallCapOnly?.checked,
+      profit_only_4q: !!dom.filterProfit4Q?.checked
     };
   }
 
@@ -874,6 +878,18 @@
       }
     });
 
+    if (dom.filterMaxDebtRatio && dom.filterMaxDebtRatio.value !== '') {
+      const maxDebt = parseFloat(dom.filterMaxDebtRatio.value);
+      if (!isNaN(maxDebt)) {
+        filters.push({ metric: 'debt_ratio', operator: '<=', value: maxDebt });
+      }
+    }
+    if (dom.filterMinTradingValue && dom.filterMinTradingValue.value !== '') {
+      const minTv = parseFloat(dom.filterMinTradingValue.value);
+      if (!isNaN(minTv)) {
+        filters.push({ metric: 'trading_value', operator: '>=', value: minTv });
+      }
+    }
     return filters;
   }
 

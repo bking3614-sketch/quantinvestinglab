@@ -3831,6 +3831,775 @@ def api_sim_chart():
     except Exception as e:
         return jsonify({"error": f"해외주식 차트 조회 실패: {str(e)}"}), 500
 
+
+
+# ==============================================================================
+# [통합 스크리너] 2단계 백엔드 엔진: RS/MTT, VCP, 컵위드핸들, 수급/재무/OpenDART
+# ==============================================================================
+def _scr_compute_vcp(df: pd.DataFrame) -> dict:
+    """
+    마크 미너비니 VCP (Volatility Contraction Pattern) 스캐너
+    최근 120거래일 스윙 고점·저점 파동(T1, T2, T3...) 및 변동성/거래량/고저폭 수축비 산출
+    """
+    empty = {
+        "vcp_score": 0.0,
+        "contractions": 0,
+        "last_contraction_pct": None,
+        "pivot_gap_pct": None,
+        "vcp_taper": False,
+        "vol_contraction_ratio": None,
+        "volume_contraction_ratio": None,
+        "range_contraction_ratio": None,
+        "consec_contraction_days": 0,
+    }
+    if df is None or len(df) < 55:
+        return empty
+
+    sub = df.tail(120).copy()
+    closes = sub["close"].astype(float).values
+    highs = sub["high"].astype(float).values
+    lows = sub["low"].astype(float).values
+    vols = sub["volume"].astype(float).values
+
+    n = len(closes)
+    # 1) 최근 10일 vs 50일 변동성·거래량·고저폭 수축 비율
+    rets = pd.Series(closes).pct_change().dropna()
+    std_10 = float(rets.tail(10).std()) if len(rets) >= 10 else None
+    std_50 = float(rets.tail(50).std()) if len(rets) >= 50 else None
+    vol_ratio = round(std_10 / std_50, 3) if (std_10 is not None and std_50 and std_50 > 1e-8) else None
+
+    v_10 = float(np.mean(vols[-10:])) if len(vols) >= 10 else None
+    v_50 = float(np.mean(vols[-50:])) if len(vols) >= 50 else None
+    volume_ratio = round(v_10 / v_50, 3) if (v_10 is not None and v_50 and v_50 > 0) else None
+
+    hl_pct = (highs - lows) / np.maximum(closes, 1e-6)
+    hl_10 = float(np.mean(hl_pct[-10:])) if len(hl_pct) >= 10 else None
+    hl_50 = float(np.mean(hl_pct[-50:])) if len(hl_pct) >= 50 else None
+    range_ratio = round(hl_10 / hl_50, 3) if (hl_10 is not None and hl_50 and hl_50 > 1e-8) else None
+
+    # 2) 연속 수축일수 (일봉 고저폭이 50일 평균 이하로 타이트하게 유지된 최근 연속 일수)
+    consec_days = 0
+    if hl_50 and hl_50 > 0:
+        for val in reversed(hl_pct):
+            if val <= hl_50 * 1.05:
+                consec_days += 1
+            else:
+                break
+
+    # 3) 120일 내 스윙 파동(T1, T2, T3...) 추출 (윈도우=5일 로컬 극값)
+    win = 5
+    pivots = []
+    for i in range(win, n - win):
+        if highs[i] == np.max(highs[i - win : i + win + 1]):
+            pivots.append(("H", i, float(highs[i])))
+        elif lows[i] == np.min(lows[i - win : i + win + 1]):
+            pivots.append(("L", i, float(lows[i])))
+
+    # 인접 동일 타입 극값 병합 후 H -> L 하락폭(%) 계산
+    waves = []
+    last_high = None
+    for kind, idx, val in pivots:
+        if kind == "H":
+            if last_high is None or val > last_high[1]:
+                last_high = (idx, val)
+        elif kind == "L" and last_high is not None and idx > last_high[0]:
+            drop_pct = ((last_high[1] - val) / last_high[1]) * 100.0
+            if drop_pct >= 2.0:
+                waves.append(round(drop_pct, 2))
+            last_high = None
+
+    # 마지막 진행 중인 조정폭도 반영
+    recent_high_idx = int(np.argmax(highs[-min(n, 30) :])) + max(0, n - 30)
+    pivot_high = float(highs[recent_high_idx])
+    if recent_high_idx < n - 1:
+        tail_low = float(np.min(lows[recent_high_idx:]))
+        tail_drop = ((pivot_high - tail_low) / pivot_high) * 100.0
+        if tail_drop >= 1.0 and (not waves or abs(waves[-1] - tail_drop) > 0.5):
+            waves.append(round(tail_drop, 2))
+
+    waves = waves[-4:]
+    contractions = len(waves)
+    last_contr = waves[-1] if waves else None
+    pivot_gap_pct = round(((closes[-1] - pivot_high) / pivot_high) * 100.0, 2) if pivot_high > 0 else None
+
+    vcp_taper = False
+    if len(waves) >= 3:
+        vcp_taper = bool(waves[-3] > waves[-2] > waves[-1])
+    elif len(waves) == 2:
+        vcp_taper = bool(waves[0] > waves[1])
+
+    # 4) VCP 종합 점수 (0~100)
+    score = 0.0
+    if contractions >= 2:
+        score += min(25.0, contractions * 8.0)
+    if vcp_taper:
+        score += 25.0
+    if last_contr is not None:
+        if last_contr <= 8.0:
+            score += 20.0
+        elif last_contr <= 15.0:
+            score += 12.0
+    if vol_ratio is not None and vol_ratio < 1.0:
+        score += min(12.0, (1.0 - vol_ratio) * 24.0)
+    if volume_ratio is not None and volume_ratio < 1.0:
+        score += min(10.0, (1.0 - volume_ratio) * 20.0)
+    if range_ratio is not None and range_ratio < 1.0:
+        score += min(8.0, (1.0 - range_ratio) * 16.0)
+
+    return {
+        "vcp_score": round(min(100.0, max(0.0, score)), 1),
+        "contractions": contractions,
+        "last_contraction_pct": last_contr,
+        "pivot_gap_pct": pivot_gap_pct,
+        "vcp_taper": vcp_taper,
+        "vol_contraction_ratio": vol_ratio,
+        "volume_contraction_ratio": volume_ratio,
+        "range_contraction_ratio": range_ratio,
+        "consec_contraction_days": consec_days,
+    }
+
+
+def _scr_compute_cup_handle(df: pd.DataFrame) -> dict:
+    """
+    윌리엄 오닐 Cup with Handle 스캐너 (최근 60~250거래일)
+    좌측 고점 -> U자형 바닥 조정폭(cup_depth) -> 우측 고점 회복률(cup_recovery) -> 핸들 조정 깊이(handle_depth)
+    """
+    empty = {"cup_depth": None, "cup_recovery": None, "handle_depth": None}
+    if df is None or len(df) < 60:
+        return empty
+
+    sub = df.tail(250)
+    highs = sub["high"].astype(float).values
+    lows = sub["low"].astype(float).values
+    closes = sub["close"].astype(float).values
+    n = len(closes)
+
+    # 좌측 고점: 앞쪽 65% 구간 최고점
+    left_end = max(15, int(n * 0.65))
+    left_idx = int(np.argmax(highs[:left_end]))
+    left_high = float(highs[left_idx])
+    if left_high <= 0 or left_idx >= n - 15:
+        return empty
+
+    # 컵 바닥: 좌측 고점 이후 ~ 마지막 5일 이전 최저점
+    cup_search_end = max(left_idx + 5, n - 5)
+    bottom_rel = int(np.argmin(lows[left_idx:cup_search_end]))
+    bottom_idx = left_idx + bottom_rel
+    cup_low = float(lows[bottom_idx])
+
+    cup_depth = (left_high - cup_low) / left_high
+    if cup_depth <= 0.01:
+        return empty
+
+    # 우측 고점: 컵 바닥 이후 최고가
+    if bottom_idx >= n - 2:
+        right_high = float(closes[-1])
+        right_idx = n - 1
+    else:
+        right_rel = int(np.argmax(highs[bottom_idx:]))
+        right_idx = bottom_idx + right_rel
+        right_high = float(highs[right_idx])
+
+    cup_recovery = (right_high - cup_low) / max(left_high - cup_low, 1e-6)
+    cup_recovery = max(0.0, min(1.2, cup_recovery))
+
+    # 핸들 깊이: 우측 고점 이후 최근 조정폭 (우측 고점이 최근 25일 이내에 형성된 경우)
+    handle_depth = 0.0
+    if right_idx < n - 1:
+        handle_low = float(np.min(lows[right_idx:]))
+        handle_depth = max(0.0, (right_high - handle_low) / max(right_high, 1e-6))
+
+    return {
+        "cup_depth": round(cup_depth, 3),
+        "cup_recovery": round(min(1.0, cup_recovery), 3),
+        "handle_depth": round(handle_depth, 3),
+    }
+
+
+def _scr_enrich_opendart(ticker: str, dart_api_key: str) -> dict:
+    """
+    OpenDART 최신 분기/연간 재무제표 보완 (API 키가 있을 때만 호출)
+    """
+    if not dart_api_key:
+        return {}
+    try:
+        from custom_quant import _cq_get_dart_corp_code
+        corp_code = _cq_get_dart_corp_code(ticker, dart_api_key)
+        if not corp_code:
+            return {}
+
+        curr_year = datetime.date.today().year
+        # 최근 사업연도 3분기 -> 반기 -> 1분기 -> 사업보고서 순으로 최신 보고서 탐색
+        reprt_order = [
+            (curr_year, "11014"),
+            (curr_year, "11012"),
+            (curr_year, "11013"),
+            (curr_year - 1, "11011"),
+            (curr_year - 1, "11014"),
+        ]
+        items = None
+        for yr, rc in reprt_order:
+            url = "https://opendart.fss.or.kr/api/fnlttSinglAcntAll.json"
+            res = requests.get(
+                url,
+                params={
+                    "crtfc_key": dart_api_key,
+                    "corp_code": corp_code,
+                    "bsns_year": str(yr),
+                    "reprt_code": rc,
+                    "fs_div": "CFS",
+                },
+                timeout=6,
+            )
+            jd = res.json()
+            if jd.get("status") == "000" and jd.get("list"):
+                items = jd["list"]
+                break
+
+        if not items:
+            return {}
+
+        def _find_amt(keywords):
+            for it in items:
+                nm = str(it.get("account_nm", ""))
+                if any(k in nm for k in keywords):
+                    try:
+                        curr = float(str(it.get("thstrm_amount", "")).replace(",", "") or 0)
+                        prev = float(str(it.get("frmtrm_amount", "")).replace(",", "") or 0)
+                        return curr, prev
+                    except Exception:
+                        continue
+            return None, None
+
+        rev_c, rev_p = _find_amt(["매출액", "영업수익"])
+        op_c, op_p = _find_amt(["영업이익"])
+        ni_c, ni_p = _find_amt(["당기순이익"])
+        debt_c, _ = _find_amt(["부채총계"])
+        eq_c, _ = _find_amt(["자본총계"])
+
+        out = {}
+        if rev_c is not None and rev_c > 0:
+            out["revenue"] = round(rev_c / 1e8, 1)
+            if rev_p and rev_p > 0:
+                out["q_rev_yoy"] = round(((rev_c - rev_p) / abs(rev_p)) * 100.0, 2)
+        if op_c is not None:
+            if rev_c and rev_c > 0:
+                out["q_opm"] = round((op_c / rev_c) * 100.0, 2)
+                if rev_p and rev_p > 0 and op_p is not None:
+                    prev_opm = (op_p / rev_p) * 100.0
+                    out["q_opm_yoy"] = round(out["q_opm"] - prev_opm, 2)
+            if op_p is not None:
+                if abs(op_p) > 0:
+                    out["q_op_yoy"] = round(((op_c - op_p) / abs(op_p)) * 100.0, 2)
+                if op_p <= 0 < op_c:
+                    out["q_op_turnaround_yoy"] = True
+        if ni_c is not None:
+            out["q_profit_only"] = ni_c > 0
+            if ni_p is not None and abs(ni_p) > 0:
+                out["q_eps_yoy"] = round(((ni_c - ni_p) / abs(ni_p)) * 100.0, 2)
+        if debt_c is not None and eq_c and eq_c > 0:
+            out["debt_ratio"] = round((debt_c / eq_c) * 100.0, 2)
+        return out
+    except Exception:
+        return {}
+
+
+@app.route("/api/screener/run", methods=["POST", "OPTIONS"])
+def api_screener_run():
+    """[🔍 통합 스크리너] 7대 아코디언 조건(모멘텀/MTT, VCP, 컵위드핸들, 수급, 재무, IPO) 백엔드 엔진"""
+    if request.method == "OPTIONS":
+        return jsonify({"ok": True}), 200
+
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    from naver_stock import (
+        fetch_screener_kr_universe,
+        fetch_screener_ohlcv,
+        fetch_screener_detail_and_flows,
+    )
+
+    body = request.get_json(force=True, silent=True) or {}
+    filters = body.get("filters") if isinstance(body.get("filters"), dict) else body
+    dart_api_key = str(
+        body.get("dart_api_key")
+        or os.environ.get("OPENDART_API_KEY")
+        or os.environ.get("DART_API_KEY")
+        or ""
+    ).strip()
+    max_results = min(100, max(10, int(body.get("limit") or 50)))
+
+    def _fnum(key):
+        v = filters.get(key)
+        if v is None or v == "":
+            return None
+        try:
+            return float(v)
+        except Exception:
+            return None
+
+    def _check_range(val, min_k, max_k):
+        mn, mx = _fnum(min_k), _fnum(max_k)
+        if mn is None and mx is None:
+            return True
+        if val is None:
+            return False
+        if mn is not None and val < mn:
+            return False
+        if mx is not None and val > mx:
+            return False
+        return True
+
+    def _check_min(val, min_k):
+        mn = _fnum(min_k)
+        if mn is None:
+            return True
+        return val is not None and val >= mn
+
+    def _check_max(val, max_k):
+        mx = _fnum(max_k)
+        if mx is None:
+            return True
+        return val is not None and val <= mx
+
+    # 활성 필터 그룹 판별 (선택적 평가로 속도 최적화)
+    market_filter = str(filters.get("market") or "ALL").upper()
+    industry_query = str(filters.get("industry_query") or "").strip().lower()
+
+    vcp_keys = {
+        "vcp_score_min", "vcp_waves_min", "vcp_last_contr_max", "vcp_pivot_pct_min",
+        "vcp_taper", "vcp_volat_ratio_max", "vcp_volume_ratio_max", "vcp_hl_ratio_max",
+        "vcp_consec_days_min",
+    }
+    cup_keys = {"cup_recovery_min", "cup_depth_max", "handle_depth_max"}
+    flow_keys = {
+        "foreign_5d_min", "foreign_5d_max", "inst_5d_min", "inst_5d_max",
+        "pension_5d_min", "pension_5d_max", "private_fund_5d_min", "private_fund_5d_max",
+        "credit_ratio_max", "float_ratio_min", "float_ratio_max",
+        "foreign_consec_days_min", "inst_consec_days_min",
+    }
+    deep_fin_keys = {
+        "fwd_per_min", "fwd_per_max", "pbr_min", "pbr_max", "psr_min", "psr_max",
+        "peg_min", "peg_max", "por_min", "por_max", "div_yield_min",
+        "opm_4q_min", "debt_ratio_max", "profit_only_4q", "eps_change_min", "eps_change_max",
+        "revenue_min", "fwd_eps_growth_min", "fwd_per_discount_max",
+        "q_rev_yoy_min", "q_rev_yoy_max", "q_rev_qoq_min", "q_rev_qoq_max",
+        "q_op_yoy_min", "q_op_yoy_max", "q_op_qoq_min", "q_op_qoq_max",
+        "q_eps_yoy_min", "q_eps_yoy_max", "q_eps_qoq_min", "q_eps_qoq_max",
+        "q_opm_min", "q_opm_yoy_min", "q_opm_qoq_min", "q_profit_only",
+        "q_op_turnaround_yoy", "q_op_turnaround_qoq",
+    }
+
+    need_vcp = any(filters.get(k) not in (None, "", "ALL", False) for k in vcp_keys)
+    need_cup = any(filters.get(k) not in (None, "", "ALL", False) for k in cup_keys)
+    need_detail = bool(industry_query) or any(
+        filters.get(k) not in (None, "", "ALL", False) for k in (flow_keys | deep_fin_keys)
+    )
+
+    # 1) 유니버스 수집 및 1차 고속 필터링 (시장, 시총, 기본 PER/ROE/외인소진율)
+    pages = 2 if market_filter == "ALL" else 3
+    universe = fetch_screener_kr_universe(market=market_filter, pages_per_market=pages)
+    total_scanned = len(universe)
+
+    pre_filtered = []
+    for st in universe:
+        if not _check_range(st.get("market_cap"), "mcap_min", "mcap_max"):
+            continue
+        if not _check_range(st.get("per"), "per_min", "per_max"):
+            continue
+        if not _check_min(st.get("roe"), "roe_min"):
+            continue
+        if not _check_range(st.get("foreign_exhaust_pct"), "foreign_exhaust_min", "foreign_exhaust_max"):
+            continue
+        pre_filtered.append(st)
+
+    # 과도한 API 호출 방지를 위해 시총 상위 최대 120종목 대상으로 차트/RS 스캔
+    scan_pool = pre_filtered[:120]
+
+    # 2) 병렬 일봉 OHLCV 수집 -> 수익률(1M/3M/6M/12M), 기술지표, 가격위치, 거래대금 산출
+    ohlcv_map = {}
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        fut_map = {pool.submit(fetch_screener_ohlcv, st["ticker"], 265): st["ticker"] for st in scan_pool}
+        for fut in as_completed(fut_map):
+            tk = fut_map[fut]
+            try:
+                df_c = fut.result()
+                if df_c is not None and len(df_c) >= 20:
+                    ohlcv_map[tk] = df_c
+            except Exception:
+                pass
+
+    raw_rets = {1: {}, 3: {}, 6: {}, 12: {}}
+    tech_map = {}
+
+    for st in scan_pool:
+        tk = st["ticker"]
+        df_c = ohlcv_map.get(tk)
+        if df_c is None or df_c.empty:
+            continue
+
+        closes = df_c["close"].astype(float).values
+        highs = df_c["high"].astype(float).values
+        lows = df_c["low"].astype(float).values
+        vols = df_c["volume"].astype(float).values
+        n = len(closes)
+        curr_p = float(closes[-1])
+
+        def _ret(lb):
+            if n > lb and closes[-lb - 1] > 0:
+                return (curr_p / float(closes[-lb - 1]) - 1.0) * 100.0
+            return None
+
+        r1, r3, r6, r12 = _ret(21), _ret(63), _ret(126), _ret(min(252, n - 1))
+        if r1 is not None:
+            raw_rets[1][tk] = r1
+        if r3 is not None:
+            raw_rets[3][tk] = r3
+        if r6 is not None:
+            raw_rets[6][tk] = r6
+        if r12 is not None:
+            raw_rets[12][tk] = r12
+
+        sma50 = float(np.mean(closes[-50:])) if n >= 50 else float(np.mean(closes))
+        sma150 = float(np.mean(closes[-150:])) if n >= 150 else sma50
+        sma200 = float(np.mean(closes[-200:])) if n >= 200 else sma150
+        sma200_prev = float(np.mean(closes[-221:-21])) if n >= 221 else sma200
+
+        w52_slice = min(n, 252)
+        high_52w = float(np.max(highs[-w52_slice:]))
+        low_52w = float(np.min(lows[-w52_slice:]))
+        ath_high = float(np.max(highs))
+
+        high_52w_gap = ((high_52w - curr_p) / high_52w * 100.0) if high_52w > 0 else None
+        low_52w_up = ((curr_p - low_52w) / low_52w * 100.0) if low_52w > 0 else None
+        ath_gap = ((ath_high - curr_p) / ath_high * 100.0) if ath_high > 0 else None
+        ret_8w = _ret(40)
+        drawdown_peak = high_52w_gap
+
+        tv_series = closes * vols / 1e8  # 억원
+        tv_today = float(tv_series[-1])
+        tv_avg20 = float(np.mean(tv_series[-20:])) if n >= 20 else tv_today
+        tv_ratio = round(tv_today / tv_avg20, 2) if tv_avg20 > 0 else None
+        vol_prev_pct = round((vols[-1] / vols[-2]) * 100.0, 1) if (n >= 2 and vols[-2] > 0) else None
+
+        ipo_days = int((df_c.index[-1] - df_c.index[0]).days) if len(df_c.index) >= 2 else None
+        ipo_gap = round(((curr_p / float(closes[0])) - 1.0) * 100.0, 2) if closes[0] > 0 else None
+
+        tech_map[tk] = {
+            "price": st.get("price") or round(curr_p, 0),
+            "sma50": sma50,
+            "sma150": sma150,
+            "sma200": sma200,
+            "sma200_rising": sma200 > sma200_prev,
+            "high_52w": high_52w,
+            "low_52w": low_52w,
+            "high_52w_gap": round(high_52w_gap, 2) if high_52w_gap is not None else None,
+            "low_52w_up": round(low_52w_up, 2) if low_52w_up is not None else None,
+            "ath_gap": round(ath_gap, 2) if ath_gap is not None else None,
+            "ret_8w": round(ret_8w, 2) if ret_8w is not None else None,
+            "drawdown_peak": round(drawdown_peak, 2) if drawdown_peak is not None else None,
+            "trading_val": round(tv_today, 1),
+            "trading_val_ratio": tv_ratio,
+            "vol_prev_day_pct": vol_prev_pct,
+            "ipo_days": ipo_days,
+            "ipo_gap": ipo_gap,
+        }
+
+    # 3) 유니버스 내 1~99 백분위 RS 점수 산출
+    def _to_rs_percentile(ret_dict):
+        if not ret_dict:
+            return {}
+        s = pd.Series(ret_dict)
+        ranks = s.rank(pct=True)
+        return {k: int(max(1, min(99, round(v * 98 + 1)))) for k, v in ranks.items()}
+
+    rs_maps = {m: _to_rs_percentile(raw_rets[m]) for m in (1, 3, 6, 12)}
+
+    # 4) 모멘텀, MTT, 가격위치, 거래대금, VCP, 컵위드핸들 필터링
+    pattern_candidates = []
+    for st in scan_pool:
+        tk = st["ticker"]
+        tm = tech_map.get(tk)
+        if not tm:
+            continue
+
+        rs12 = rs_maps[12].get(tk)
+        rs6 = rs_maps[6].get(tk)
+        rs3 = rs_maps[3].get(tk)
+        rs1 = rs_maps[1].get(tk)
+
+        p = tm["price"]
+        mtt_pass = bool(
+            p > tm["sma50"] > tm["sma150"] > tm["sma200"]
+            and tm["sma200_rising"]
+            and (tm["low_52w"] > 0 and p >= tm["low_52w"] * 1.30)
+            and (tm["high_52w"] > 0 and p >= tm["high_52w"] * 0.75)
+            and (rs12 is not None and rs12 >= 70)
+        )
+
+        if not _check_range(rs12, "rs_12m_min", "rs_12m_max"):
+            continue
+        if not _check_range(rs6, "rs_6m_min", "rs_6m_max"):
+            continue
+        if not _check_range(rs3, "rs_3m_min", "rs_3m_max"):
+            continue
+        if not _check_range(rs1, "rs_1m_min", "rs_1m_max"):
+            continue
+        if str(filters.get("mtt") or "ALL").upper() == "PASS" and not mtt_pass:
+            continue
+
+        if not _check_max(tm["high_52w_gap"], "high_52w_gap_max"):
+            continue
+        if not _check_min(tm["low_52w_up"], "low_52w_up_min"):
+            continue
+        if not _check_max(tm["ath_gap"], "ath_gap_max"):
+            continue
+        if not _check_min(tm["ret_8w"], "ret_8w_min"):
+            continue
+        if not _check_max(tm["drawdown_peak"], "drawdown_from_peak_max"):
+            continue
+
+        if not _check_min(tm["trading_val"], "trading_val_min"):
+            continue
+        if not _check_range(tm["trading_val_ratio"], "trading_val_ratio_min", "trading_val_ratio_max"):
+            continue
+        if not _check_min(tm["vol_prev_day_pct"], "vol_prev_day_pct_min"):
+            continue
+
+        if not _check_max(tm["ipo_days"], "ipo_days_max"):
+            continue
+        if not _check_max(tm["ipo_gap"], "ipo_gap_max"):
+            continue
+
+        df_c = ohlcv_map[tk]
+        vcp = _scr_compute_vcp(df_c) if (need_vcp or len(scan_pool) <= 60) else _scr_compute_vcp(df_c)
+        cup = _scr_compute_cup_handle(df_c) if (need_cup or len(scan_pool) <= 60) else _scr_compute_cup_handle(df_c)
+
+        if need_vcp:
+            if not _check_min(vcp["vcp_score"], "vcp_score_min"):
+                continue
+            if not _check_min(vcp["contractions"], "vcp_waves_min"):
+                continue
+            if not _check_max(vcp["last_contraction_pct"], "vcp_last_contr_max"):
+                continue
+            if not _check_min(vcp["pivot_gap_pct"], "vcp_pivot_pct_min"):
+                continue
+            if str(filters.get("vcp_taper") or "ALL").upper() == "PASS" and not vcp["vcp_taper"]:
+                continue
+            if not _check_max(vcp["vol_contraction_ratio"], "vcp_volat_ratio_max"):
+                continue
+            if not _check_max(vcp["volume_contraction_ratio"], "vcp_volume_ratio_max"):
+                continue
+            if not _check_max(vcp["range_contraction_ratio"], "vcp_hl_ratio_max"):
+                continue
+            if not _check_min(vcp["consec_contraction_days"], "vcp_consec_days_min"):
+                continue
+
+        if need_cup:
+            if not _check_min(cup["cup_recovery"], "cup_recovery_min"):
+                continue
+            if not _check_max(cup["cup_depth"], "cup_depth_max"):
+                continue
+            if not _check_max(cup["handle_depth"], "handle_depth_max"):
+                continue
+
+        merged = {
+            **st,
+            "price": tm["price"],
+            "rs_12m": rs12,
+            "rs_6m": rs6,
+            "rs_3m": rs3,
+            "rs_1m": rs1,
+            "mtt": mtt_pass,
+            "vcp_score": vcp["vcp_score"],
+            "contractions": vcp["contractions"],
+            "cup_recovery": cup["cup_recovery"],
+            "cup_depth": cup["cup_depth"],
+            "handle_depth": cup["handle_depth"],
+            "trading_val": tm["trading_val"],
+        }
+        pattern_candidates.append(merged)
+
+    # 5) 수급·밸류·재무·업종 상세 조회 (필터가 있거나 상위 반환 종목 채우기용 최대 40개)
+    detail_pool = pattern_candidates[:60] if need_detail else pattern_candidates[:max_results]
+    detail_map = {}
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        fut_map = {
+            pool.submit(fetch_screener_detail_and_flows, st["ticker"], st.get("price")): st["ticker"]
+            for st in detail_pool
+        }
+        for fut in as_completed(fut_map):
+            tk = fut_map[fut]
+            try:
+                detail_map[tk] = fut.result()
+            except Exception:
+                detail_map[tk] = {}
+
+    # OpenDART 키가 있으면 상위 후보에 최신 분기 재무 보완
+    used_opendart = False
+    if dart_api_key and detail_pool:
+        used_opendart = True
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            fut_map = {
+                pool.submit(_scr_enrich_opendart, st["ticker"], dart_api_key): st["ticker"]
+                for st in detail_pool[:25]
+            }
+            for fut in as_completed(fut_map):
+                tk = fut_map[fut]
+                try:
+                    d_extra = fut.result()
+                    if d_extra:
+                        detail_map.setdefault(tk, {}).update(d_extra)
+                except Exception:
+                    pass
+
+    # 6) 최종 수급/재무/업종 필터링 및 응답 포맷 정리
+    final_stocks = []
+    for st in detail_pool:
+        tk = st["ticker"]
+        det = detail_map.get(tk, {})
+
+        merged = {
+            **st,
+            "industry": det.get("industry") or "",
+            "per": det.get("per") if det.get("per") is not None else st.get("per"),
+            "fwd_per": det.get("fwd_per"),
+            "pbr": det.get("pbr"),
+            "psr": det.get("psr"),
+            "peg": det.get("peg"),
+            "por": det.get("por"),
+            "div_yield": det.get("div_yield"),
+            "roe": det.get("roe") if det.get("roe") is not None else st.get("roe"),
+            "opm": det.get("opm_4q") if det.get("opm_4q") is not None else det.get("q_opm"),
+            "debt_ratio": det.get("debt_ratio"),
+            "profit_only_4q": det.get("profit_only_4q"),
+            "revenue": det.get("revenue"),
+            "foreign_5d": det.get("foreign_5d"),
+            "inst_5d": det.get("inst_5d"),
+            "pension_5d": det.get("pension_5d"),
+            "private_fund_5d": det.get("private_fund_5d"),
+            "foreign_consec_days": det.get("foreign_consec_days"),
+            "inst_consec_days": det.get("inst_consec_days"),
+            "foreign_exhaust_pct": det.get("foreign_exhaust_pct") or st.get("foreign_exhaust_pct"),
+            "credit_ratio": det.get("credit_ratio"),
+            "float_ratio": det.get("float_ratio"),
+            "q_rev_yoy": det.get("q_rev_yoy"),
+            "q_rev_qoq": det.get("q_rev_qoq"),
+            "q_op_yoy": det.get("q_op_yoy"),
+            "q_op_qoq": det.get("q_op_qoq"),
+            "q_eps_yoy": det.get("q_eps_yoy"),
+            "q_eps_qoq": det.get("q_eps_qoq"),
+            "q_opm": det.get("q_opm"),
+            "q_opm_yoy": det.get("q_opm_yoy"),
+            "q_opm_qoq": det.get("q_opm_qoq"),
+            "q_profit_only": det.get("q_profit_only"),
+            "q_op_turnaround_yoy": det.get("q_op_turnaround_yoy"),
+            "q_op_turnaround_qoq": det.get("q_op_turnaround_qoq"),
+        }
+
+        if industry_query and industry_query not in merged["industry"].lower():
+            continue
+        if not _check_range(merged["foreign_5d"], "foreign_5d_min", "foreign_5d_max"):
+            continue
+        if not _check_range(merged["inst_5d"], "inst_5d_min", "inst_5d_max"):
+            continue
+        if not _check_range(merged["pension_5d"], "pension_5d_min", "pension_5d_max"):
+            continue
+        if not _check_range(merged["private_fund_5d"], "private_fund_5d_min", "private_fund_5d_max"):
+            continue
+        if not _check_max(merged["credit_ratio"], "credit_ratio_max"):
+            continue
+        if not _check_range(merged["float_ratio"], "float_ratio_min", "float_ratio_max"):
+            continue
+        if not _check_min(merged["foreign_consec_days"], "foreign_consec_days_min"):
+            continue
+        if not _check_min(merged["inst_consec_days"], "inst_consec_days_min"):
+            continue
+
+        if not _check_range(merged["fwd_per"], "fwd_per_min", "fwd_per_max"):
+            continue
+        if not _check_range(merged["pbr"], "pbr_min", "pbr_max"):
+            continue
+        if not _check_range(merged["psr"], "psr_min", "psr_max"):
+            continue
+        if not _check_range(merged["peg"], "peg_min", "peg_max"):
+            continue
+        if not _check_range(merged["por"], "por_min", "por_max"):
+            continue
+        if not _check_min(merged["div_yield"], "div_yield_min"):
+            continue
+        if not _check_min(merged["opm"], "opm_4q_min"):
+            continue
+        if not _check_max(merged["debt_ratio"], "debt_ratio_max"):
+            continue
+        if filters.get("profit_only_4q") is True and merged["profit_only_4q"] is not True:
+            continue
+        if not _check_min(merged["revenue"], "revenue_min"):
+            continue
+
+        if not _check_range(merged["q_rev_yoy"], "q_rev_yoy_min", "q_rev_yoy_max"):
+            continue
+        if not _check_range(merged["q_rev_qoq"], "q_rev_qoq_min", "q_rev_qoq_max"):
+            continue
+        if not _check_range(merged["q_op_yoy"], "q_op_yoy_min", "q_op_yoy_max"):
+            continue
+        if not _check_range(merged["q_op_qoq"], "q_op_qoq_min", "q_op_qoq_max"):
+            continue
+        if not _check_range(merged["q_eps_yoy"], "q_eps_yoy_min", "q_eps_yoy_max"):
+            continue
+        if not _check_range(merged["q_eps_qoq"], "q_eps_qoq_min", "q_eps_qoq_max"):
+            continue
+        if not _check_min(merged["q_opm"], "q_opm_min"):
+            continue
+        if not _check_min(merged["q_opm_yoy"], "q_opm_yoy_min"):
+            continue
+        if not _check_min(merged["q_opm_qoq"], "q_opm_qoq_min"):
+            continue
+        if filters.get("q_profit_only") is True and merged["q_profit_only"] is not True:
+            continue
+        if filters.get("q_op_turnaround_yoy") is True and merged["q_op_turnaround_yoy"] is not True:
+            continue
+        if filters.get("q_op_turnaround_qoq") is True and merged["q_op_turnaround_qoq"] is not True:
+            continue
+
+        final_stocks.append({
+            "ticker": merged["ticker"],
+            "name": merged["name"],
+            "market": merged["market"],
+            "industry": merged["industry"],
+            "price": merged["price"],
+            "change_pct": merged["change_pct"],
+            "market_cap": merged["market_cap"],
+            "rs_12m": merged["rs_12m"],
+            "rs_6m": merged["rs_6m"],
+            "rs_3m": merged["rs_3m"],
+            "rs_1m": merged["rs_1m"],
+            "mtt": merged["mtt"],
+            "vcp_score": merged["vcp_score"],
+            "contractions": merged["contractions"],
+            "cup_recovery": merged["cup_recovery"],
+            "per": merged["per"],
+            "pbr": merged["pbr"],
+            "roe": merged["roe"],
+            "opm": merged["opm"],
+            "foreign_5d": merged["foreign_5d"],
+            "inst_5d": merged["inst_5d"],
+        })
+        if len(final_stocks) >= max_results:
+            break
+
+    # 기본 정렬: VCP 점수 및 RS 12M 내림차순
+    final_stocks.sort(
+        key=lambda x: (x.get("vcp_score") or 0, x.get("rs_12m") or 0),
+        reverse=True,
+    )
+
+    return jsonify(_sanitize_json({
+        "status": "success",
+        "total_scanned": total_scanned,
+        "matched_count": len(final_stocks),
+        "used_opendart": used_opendart,
+        "stocks": final_stocks,
+    }))
+
 if __name__ == '__main__':
     loader_thread = threading.Thread(target=_load_or_fetch_data)
     loader_thread.daemon = True
