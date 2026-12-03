@@ -38,57 +38,162 @@ REPORT_PATH = BASE_DIR / "quant_cache" / "seasonal_verify_report.json"
 
 ENGINE_MARKER = "\n(function () {\n  'use strict';"
 
-US_FALLBACK_TICKERS = [
-    {"ticker": "AAPL", "name": "Apple Inc.", "sector": "Information Technology"},
-    {"ticker": "MSFT", "name": "Microsoft Corp.", "sector": "Information Technology"},
-    {"ticker": "NVDA", "name": "NVIDIA Corp.", "sector": "Information Technology"},
-    {"ticker": "AMZN", "name": "Amazon.com Inc.", "sector": "Consumer Discretionary"},
-    {"ticker": "META", "name": "Meta Platforms Inc.", "sector": "Communication Services"},
-    {"ticker": "GOOGL", "name": "Alphabet Inc. (Class A)", "sector": "Communication Services"},
-    {"ticker": "GOOG", "name": "Alphabet Inc. (Class C)", "sector": "Communication Services"},
-    {"ticker": "TSLA", "name": "Tesla Inc.", "sector": "Consumer Discretionary"},
-    {"ticker": "BRK-B", "name": "Berkshire Hathaway Inc.", "sector": "Financials"},
-    {"ticker": "AVGO", "name": "Broadcom Inc.", "sector": "Information Technology"},
-    {"ticker": "LLY", "name": "Eli Lilly and Co.", "sector": "Health Care"},
-    {"ticker": "JPM", "name": "JPMorgan Chase & Co.", "sector": "Financials"},
-    {"ticker": "V", "name": "Visa Inc.", "sector": "Financials"},
-    {"ticker": "UNH", "name": "UnitedHealth Group Inc.", "sector": "Health Care"},
-    {"ticker": "XOM", "name": "Exxon Mobil Corp.", "sector": "Energy"},
-    {"ticker": "MA", "name": "Mastercard Inc.", "sector": "Financials"},
-    {"ticker": "COST", "name": "Costco Wholesale Corp.", "sector": "Consumer Staples"},
-    {"ticker": "HD", "name": "Home Depot Inc.", "sector": "Consumer Discretionary"},
-    {"ticker": "PG", "name": "Procter & Gamble Co.", "sector": "Consumer Staples"},
-    {"ticker": "JNJ", "name": "Johnson & Johnson", "sector": "Health Care"},
-    {"ticker": "NFLX", "name": "Netflix Inc.", "sector": "Communication Services"},
-    {"ticker": "ORCL", "name": "Oracle Corp.", "sector": "Information Technology"},
-    {"ticker": "CRM", "name": "Salesforce Inc.", "sector": "Information Technology"},
-    {"ticker": "AMD", "name": "Advanced Micro Devices", "sector": "Information Technology"},
-    {"ticker": "ADBE", "name": "Adobe Inc.", "sector": "Information Technology"},
-    {"ticker": "PEP", "name": "PepsiCo Inc.", "sector": "Consumer Staples"},
-    {"ticker": "KO", "name": "Coca-Cola Co.", "sector": "Consumer Staples"},
-    {"ticker": "WMT", "name": "Walmart Inc.", "sector": "Consumer Staples"},
-    {"ticker": "MRK", "name": "Merck & Co. Inc.", "sector": "Health Care"},
-    {"ticker": "ABBV", "name": "AbbVie Inc.", "sector": "Health Care"},
-    {"ticker": "BAC", "name": "Bank of America Corp.", "sector": "Financials"},
-    {"ticker": "CVX", "name": "Chevron Corp.", "sector": "Energy"},
-    {"ticker": "TMO", "name": "Thermo Fisher Scientific", "sector": "Health Care"},
-    {"ticker": "CSCO", "name": "Cisco Systems Inc.", "sector": "Information Technology"},
-    {"ticker": "ACN", "name": "Accenture plc", "sector": "Information Technology"},
-    {"ticker": "MCD", "name": "McDonald's Corp.", "sector": "Consumer Discretionary"},
-    {"ticker": "LIN", "name": "Linde plc", "sector": "Materials"},
-    {"ticker": "ABT", "name": "Abbott Laboratories", "sector": "Health Care"},
-    {"ticker": "INTU", "name": "Intuit Inc.", "sector": "Information Technology"},
-    {"ticker": "TXN", "name": "Texas Instruments Inc.", "sector": "Information Technology"},
-    {"ticker": "QCOM", "name": "QUALCOMM Inc.", "sector": "Information Technology"},
-    {"ticker": "AMGN", "name": "Amgen Inc.", "sector": "Health Care"},
-    {"ticker": "CAT", "name": "Caterpillar Inc.", "sector": "Industrials"},
-    {"ticker": "GE", "name": "GE Aerospace", "sector": "Industrials"},
-    {"ticker": "ISRG", "name": "Intuitive Surgical Inc.", "sector": "Health Care"},
-    {"ticker": "AMAT", "name": "Applied Materials Inc.", "sector": "Information Technology"},
-    {"ticker": "BKNG", "name": "Booking Holdings Inc.", "sector": "Consumer Discretionary"},
-    {"ticker": "HON", "name": "Honeywell International", "sector": "Industrials"},
-    {"ticker": "LRCX", "name": "Lam Research Corp.", "sector": "Information Technology"},
-    {"ticker": "KLAC", "name": "KLA Corp.", "sector": "Information Technology"},
+US_MAJOR_TICKERS = [
+    {"ticker": "AAPL", "name": "애플 (AAPL)", "sector": "빅테크·하드웨어"},
+    {"ticker": "MSFT", "name": "마이크로소프트 (MSFT)", "sector": "소프트웨어·AI"},
+    {"ticker": "NVDA", "name": "엔비디아 (NVDA)", "sector": "반도체"},
+    {"ticker": "AMZN", "name": "아마존 (AMZN)", "sector": "이커머스·클라우드"},
+    {"ticker": "GOOGL", "name": "알파벳 A (GOOGL)", "sector": "인터넷·AI"},
+    {"ticker": "META", "name": "메타 (META)", "sector": "소셜·AI"},
+    {"ticker": "TSLA", "name": "테슬라 (TSLA)", "sector": "전기차·자율주행"},
+    {"ticker": "AVGO", "name": "브로드컴 (AVGO)", "sector": "반도체"},
+    {"ticker": "LLY", "name": "일라이릴리 (LLY)", "sector": "제약·바이오"},
+    {"ticker": "JPM", "name": "JP모건 체이스 (JPM)", "sector": "금융"},
+    {"ticker": "V", "name": "비자 (V)", "sector": "결제·핀테크"},
+    {"ticker": "MA", "name": "마스터카드 (MA)", "sector": "결제·핀테크"},
+    {"ticker": "UNH", "name": "유나이티드헬스 (UNH)", "sector": "헬스케어"},
+    {"ticker": "XOM", "name": "엑슨모빌 (XOM)", "sector": "에너지"},
+    {"ticker": "COST", "name": "코스트코 (COST)", "sector": "유통·소비재"},
+    {"ticker": "HD", "name": "홈디포 (HD)", "sector": "유통·건자재"},
+    {"ticker": "PG", "name": "프록터앤갬블 (PG)", "sector": "필수소비재"},
+    {"ticker": "JNJ", "name": "존슨앤존슨 (JNJ)", "sector": "제약·의료기기"},
+    {"ticker": "ABBV", "name": "애브비 (ABBV)", "sector": "제약·바이오"},
+    {"ticker": "NFLX", "name": "넷플릭스 (NFLX)", "sector": "미디어·스트리밍"},
+    {"ticker": "AMD", "name": "AMD (AMD)", "sector": "반도체"},
+    {"ticker": "CRM", "name": "세일즈포스 (CRM)", "sector": "클라우드·SW"},
+    {"ticker": "ADBE", "name": "어도비 (ADBE)", "sector": "소프트웨어"},
+    {"ticker": "ORCL", "name": "오라클 (ORCL)", "sector": "클라우드·DB"},
+    {"ticker": "CSCO", "name": "시스코 (CSCO)", "sector": "네트워크·통신"},
+    {"ticker": "PEP", "name": "펩시코 (PEP)", "sector": "식음료"},
+    {"ticker": "KO", "name": "코카콜라 (KO)", "sector": "식음료"},
+    {"ticker": "WMT", "name": "월마트 (WMT)", "sector": "유통·필수소비재"},
+    {"ticker": "DIS", "name": "월트디즈니 (DIS)", "sector": "엔터테인먼트"},
+    {"ticker": "NKE", "name": "나이키 (NKE)", "sector": "의류·소비재"},
+    {"ticker": "MCD", "name": "맥도날드 (MCD)", "sector": "외식·소비재"},
+    {"ticker": "BA", "name": "보잉 (BA)", "sector": "항공우주·방산"},
+    {"ticker": "CAT", "name": "캐터필러 (CAT)", "sector": "건설기계"},
+    {"ticker": "GE", "name": "GE 에어로스페이스 (GE)", "sector": "항공우주·방산"},
+    {"ticker": "GS", "name": "골드만삭스 (GS)", "sector": "투자은행"},
+    {"ticker": "MS", "name": "모건스탠리 (MS)", "sector": "투자은행"},
+    {"ticker": "BLK", "name": "블랙록 (BLK)", "sector": "자산운용"},
+    {"ticker": "AXP", "name": "아메리칸익스프레스 (AXP)", "sector": "금융·결제"},
+    {"ticker": "INTU", "name": "인튜이트 (INTU)", "sector": "핀테크·SW"},
+    {"ticker": "QCOM", "name": "퀄컴 (QCOM)", "sector": "반도체"},
+    {"ticker": "TXN", "name": "텍사스인스트루먼트 (TXN)", "sector": "반도체"},
+    {"ticker": "AMAT", "name": "어플라이드머티리얼즈 (AMAT)", "sector": "반도체장비"},
+    {"ticker": "LRCX", "name": "램리서치 (LRCX)", "sector": "반도체장비"},
+    {"ticker": "KLAC", "name": "KLA (KLAC)", "sector": "반도체장비"},
+    {"ticker": "MU", "name": "마이크론 (MU)", "sector": "메모리 반도체"},
+    {"ticker": "ISRG", "name": "인튜이티브서지컬 (ISRG)", "sector": "의료로봇"},
+    {"ticker": "AMGN", "name": "암젠 (AMGN)", "sector": "바이오"},
+    {"ticker": "GILD", "name": "길리어드사이언스 (GILD)", "sector": "바이오"},
+    {"ticker": "VRTX", "name": "버텍스파마 (VRTX)", "sector": "바이오"},
+    {"ticker": "REGN", "name": "리제네론 (REGN)", "sector": "바이오"},
+    {"ticker": "PFE", "name": "화이자 (PFE)", "sector": "제약"},
+    {"ticker": "MRK", "name": "머크 (MRK)", "sector": "제약"},
+    {"ticker": "TMO", "name": "써모피셔 (TMO)", "sector": "바이오장비"},
+    {"ticker": "DHR", "name": "다나허 (DHR)", "sector": "생명과학"},
+    {"ticker": "NEE", "name": "넥스트에라에너지 (NEE)", "sector": "유틸리티·신재생"},
+    {"ticker": "UNP", "name": "유니온퍼시픽 (UNP)", "sector": "철도·물류"},
+    {"ticker": "HON", "name": "허니웰 (HON)", "sector": "산업재"},
+    {"ticker": "RTX", "name": "RTX (RTX)", "sector": "방위산업·항공"},
+    {"ticker": "LMT", "name": "록히드마틴 (LMT)", "sector": "방위산업"},
+    {"ticker": "COP", "name": "코노코필립스 (COP)", "sector": "에너지"},
+    {"ticker": "SLB", "name": "슐럼버거 (SLB)", "sector": "에너지장비"},
+    {"ticker": "SPG", "name": "사이먼프로퍼티 (SPG)", "sector": "리츠·부동산"},
+    {"ticker": "PLD", "name": "프로로지스 (PLD)", "sector": "물류리츠"},
+    {"ticker": "AMT", "name": "아메리칸타워 (AMT)", "sector": "인프라리츠"},
+    {"ticker": "BKNG", "name": "부킹홀딩스 (BKNG)", "sector": "여행·플랫폼"},
+    {"ticker": "SBUX", "name": "스타벅스 (SBUX)", "sector": "외식·소비재"},
+    {"ticker": "TJX", "name": "TJX (TJX)", "sector": "유통"},
+    {"ticker": "LOW", "name": "로우스 (LOW)", "sector": "유통·건자재"},
+    {"ticker": "TGT", "name": "타겟 (TGT)", "sector": "유통"},
+    {"ticker": "F", "name": "포드 (F)", "sector": "자동차"},
+    {"ticker": "GM", "name": "제너럴모터스 (GM)", "sector": "자동차"},
+    {"ticker": "UBER", "name": "우버 (UBER)", "sector": "모빌리티"},
+    {"ticker": "PANW", "name": "팔로알토네트웍스 (PANW)", "sector": "사이버보안"},
+    {"ticker": "CRWD", "name": "크라우드스트라이크 (CRWD)", "sector": "사이버보안"},
+    {"ticker": "NOW", "name": "서비스나우 (NOW)", "sector": "엔터프라이즈 SW"},
+    {"ticker": "SNOW", "name": "스노우플레이크 (SNOW)", "sector": "클라우드 데이터"},
+    {"ticker": "PLTR", "name": "팔란티어 (PLTR)", "sector": "AI·국방SW"},
+    {"ticker": "BRK-B", "name": "버크셔 해서웨이 B (BRK-B)", "sector": "금융·지주"},
+    {"ticker": "BAC", "name": "뱅크오브아메리카 (BAC)", "sector": "금융"},
+    {"ticker": "WFC", "name": "웰스파고 (WFC)", "sector": "금융"},
+    {"ticker": "C", "name": "씨티그룹 (C)", "sector": "금융"},
+    {"ticker": "CVX", "name": "셰브론 (CVX)", "sector": "에너지"},
+    {"ticker": "LIN", "name": "린데 (LIN)", "sector": "산업가스·소재"},
+    {"ticker": "ACN", "name": "액센츄어 (ACN)", "sector": "IT컨설팅"},
+    {"ticker": "IBM", "name": "IBM (IBM)", "sector": "IT·클라우드"},
+    {"ticker": "INTC", "name": "인텔 (INTC)", "sector": "반도체"},
+    {"ticker": "ASML", "name": "ASML (ASML)", "sector": "반도체장비"},
+    {"ticker": "TSM", "name": "TSMC (TSM)", "sector": "파운드리 반도체"},
+    {"ticker": "ARM", "name": "ARM (ARM)", "sector": "반도체 IP"},
+    {"ticker": "MRVL", "name": "마벨테크놀로지 (MRVL)", "sector": "반도체"},
+    {"ticker": "SNPS", "name": "시놉시스 (SNPS)", "sector": "반도체 EDA"},
+    {"ticker": "CDNS", "name": "케이던스 (CDNS)", "sector": "반도체 EDA"},
+    {"ticker": "KLAC", "name": "KLA (KLAC)", "sector": "반도체장비"},
+    {"ticker": "ADI", "name": "아날로그디바이스 (ADI)", "sector": "반도체"},
+    {"ticker": "NXPI", "name": "NXP반도체 (NXPI)", "sector": "차량용 반도체"},
+    {"ticker": "PANW", "name": "팔로알토 (PANW)", "sector": "보안"},
+    {"ticker": "FTNT", "name": "포티넷 (FTNT)", "sector": "보안"},
+    {"ticker": "PYPL", "name": "페이팔 (PYPL)", "sector": "핀테크"},
+    {"ticker": "SQ", "name": "블록 (SQ)", "sector": "핀테크"},
+    {"ticker": "COIN", "name": "코인베이스 (COIN)", "sector": "가상자산"},
+    {"ticker": "SHOP", "name": "쇼피파이 (SHOP)", "sector": "이커머스 SW"},
+    {"ticker": "ABNB", "name": "에어비앤비 (ABNB)", "sector": "여행·플랫폼"},
+    {"ticker": "T", "name": "AT&T (T)", "sector": "통신"},
+    {"ticker": "VZ", "name": "버라이즌 (VZ)", "sector": "통신"},
+    {"ticker": "TMUS", "name": "T모바일 (TMUS)", "sector": "통신"},
+    {"ticker": "CMCSA", "name": "컴캐스트 (CMCSA)", "sector": "미디어·통신"},
+    {"ticker": "PM", "name": "필립모리스 (PM)", "sector": "필수소비재"},
+    {"ticker": "MO", "name": "알트리아 (MO)", "sector": "필수소비재"},
+    {"ticker": "CL", "name": "콜게이트 (CL)", "sector": "생활용품"},
+    {"ticker": "MDLZ", "name": "몬델리즈 (MDLZ)", "sector": "식품"},
+    {"ticker": "EL", "name": "에스티로더 (EL)", "sector": "화장품"},
+    {"ticker": "ABT", "name": "애보트 (ABT)", "sector": "의료기기"},
+    {"ticker": "SYK", "name": "스트라이커 (SYK)", "sector": "의료기기"},
+    {"ticker": "BSX", "name": "보스턴사이언티픽 (BSX)", "sector": "의료기기"},
+    {"ticker": "BMY", "name": "브리스톨마이어스 (BMY)", "sector": "제약"},
+    {"ticker": "ZTS", "name": "조에티스 (ZTS)", "sector": "동물의약품"},
+    {"ticker": "DE", "name": "디어앤컴퍼니 (DE)", "sector": "농기계"},
+    {"ticker": "UPS", "name": "UPS (UPS)", "sector": "물류"},
+    {"ticker": "FDX", "name": "페덱스 (FDX)", "sector": "물류"},
+    {"ticker": "MMM", "name": "3M (MMM)", "sector": "산업재"},
+    {"ticker": "ETN", "name": "이튼 (ETN)", "sector": "전력기기"},
+    {"ticker": "EMR", "name": "에머슨일렉트릭 (EMR)", "sector": "자동화·산업재"},
+    {"ticker": "PH", "name": "파커하니핀 (PH)", "sector": "산업재"},
+    {"ticker": "NOC", "name": "노스롭그루먼 (NOC)", "sector": "방위산업"},
+    {"ticker": "GD", "name": "제너럴다이내믹스 (GD)", "sector": "방위산업"},
+    {"ticker": "SO", "name": "서던컴퍼니 (SO)", "sector": "전력·유틸리티"},
+    {"ticker": "DUK", "name": "듀크에너지 (DUK)", "sector": "전력·유틸리티"},
+    {"ticker": "CEG", "name": "콘스텔레이션에너지 (CEG)", "sector": "원자력·전력"},
+    {"ticker": "VST", "name": "비스트라 (VST)", "sector": "전력·에너지"},
+    {"ticker": "FCX", "name": "프리포트맥모란 (FCX)", "sector": "구리·광업"},
+    {"ticker": "NEM", "name": "뉴몬트 (NEM)", "sector": "금광업"},
+    {"ticker": "SHW", "name": "셔윈윌리엄스 (SHW)", "sector": "화학·도료"},
+    {"ticker": "ECL", "name": "이콜랩 (ECL)", "sector": "화학·수처리"},
+    {"ticker": "APD", "name": "에어프로덕츠 (APD)", "sector": "산업가스"},
+    {"ticker": "O", "name": "리얼티인컴 (O)", "sector": "리츠·배당"},
+    {"ticker": "EQIX", "name": "에퀴닉스 (EQIX)", "sector": "데이터센터 리츠"},
+    {"ticker": "PSA", "name": "퍼블릭스토리지 (PSA)", "sector": "리츠"},
+    {"ticker": "SCHW", "name": "찰스슈왑 (SCHW)", "sector": "증권·금융"},
+    {"ticker": "SPGI", "name": "S&P 글로벌 (SPGI)", "sector": "금융데이터"},
+    {"ticker": "MCO", "name": "무디스 (MCO)", "sector": "신용평가"},
+    {"ticker": "CME", "name": "CME그룹 (CME)", "sector": "거래소"},
+    {"ticker": "ICE", "name": "인터컨티넨탈익스체인지 (ICE)", "sector": "거래소"},
+    {"ticker": "PGR", "name": "프로그레시브 (PGR)", "sector": "손해보험"},
+    {"ticker": "CB", "name": "처브 (CB)", "sector": "손해보험"},
+    {"ticker": "TRV", "name": "트래블러스 (TRV)", "sector": "손해보험"},
+    {"ticker": "KKR", "name": "KKR (KKR)", "sector": "사모펀드·운용"},
+    {"ticker": "BX", "name": "블랙스톤 (BX)", "sector": "대체투자"},
+    {"ticker": "MAR", "name": "메리어트 (MAR)", "sector": "호텔·레저"},
+    {"ticker": "HLT", "name": "힐튼 (HLT)", "sector": "호텔·레저"},
+    {"ticker": "CMG", "name": "치폴레 (CMG)", "sector": "외식"},
+    {"ticker": "ORLY", "name": "오라일리오토 (ORLY)", "sector": "자동차부품"},
+    {"ticker": "AZO", "name": "오토존 (AZO)", "sector": "자동차부품"},
+    {"ticker": "ADSK", "name": "오토데스크 (ADSK)", "sector": "설계 SW"},
+    {"ticker": "WDAY", "name": "워크데이 (WDAY)", "sector": "엔터프라이즈 SW"},
+    {"ticker": "KLAC", "name": "KLA (KLAC)", "sector": "반도체장비"},
 ]
 
 
@@ -101,8 +206,8 @@ def load_krx_master() -> List[Dict[str, str]]:
 
 
 def load_us_universe() -> List[Dict[str, str]]:
-    """S&P 500 + NASDAQ 100 구성 종목(~500여 개) 수집"""
-    us_map: Dict[str, Dict[str, str]] = {}
+    """S&P 500 + NASDAQ 100 구성 종목(~500여 개) 수집 (대표 종목 한글명/섹터 우선 병합)"""
+    us_map: Dict[str, Dict[str, str]] = {it["ticker"]: dict(it) for it in US_MAJOR_TICKERS}
 
     # 1) S&P 500 (Wikipedia)
     try:
@@ -143,9 +248,7 @@ def load_us_universe() -> List[Dict[str, str]]:
     except Exception:
         pass
 
-    if not us_map:
-        for item in US_FALLBACK_TICKERS:
-            us_map[item["ticker"]] = item
+
 
     return list(us_map.values())
 
@@ -532,7 +635,7 @@ def run_seasonal_picks_update(max_screen_stocks: Optional[int] = None, max_worke
         us_meta = {it["ticker"]: it for it in us_pool}
         us_all_by_month: Dict[int, List[Dict[str, Any]]] = {m: [] for m in range(1, 13)}
 
-        batch_size = 60
+        batch_size = 150
         tickers_only = [it["ticker"] for it in us_pool]
         for i in range(0, len(tickers_only), batch_size):
             batch = tickers_only[i : i + batch_size]
@@ -616,6 +719,12 @@ def main():
     kr_new = sum(len(v) for v in report["newly_qualified_70plus"].values())
     us_new = sum(len(v) for v in report["us_newly_qualified_70plus"].values())
     print(f"- KR 70%+ 발굴 종목(월별 합산): {kr_new}건 / US 70%+ 발굴 종목: {us_new}건")
+    try:
+        all_d, _ = parse_seasonal_js()
+        us_filled = sum(1 for m in range(1, 13) if all_d["US"].get(m, {}).get("top10") and all_d["US"].get(m, {}).get("bottom10"))
+        print(f"- US 1~12월 top10/bottom10 채워진 월 수: {us_filled}/12개월")
+    except Exception:
+        pass
     if report["errors"]:
         print(f"- 경고/오류: {report['errors']}")
     print("=" * 60)

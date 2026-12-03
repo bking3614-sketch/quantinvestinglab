@@ -2335,6 +2335,12 @@ window.SEASONAL_PICKS_DATA = {
     const titleMonthEl = document.getElementById('spSelectedMonthTitle');
 
     if (titleMonthEl) titleMonthEl.textContent = `${selectedMonth}월`;
+    const mainH2 = document.querySelector('#paneSeasonalPicks .sp-header-row h2');
+    if (mainH2) {
+      mainH2.innerHTML = selectedCountry === 'US'
+        ? `<i class="fa-solid fa-calendar-days text-primary"></i> <span id="spSelectedMonthTitle">${selectedMonth}월</span> 계절별 추천종목 &amp; 미국 S&amp;P 500 시즈널리티`
+        : `<i class="fa-solid fa-calendar-days text-primary"></i> <span id="spSelectedMonthTitle">${selectedMonth}월</span> 계절별 추천종목 &amp; 코스피 시즈널리티`;
+    }
     const subEl = document.querySelector('#paneSeasonalPicks .sp-subtitle');
     if (subEl) {
       subEl.textContent = selectedCountry === 'US'
