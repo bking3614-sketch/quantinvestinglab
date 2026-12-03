@@ -7766,3 +7766,109 @@ textarea:focus-visible {
   border: 1px solid rgba(56, 189, 248, 0.35);
   font-family: 'JetBrains Mono', monospace;
 }
+
+/* ── HOME 이번 달 한국·미국 계절성 상승 확률 상위 10종목 카드 ── */
+.home-sp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.home-sp-flag {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.home-sp-all-btn {
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  color: #93c5fd;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.home-sp-all-btn:hover {
+  background: rgba(59, 130, 246, 0.28);
+  color: #ffffff;
+  border-color: rgba(96, 165, 250, 0.7);
+}
+
+.home-sp-table th.center,
+.home-sp-table td.center {
+  text-align: center;
+}
+
+.home-sp-table th.num,
+.home-sp-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-sp-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.home-sp-row:hover {
+  background-color: rgba(59, 130, 246, 0.1);
+}
+
+.home-sp-stock-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.home-sp-stock-name {
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.home-sp-ticker-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+}
+
+.home-sp-sector-tag {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.1);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.home-sp-prob-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.home-sp-prob-pill.hot70 {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.45);
+}

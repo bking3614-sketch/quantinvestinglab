@@ -3873,6 +3873,70 @@
           </div>
         </div>
       </div>
+
+      <!-- ════════════════════════════════════════════════════════════
+           [HOME 추가 섹션] 이번 달 한국 & 미국 계절성 상승 확률 상위 10종목
+           ════════════════════════════════════════════════════════════ -->
+      <div class="cl-lists-grid home-seasonal-dual-grid" id="homeSeasonalPicksDualGrid" style="margin-top: 20px;">
+        <!-- 좌측: 한국 계절성 상승 확률 상위 10종목 -->
+        <div class="cl-card" id="homeKrSeasonalCard">
+          <div class="cl-card-header home-sp-header">
+            <div class="cl-card-title">
+              <span id="homeKrSeasonalFlag" class="home-sp-flag"></span>
+              <span id="homeKrSeasonalTitle">12월 한국 계절성 상승 확률 상위 종목</span>
+            </div>
+            <button type="button" class="home-sp-all-btn" id="homeKrSeasonalAllBtn">
+              전체보기 <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+          <div class="cl-table-wrap">
+            <table class="cl-table home-sp-table">
+              <thead>
+                <tr>
+                  <th class="center" style="width: 44px;">순위</th>
+                  <th>종목명 · 업종</th>
+                  <th class="num">평균수익률</th>
+                  <th class="center">상승/기준</th>
+                  <th class="center">상승확률</th>
+                </tr>
+              </thead>
+              <tbody id="homeKrSeasonalBody">
+                <tr><td colspan="5" class="cl-empty-cell">데이터를 불러오는 중...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 우측: 미국 계절성 상승 확률 상위 10종목 -->
+        <div class="cl-card" id="homeUsSeasonalCard">
+          <div class="cl-card-header home-sp-header">
+            <div class="cl-card-title">
+              <span id="homeUsSeasonalFlag" class="home-sp-flag"></span>
+              <span id="homeUsSeasonalTitle">12월 미국 계절성 상승 확률 상위 종목</span>
+            </div>
+            <button type="button" class="home-sp-all-btn" id="homeUsSeasonalAllBtn">
+              전체보기 <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+          <div class="cl-table-wrap">
+            <table class="cl-table home-sp-table">
+              <thead>
+                <tr>
+                  <th class="center" style="width: 44px;">순위</th>
+                  <th>종목명 · 업종</th>
+                  <th class="num">평균수익률</th>
+                  <th class="center">상승/기준</th>
+                  <th class="center">상승확률</th>
+                </tr>
+              </thead>
+              <tbody id="homeUsSeasonalBody">
+                <tr><td colspan="5" class="cl-empty-cell">데이터를 불러오는 중...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <!-- ════════════════════════════════════════════════════════════
            [HOME 추가 섹션 1] 국내주식 펀더멘털 & 수급 분석
            ════════════════════════════════════════════════════════════ -->
@@ -4646,10 +4710,10 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
   <script src="ai_chat.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=20261204_home_seasonal"></script>
   <script src="custom_quant.js"></script>
   <script src="chart_game.js"></script>
-  <script src="seasonal_picks.js?v=20261203_verify_badge"></script>
+  <script src="seasonal_picks.js?v=20261204_home_seasonal"></script>
   <script src="sim_trading.js"></script>
   <!-- 커스텀 컬러 피커 팝오버 (전역 공용) -->
   <div id="cgColorPickerOverlay"></div>

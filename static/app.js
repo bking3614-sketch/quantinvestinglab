@@ -1899,6 +1899,9 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         }
       } else if (tab === 'checklist') {
         initChecklistIfNeeded();
+        if (typeof window.renderHomeSeasonalPicks === 'function') {
+          window.renderHomeSeasonalPicks();
+        }
       } else if (tab === 'seasonalpicks') {
         if (window.initSeasonalPicksIfNeeded) {
           window.initSeasonalPicksIfNeeded();
