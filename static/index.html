@@ -3894,16 +3894,362 @@
     </div>
     </div><!-- /paneChecklist -->
 
+    <!-- ════════════════════════════════════════════════════════════
+         [인앱 푸터 뷰 1] 개인정보 처리방침 (#panePrivacy)
+         ════════════════════════════════════════════════════════════ -->
+    <div class="tab-pane info-tab-pane" id="panePrivacy" style="display: none;">
+      <div class="info-page-container">
+        <div class="info-topbar">
+          <button type="button" class="btn-back-home" data-back-home="true">
+            <i class="fa-solid fa-arrow-left"></i> 홈(대시보드)으로 돌아가기
+          </button>
+        </div>
+
+        <header class="info-hero">
+          <span class="info-badge">개인정보 보호법 제30조 준수</span>
+          <h1>My Quant Investing Labs 개인정보 처리방침</h1>
+          <div class="info-meta">
+            <span><strong>시행일:</strong> 2026년 12월 2일</span>
+            <span><strong>서비스명:</strong> My Quant Investing Labs</span>
+            <span><strong>개인정보 보호책임자:</strong> My Quant Investing Labs 운영자</span>
+            <span><strong>이메일:</strong> <a href="mailto:ahnpower@naver.com">ahnpower@naver.com</a></span>
+          </div>
+        </header>
+
+        <section class="info-article">
+          <h2>제1조 (총칙 및 데이터 처리 구조)</h2>
+          <p>My Quant Investing Labs(이하 "서비스")는 「개인정보 보호법」 제30조에 따라 정보주체의 개인정보를 보호하고 이와 관련한 고충을 신속하고 원활하게 처리하기 위하여 다음과 같이 개인정보 처리방침을 수립·공개합니다.</p>
+          <ul>
+            <li><strong>비로그인 이용 원칙:</strong> 계절성 스위칭, 영구 포트폴리오, 올웨더 포트폴리오, 동적 자산 배분, 마법공식 스크리너 및 일반 차트게임 기능은 별도의 회원가입이나 로그인 없이 이용할 수 있으며, 이 경우 개인을 식별할 수 있는 정보를 수집하지 않습니다.</li>
+            <li><strong>Google OAuth 커리어 모드:</strong> 차트게임의 커리어 기록 저장 및 랭킹 연동을 원하는 이용자에 한하여 Google OAuth 로그인을 제공합니다.</li>
+            <li><strong>AI API 키(BYOK) 브라우저 격리 저장:</strong> 이용자가 AI 애널리스트 기능 사용을 위해 직접 입력하는 Gemini, OpenAI, Anthropic API 키는 이용자 기기의 브라우저 <code>localStorage</code>에만 저장되며, 서비스 백엔드 서버 데이터베이스에는 일절 저장하지 않습니다.</li>
+          </ul>
+        </section>
+
+        <section class="info-article">
+          <h2>제2조 (처리하는 개인정보 항목 및 수집 방법)</h2>
+          <p>서비스는 최소한의 개인정보만을 수집하며, 고유식별정보(주민등록번호, 여권번호, 운전면허번호, 외국인등록번호) 및 민감정보는 일절 수집하지 않습니다.</p>
+          <div class="info-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>구분</th>
+                  <th>수집·처리 항목</th>
+                  <th>수집 방법</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Google OAuth 로그인 (선택)</td>
+                  <td>이메일 주소, 고유 식별자(UID), 닉네임(프로필 이름)</td>
+                  <td>Google OAuth 2.0 인증 동의 시 Supabase Auth를 통해 수집</td>
+                </tr>
+                <tr>
+                  <td>차트게임 커리어 기록 (선택)</td>
+                  <td>누적 자산, 승률, 평균 수익률, 손익비, 게임 플레이 로그</td>
+                  <td>로그인 상태에서 차트게임 진행 시 자동 생성·저장</td>
+                </tr>
+                <tr>
+                  <td>접속 및 보안 로그 (자동)</td>
+                  <td>접속 IP 주소, User-Agent(브라우저/OS 정보), 접속 일시</td>
+                  <td>웹 호스팅 및 API 요청 처리 과정에서 자동 생성</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="info-highlight-note">
+            고유식별정보 및 민감정보(건강, 사상·신념, 금융계좌 비밀번호 등)는 수집하거나 처리하지 않습니다.
+          </div>
+        </section>
+
+        <section class="info-article">
+          <h2>제3조 (개인정보의 처리 목적)</h2>
+          <p>서비스는 수집한 개인정보를 다음의 목적에 한하여 처리합니다.</p>
+          <ul>
+            <li><strong>회원 식별 및 커리어 모드·랭킹 제공:</strong> Google 로그인 이용자의 차트게임 커리어 기록 저장, 조회 및 랭킹 서비스 제공</li>
+            <li><strong>고객 문의 응대:</strong> 문의하기를 통한 버그 신고, 기능 제안 및 회신 처리</li>
+            <li><strong>서비스 안정성 및 보안 유지:</strong> 비정상 접근 차단, 서버 장애 대응 및 보안 로그 분석</li>
+          </ul>
+        </section>
+
+        <section class="info-article">
+          <h2>제4조 (보유 및 이용 기간, 파기 절차 및 방법)</h2>
+          <ul>
+            <li><strong>회원 정보 및 커리어 기록:</strong> 회원 탈퇴 요청 시 지체 없이 복구 불가능한 방법으로 영구 삭제합니다.</li>
+            <li><strong>접속 및 보안 로그:</strong> 서비스 보안 및 장애 대응 목적 달성 후 최대 3개월 이내에 자동 삭제합니다.</li>
+            <li><strong>브라우저 저장 정보(localStorage):</strong> AI API 키, 전략 프리셋 등 브라우저에 저장된 데이터는 이용자가 브라우저 설정 또는 앱 내 초기화·삭제를 통해 즉시 파기할 수 있습니다.</li>
+          </ul>
+        </section>
+
+        <section class="info-article">
+          <h2>제5조 (개인정보의 제3자 제공)</h2>
+          <p>서비스는 정보주체의 개인정보를 제3조에서 명시한 범위 내에서만 처리하며, 원칙적으로 정보주체의 동의 없이 개인정보를 외부에 제공하지 않습니다. 다만, 「개인정보 보호법」 제17조 및 제18조에 해당하는 경우(정보주체의 별도 동의가 있거나 법률에 특별한 규정이 있는 경우 등)에 한하여 예외적으로 제공할 수 있습니다.</p>
+        </section>
+
+        <section class="info-article">
+          <h2>제6조 (개인정보 처리 위탁 및 국외 이전)</h2>
+          <p>서비스는 안정적인 클라우드 인증, 호스팅 및 AI 분석 연동을 위해 아래와 같이 국외 소재 인프라 및 API 서비스를 이용하고 있습니다.</p>
+          <div class="info-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>수탁자 / 이전받는 자</th>
+                  <th>이전 국가</th>
+                  <th>위탁·처리 업무 내용</th>
+                  <th>보유 및 이용 기간</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Supabase Inc.</td>
+                  <td>미국</td>
+                  <td>Google OAuth 인증 처리 및 차트게임 커리어 DB 보관</td>
+                  <td>회원 탈퇴 시까지</td>
+                </tr>
+                <tr>
+                  <td>Vercel Inc.</td>
+                  <td>미국</td>
+                  <td>웹 애플리케이션 호스팅 및 서버리스 API 실행, 접속 로그 처리</td>
+                  <td>최대 3개월</td>
+                </tr>
+                <tr>
+                  <td>Google LLC / OpenAI, LLC / Anthropic, PBC</td>
+                  <td>미국</td>
+                  <td>이용자가 직접 입력한 API 키를 통한 AI 애널리스트 질의·응답 처리 시(BYOK)</td>
+                  <td>각 API 제공사 정책 준수 (본 서비스 미저장)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p style="margin-top: 10px;"><strong>국외 이전 거부 방법:</strong> 이용자는 Google 로그인을 사용하지 않고 비로그인 상태로 대시보드를 이용하거나, AI 애널리스트 기능에 개인 API 키를 입력하지 않음으로써 해당 국외 이전을 거부할 수 있습니다.</p>
+        </section>
+
+        <section class="info-article">
+          <h2>제7조 (정보주체의 권리·의무 및 행사 방법)</h2>
+          <p>정보주체는 언제든지 자신의 개인정보에 대하여 열람, 정정, 삭제, 처리정지를 요구할 수 있습니다. 권리 행사는 개인정보 보호책임자 이메일(<a href="mailto:ahnpower@naver.com">ahnpower@naver.com</a>)을 통해 요청하실 수 있으며, 서비스는 지체 없이 검토하여 요청 접수일로부터 <strong>10일 이내</strong>에 처리 결과를 통지합니다.</p>
+        </section>
+
+        <section class="info-article">
+          <h2>제8조 (만 14세 미만 아동의 개인정보 처리)</h2>
+          <p>본 서비스는 만 14세 미만 아동을 대상으로 하지 않으며, 만 14세 미만 아동의 개인정보를 의도적으로 수집하지 않습니다. 만 14세 미만 아동의 개인정보가 수집된 사실을 인지한 경우 지체 없이 해당 정보를 파기합니다.</p>
+        </section>
+
+        <section class="info-article">
+          <h2>제9조 (개인정보의 안전성 확보 조치)</h2>
+          <ul>
+            <li><strong>데이터베이스 접근 통제:</strong> Supabase Row Level Security(RLS) 행 수준 보안을 적용하여 본인 계정 데이터 외 무단 접근을 차단합니다.</li>
+            <li><strong>전송 구간 암호화:</strong> 모든 웹 및 API 통신은 HTTPS(TLS) 암호화 프로토콜을 통해 보호됩니다.</li>
+            <li><strong>API 키 보호 및 로그 마스킹:</strong> 이용자가 입력한 AI API 키는 서버에 저장하지 않으며, 오류 응답이나 서버 로그 생성 시 API 키 등 민감 문자열이 노출되지 않도록 마스킹 처리합니다.</li>
+          </ul>
+        </section>
+
+        <section class="info-article">
+          <h2>제10조 (개인정보 보호책임자 및 권익침해 구제 기관)</h2>
+          <p>개인정보 처리에 관한 문의, 불만 처리, 피해 구제 요청은 아래 개인정보 보호책임자에게 연락하실 수 있습니다.</p>
+          <ul>
+            <li><strong>개인정보 보호책임자:</strong> My Quant Investing Labs 운영자</li>
+            <li><strong>이메일:</strong> <a href="mailto:ahnpower@naver.com">ahnpower@naver.com</a></li>
+          </ul>
+          <p style="margin-top: 10px;">기타 개인정보 침해에 대한 신고나 상담이 필요한 경우 아래 기관에 문의하실 수 있습니다.</p>
+          <ul>
+            <li>개인정보침해신고센터 (한국인터넷진흥원): 국번없이 118 (<a href="https://privacy.kisa.or.kr" target="_blank" rel="noopener noreferrer">privacy.kisa.or.kr</a>)</li>
+            <li>개인정보분쟁조정위원회: 1833-6972 (<a href="https://www.kopico.go.kr" target="_blank" rel="noopener noreferrer">www.kopico.go.kr</a>)</li>
+            <li>대검찰청 사이버수사과: 국번없이 1301 (<a href="https://www.spo.go.kr" target="_blank" rel="noopener noreferrer">www.spo.go.kr</a>)</li>
+            <li>경찰청 사이버수사국: 국번없이 182 (<a href="https://ecrm.police.go.kr" target="_blank" rel="noopener noreferrer">ecrm.police.go.kr</a>)</li>
+          </ul>
+        </section>
+
+        <section class="info-article">
+          <h2>제11조 (개인정보 처리방침의 변경)</h2>
+          <p>본 개인정보 처리방침은 <strong>2026년 12월 2일</strong>부터 시행됩니다. 법령·정책 또는 서비스 변경에 따라 내용이 추가·삭제·수정되는 경우에는 변경 사항 시행일 최소 <strong>7일 전</strong>에 서비스 내 공지사항 또는 본 페이지를 통해 고지합니다.</p>
+        </section>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════
+         [인앱 푸터 뷰 2] 사이트맵 (#paneSitemap)
+         ════════════════════════════════════════════════════════════ -->
+    <div class="tab-pane info-tab-pane" id="paneSitemap" style="display: none;">
+      <div class="info-page-container">
+        <div class="info-topbar">
+          <button type="button" class="btn-back-home" data-back-home="true">
+            <i class="fa-solid fa-arrow-left"></i> 홈(대시보드)으로 돌아가기
+          </button>
+        </div>
+
+        <header class="info-hero">
+          <h1>My Quant Investing Labs 사이트맵</h1>
+          <p>서비스 내 주요 메뉴와 퀀트 실험실·놀이터·정책 페이지 구조를 한눈에 확인하고 클릭 한 번으로 바로 이동할 수 있습니다.</p>
+        </header>
+
+        <div class="info-sitemap-grid">
+          <section class="info-article">
+            <h2>메인 &amp; 놀이터</h2>
+            <ul class="info-sitemap-list">
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="checklist">HOME (투자 체크리스트 &amp; 종목 분석)</button>
+                <span class="info-sitemap-desc">공포·탐욕 지수, RSI, 매수·매도 시그널 및 국내·미국 개별 종목 분석</span>
+              </li>
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="chartgame">차트게임 (Chart Training Center)</button>
+                <span class="info-sitemap-desc">실제 과거 주가 캔들 기반 모의 트레이딩, 재무·뉴스 패널, 커리어 랭킹</span>
+              </li>
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="simtrading">모의 시뮬레이션 (HTS 트레이딩)</button>
+                <span class="info-sitemap-desc">국내·미국 실시간 차트 기반 원화 통합 예수금 모의 매매</span>
+              </li>
+            </ul>
+          </section>
+
+          <section class="info-article">
+            <h2>퀀트 실험실</h2>
+            <ul class="info-sitemap-list">
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="seasonality">My Quant Investing Labs (계절성 스위칭)</button>
+                <span class="info-sitemap-desc">레버리지 ETF 계절성 스위칭 및 정기 리밸런싱 백테스트</span>
+              </li>
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="permanent">영구 포트폴리오 (Harry Browne)</button>
+                <span class="info-sitemap-desc">SPY · TLT · GLD · BIL 1970년대~현재 장기 위기 방어 검증</span>
+              </li>
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="allweather">올웨더 포트폴리오 (Ray Dalio)</button>
+                <span class="info-sitemap-desc">사계절 리스크 패리티 5대 자산 배분 시뮬레이션</span>
+              </li>
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="dynamic">동적 자산 배분 (Dynamic)</button>
+                <span class="info-sitemap-desc">BAA · HAA · LAA · RAA · GTAA · GEM 라이브 시그널 및 백테스트</span>
+              </li>
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="customquant">마법공식 (Custom Quant)</button>
+                <span class="info-sitemap-desc">원클릭 추천 프리셋, 다중 팩터 스크리닝, 과최적화 검증 및 백테스트</span>
+              </li>
+            </ul>
+          </section>
+
+          <section class="info-article">
+            <h2>지원 및 정책</h2>
+            <ul class="info-sitemap-list">
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="privacy">개인정보 처리방침</button>
+                <span class="info-sitemap-desc">개인정보 보호법 제30조 준수 개인정보 처리 및 보호 안내</span>
+              </li>
+              <li>
+                <button type="button" class="info-jump-link" id="sitemapOpenSupportBtn">문의하기 (ahnpower@naver.com)</button>
+                <span class="info-sitemap-desc">버그 신고, 기능 제안 및 운영자 문의 메일 보내기</span>
+              </li>
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="sitemap">사이트맵</button>
+                <span class="info-sitemap-desc">전체 서비스 메뉴 및 페이지 안내</span>
+              </li>
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="references">참고도서 및 참고사이트</button>
+                <span class="info-sitemap-desc">퀀트 전략 설계에 참고한 도서 및 데이터 플랫폼 안내</span>
+              </li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════
+         [인앱 푸터 뷰 3] 참고도서 및 참고사이트 (#paneReferences)
+         ════════════════════════════════════════════════════════════ -->
+    <div class="tab-pane info-tab-pane" id="paneReferences" style="display: none;">
+      <div class="info-page-container">
+        <div class="info-topbar">
+          <button type="button" class="btn-back-home" data-back-home="true">
+            <i class="fa-solid fa-arrow-left"></i> 홈(대시보드)으로 돌아가기
+          </button>
+        </div>
+
+        <header class="info-hero">
+          <h1>참고도서 및 참고사이트</h1>
+          <p>My Quant Investing Labs의 계절성 스위칭, 동적·정적 자산배분, 멀티팩터 및 추세추종 전략 설계에 영감을 준 핵심 플랫폼과 필독서를 소개합니다.</p>
+        </header>
+
+        <section class="info-ref-section">
+          <h2 class="info-ref-section-title">🌐 참고 사이트 (Reference Platforms)</h2>
+          <div class="info-ref-grid">
+            <article class="info-ref-card">
+              <div>
+                <span class="info-ref-badge site">퀀트 · AI 시장 분석 플랫폼</span>
+                <h3>스탁이지 (StockEasy · Intellio)</h3>
+                <p class="info-ref-meta">stockeasy.intellio.kr</p>
+                <p class="info-ref-desc">AI 기반 국내·미국 주식 시장 브리핑, 업종·테마 수급 분석, 퀀트 전략실 및 다차원 종목 스크리닝 데이터 플랫폼</p>
+              </div>
+              <a href="https://stockeasy.intellio.kr/" target="_blank" rel="noopener noreferrer" class="info-ref-link-btn">사이트 방문하기 ↗</a>
+            </article>
+
+            <article class="info-ref-card">
+              <div>
+                <span class="info-ref-badge site">계절성 · 자산배분 백테스트</span>
+                <h3>EasyInvesting (이지인베스팅)</h3>
+                <p class="info-ref-meta">easyinvesting.app</p>
+                <p class="info-ref-desc">자산별 계절성(Seasonality) 분석, 정적·동적 자산배분 백테스트, 상대강도(RS), 상관관계 및 투자 데이터 시각화 플랫폼</p>
+              </div>
+              <a href="https://easyinvesting.app/" target="_blank" rel="noopener noreferrer" class="info-ref-link-btn">사이트 방문하기 ↗</a>
+            </article>
+          </div>
+        </section>
+
+        <section class="info-ref-section">
+          <h2 class="info-ref-section-title">📚 참고 도서 (Reference Books)</h2>
+          <div class="info-ref-grid">
+            <article class="info-ref-card">
+              <div>
+                <span class="info-ref-badge">밸류 · 모멘텀 · 퀄리티</span>
+                <h3>하면 된다! 퀀트 투자</h3>
+                <p class="info-ref-meta">강환국 저 / 신진오 감수 · 에프엔미디어 · 2021</p>
+                <p class="info-ref-desc">한국 및 글로벌 시장에서 검증된 밸류·모멘텀·퀄리티 팩터 조합과 계량 투자 실전 원칙</p>
+              </div>
+              <a href="https://www.yes24.com/product/goods/103509708" target="_blank" rel="noopener noreferrer" class="info-ref-link-btn book">YES24 도서 정보 보기 ↗</a>
+            </article>
+
+            <article class="info-ref-card">
+              <div>
+                <span class="info-ref-badge">정적 · 동적 자산배분</span>
+                <h3>거인의 포트폴리오</h3>
+                <p class="info-ref-meta">강환국 저 · 페이지2북스 · 2021</p>
+                <p class="info-ref-desc">영구 포트폴리오, 올웨더, 듀얼 모멘텀, VAA/DAA/LAA 등 세계적 투자 대가들의 정적·동적 자산배분 전략 23선</p>
+              </div>
+              <a href="https://www.yes24.com/product/goods/104988500" target="_blank" rel="noopener noreferrer" class="info-ref-link-btn book">YES24 도서 정보 보기 ↗</a>
+            </article>
+
+            <article class="info-ref-card">
+              <div>
+                <span class="info-ref-badge">백테스트 · 리스크 관리</span>
+                <h3>퀀트 투자 무작정 따라하기</h3>
+                <p class="info-ref-meta">강환국 저 · 길벗 · 2022</p>
+                <p class="info-ref-desc">백테스트 방법론, 리밸런싱 주기 설계, MDD 방어 및 체계적인 퀀트 시스템 구축 입문서</p>
+              </div>
+              <a href="https://www.yes24.com/product/goods/113762184" target="_blank" rel="noopener noreferrer" class="info-ref-link-btn book">YES24 도서 정보 보기 ↗</a>
+            </article>
+
+            <article class="info-ref-card">
+              <div>
+                <span class="info-ref-badge">테크노펀더멘털 · 추세추종</span>
+                <h3>손실은 짧게 수익은 길게</h3>
+                <p class="info-ref-meta">깡토 저 · 이레미디어 · 2025</p>
+                <p class="info-ref-desc">펀더멘털 분석과 추세추종 돌파 매매를 결합한 테크노펀더멘털리스트의 리스크 관리 및 손익비 극대화 전략</p>
+              </div>
+              <a href="https://www.yes24.com/product/goods/145124304" target="_blank" rel="noopener noreferrer" class="info-ref-link-btn book">YES24 도서 정보 보기 ↗</a>
+            </article>
+          </div>
+        </section>
+      </div>
+    </div>
+
     <!-- 하단 일반 푸터 (고정 메뉴 아님 - 스크롤 최하단 배치) -->
     <footer class="site-footer" id="siteFooter">
       <div class="site-footer-links">
-        <a href="/privacy" target="_blank" rel="noopener noreferrer" class="footer-privacy-link">개인정보 처리방침</a>
+        <a href="#privacy" class="footer-privacy-link" data-footer-tab="privacy">개인정보 처리방침</a>
         <span class="footer-divider" aria-hidden="true">|</span>
         <button type="button" class="footer-support-link" id="btnOpenSupport">문의하기</button>
         <span class="footer-divider" aria-hidden="true">|</span>
-        <a href="/sitemap" target="_blank" rel="noopener noreferrer" class="footer-privacy-link">사이트맵</a>
+        <a href="#sitemap" class="footer-privacy-link" data-footer-tab="sitemap">사이트맵</a>
         <span class="footer-divider" aria-hidden="true">|</span>
-        <a href="/references" target="_blank" rel="noopener" class="footer-privacy-link">참고도서 및 참고사이트</a>
+        <a href="#references" class="footer-privacy-link" data-footer-tab="references">참고도서 및 참고사이트</a>
       </div>
       <p class="site-footer-disclaimer">본 정보는 투자 참고용이며, 투자 판단의 책임은 이용자 본인에게 있습니다.</p>
       <p class="site-footer-copy">© 2026 My Quant Investing Labs. All Rights Reserved.</p>

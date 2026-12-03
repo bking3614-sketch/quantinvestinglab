@@ -3634,15 +3634,15 @@ def api_stock_analysis_us():
 
 @app.route("/privacy", methods=["GET"])
 def serve_privacy():
-    return send_from_directory("static", "privacy.html")
+    return send_from_directory("static", "index.html")
 
 @app.route("/sitemap", methods=["GET"])
 def serve_sitemap():
-    return send_from_directory("static", "sitemap.html")
+    return send_from_directory("static", "index.html")
 
 @app.route("/references", methods=["GET"])
 def serve_references():
-    return send_from_directory("static", "references.html")
+    return send_from_directory("static", "index.html")
 
 @app.route("/manifest.json")
 def serve_manifest():

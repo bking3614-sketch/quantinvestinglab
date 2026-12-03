@@ -156,6 +156,9 @@ document.addEventListener('DOMContentLoaded', () => {
     paneChartGame: document.getElementById('paneChartGame'),
     paneSimTrading: document.getElementById('paneSimTrading'),
     paneChecklist: document.getElementById('paneChecklist'),
+    panePrivacy: document.getElementById('panePrivacy'),
+    paneSitemap: document.getElementById('paneSitemap'),
+    paneReferences: document.getElementById('paneReferences'),
 
     // 🌟 [Tab 4] 동적 자산 배분 DOM 엘리먼트 🌟
     dynLiveSignalHero: document.getElementById('dynLiveSignalHero'),
@@ -1826,8 +1829,12 @@ async function pollStatusUntilReady(maxAttempts = 30) {
   // 🌟 상단 3대 메인 탭 네비게이션 🌟
   // ════════════════════════════════════════════════════════════
   function setupTabNavigation() {
-    function activateTab(tab) {
+    const INFO_TABS = ['privacy', 'sitemap', 'references'];
+
+    function activateTab(tab, updateHistory = true) {
       state.currentTab = tab;
+      const isInfoTab = INFO_TABS.includes(tab);
+
       el.tabBtnSeasonality.classList.toggle('active', tab === 'seasonality');
       el.tabBtnPermanent.classList.toggle('active', tab === 'permanent');
       el.tabBtnAllWeather.classList.toggle('active', tab === 'allweather');
@@ -1837,6 +1844,17 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (el.tabBtnSimTrading) el.tabBtnSimTrading.classList.toggle('active', tab === 'simtrading');
       if (el.tabBtnChecklist) el.tabBtnChecklist.classList.toggle('active', tab === 'checklist');
 
+      if (isInfoTab) {
+        const grpStrat = document.getElementById('tabBtnStrategyGroup');
+        const grpPg = document.getElementById('tabBtnPlaygroundGroup');
+        const subBar = document.getElementById('strategySubNavBar');
+        const pgBar = document.getElementById('playgroundSubNavBar');
+        if (grpStrat) grpStrat.classList.remove('active');
+        if (grpPg) grpPg.classList.remove('active');
+        if (subBar) subBar.style.display = 'none';
+        if (pgBar) pgBar.style.display = 'none';
+      }
+
       el.paneSeasonality.style.display = tab === 'seasonality' ? 'block' : 'none';
       el.panePermanent.style.display = tab === 'permanent' ? 'block' : 'none';
       el.paneAllWeather.style.display = tab === 'allweather' ? 'block' : 'none';
@@ -1845,6 +1863,27 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (el.paneChartGame) el.paneChartGame.style.display = tab === 'chartgame' ? 'block' : 'none';
       if (el.paneSimTrading) el.paneSimTrading.style.display = tab === 'simtrading' ? 'block' : 'none';
       if (el.paneChecklist) el.paneChecklist.style.display = tab === 'checklist' ? 'block' : 'none';
+      if (el.panePrivacy) el.panePrivacy.style.display = tab === 'privacy' ? 'block' : 'none';
+      if (el.paneSitemap) el.paneSitemap.style.display = tab === 'sitemap' ? 'block' : 'none';
+      if (el.paneReferences) el.paneReferences.style.display = tab === 'references' ? 'block' : 'none';
+
+      document.querySelectorAll('.site-footer-links [data-footer-tab]').forEach((lnk) => {
+        lnk.classList.toggle('active', lnk.getAttribute('data-footer-tab') === tab);
+      });
+
+      if (updateHistory && window.history && typeof window.history.pushState === 'function') {
+        if (isInfoTab) {
+          if (window.location.hash !== '#' + tab) {
+            window.history.pushState({ tab }, '', '/#' + tab);
+          }
+        } else if (INFO_TABS.includes(window.location.hash.replace('#', '')) || /^\/(privacy|sitemap|references)\/?$/.test(window.location.pathname)) {
+          window.history.pushState({ tab }, '', '/');
+        }
+      }
+
+      if (isInfoTab) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
 
       if (tab === 'chartgame') {
         if (window.initChartGameIfNeeded) {
@@ -1878,6 +1917,79 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     if (el.tabBtnChartGame) el.tabBtnChartGame.addEventListener('click', () => activateTab('chartgame'));
     if (el.tabBtnSimTrading) el.tabBtnSimTrading.addEventListener('click', () => activateTab('simtrading'));
     if (el.tabBtnChecklist) el.tabBtnChecklist.addEventListener('click', () => activateTab('checklist'));
+
+    // 푸터 링크 (#privacy, #sitemap, #references) 인앱 SPA 전환
+    document.querySelectorAll('[data-footer-tab]').forEach((lnk) => {
+      lnk.addEventListener('click', (e) => {
+        e.preventDefault();
+        const target = lnk.getAttribute('data-footer-tab');
+        if (target) activateTab(target);
+      });
+    });
+
+    // 인앱 푸터 뷰 상단 [홈으로 돌아가기] 버튼
+    document.querySelectorAll('[data-back-home="true"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activateTab('checklist');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+
+    // 사이트맵 내부 메뉴 바로가기 링크
+    document.querySelectorAll('#paneSitemap [data-jump-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-jump-tab');
+        if (!target) return;
+        const tabBtnMap = {
+          checklist: 'tabBtnChecklist',
+          chartgame: 'tabBtnChartGame',
+          simtrading: 'tabBtnSimTrading',
+          seasonality: 'tabBtnSeasonality',
+          permanent: 'tabBtnPermanent',
+          allweather: 'tabBtnAllWeather',
+          dynamic: 'tabBtnDynamic',
+          customquant: 'tabBtnCustomQuant',
+        };
+        const btnId = tabBtnMap[target];
+        const targetBtn = btnId ? document.getElementById(btnId) : null;
+        if (targetBtn) {
+          targetBtn.click();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          activateTab(target);
+        }
+      });
+    });
+
+    const sitemapSupportBtn = document.getElementById('sitemapOpenSupportBtn');
+    if (sitemapSupportBtn) {
+      sitemapSupportBtn.addEventListener('click', () => {
+        const supportBtn = document.getElementById('btnOpenSupport');
+        if (supportBtn) supportBtn.click();
+      });
+    }
+
+    function resolveRouteTab() {
+      const h = (window.location.hash || '').replace('#', '').trim().toLowerCase();
+      if (INFO_TABS.includes(h)) return h;
+      const p = (window.location.pathname || '').replace(/^\/+|\/+$/g, '').toLowerCase();
+      if (INFO_TABS.includes(p)) return p;
+      return null;
+    }
+
+    const initialInfoTab = resolveRouteTab();
+    if (initialInfoTab) {
+      activateTab(initialInfoTab, false);
+    }
+
+    window.addEventListener('hashchange', () => {
+      const t = resolveRouteTab();
+      activateTab(t || 'checklist', false);
+    });
+    window.addEventListener('popstate', () => {
+      const t = resolveRouteTab();
+      activateTab(t || 'checklist', false);
+    });
   }
 
   // ════════════════════════════════════════════════════════════
