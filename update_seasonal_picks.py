@@ -193,7 +193,47 @@ US_MAJOR_TICKERS = [
     {"ticker": "AZO", "name": "오토존 (AZO)", "sector": "자동차부품"},
     {"ticker": "ADSK", "name": "오토데스크 (ADSK)", "sector": "설계 SW"},
     {"ticker": "WDAY", "name": "워크데이 (WDAY)", "sector": "엔터프라이즈 SW"},
-    {"ticker": "KLAC", "name": "KLA (KLAC)", "sector": "반도체장비"},
+    {"ticker": "MELI", "name": "메르카도리브레 (MELI)", "sector": "이커머스·핀테크"},
+    {"ticker": "MSTR", "name": "마이크로스트래티지 (MSTR)", "sector": "SW·비트코인"},
+    {"ticker": "MMC", "name": "마시앤맥레넌 (MMC)", "sector": "보험중개·컨설팅"},
+    {"ticker": "AON", "name": "에이온 (AON)", "sector": "보험중개·리스크"},
+    {"ticker": "ITW", "name": "일리노이툴웍스 (ITW)", "sector": "산업재"},
+    {"ticker": "TT", "name": "트레인테크놀로지스 (TT)", "sector": "공조·산업재"},
+    {"ticker": "CARR", "name": "캐리어글로벌 (CARR)", "sector": "공조·설비"},
+    {"ticker": "OTIS", "name": "오티스월드와이드 (OTIS)", "sector": "승강기·설비"},
+    {"ticker": "GWW", "name": "그레인저 (GWW)", "sector": "산업유통"},
+    {"ticker": "URI", "name": "유나이티드렌탈스 (URI)", "sector": "장비렌탈"},
+    {"ticker": "WM", "name": "웨이스트매니지먼트 (WM)", "sector": "환경·폐기물"},
+    {"ticker": "RSG", "name": "리퍼블릭서비시스 (RSG)", "sector": "환경·폐기물"},
+    {"ticker": "PCG", "name": "PG&E (PCG)", "sector": "전력·유틸리티"},
+    {"ticker": "SRE", "name": "셈프라 (SRE)", "sector": "에너지·유틸리티"},
+    {"ticker": "AEP", "name": "아메리칸일렉트릭파워 (AEP)", "sector": "전력·유틸리티"},
+    {"ticker": "D", "name": "도미니언에너지 (D)", "sector": "전력·유틸리티"},
+    {"ticker": "EXC", "name": "엑셀론 (EXC)", "sector": "전력·유틸리티"},
+    {"ticker": "XEL", "name": "엑셀에너지 (XEL)", "sector": "전력·유틸리티"},
+    {"ticker": "ED", "name": "콘솔리데이티드에디슨 (ED)", "sector": "전력·유틸리티"},
+    {"ticker": "WEC", "name": "WEC에너지 (WEC)", "sector": "전력·유틸리티"},
+    {"ticker": "ES", "name": "에버소스 (ES)", "sector": "전력·유틸리티"},
+    {"ticker": "AWK", "name": "아메리칸워터웍스 (AWK)", "sector": "수자원·유틸리티"},
+    {"ticker": "EOG", "name": "EOG리소스 (EOG)", "sector": "원유·가스"},
+    {"ticker": "MPC", "name": "마라톤페트롤리엄 (MPC)", "sector": "정유"},
+    {"ticker": "PSX", "name": "필립스66 (PSX)", "sector": "정유·화학"},
+    {"ticker": "VLO", "name": "발레로에너지 (VLO)", "sector": "정유"},
+    {"ticker": "OXY", "name": "옥시덴탈페트롤리엄 (OXY)", "sector": "에너지"},
+    {"ticker": "HAL", "name": "할리버튼 (HAL)", "sector": "에너지장비"},
+    {"ticker": "BKR", "name": "베이커휴즈 (BKR)", "sector": "에너지장비"},
+    {"ticker": "KMI", "name": "킨더모건 (KMI)", "sector": "에너지인프라"},
+    {"ticker": "WMB", "name": "윌리엄스컴퍼니스 (WMB)", "sector": "에너지인프라"},
+    {"ticker": "OKE", "name": "원오크 (OKE)", "sector": "에너지인프라"},
+    {"ticker": "TRGP", "name": "타가리소스 (TRGP)", "sector": "에너지인프라"},
+    {"ticker": "NUE", "name": "뉴코 (NUE)", "sector": "철강"},
+    {"ticker": "STLD", "name": "스틸다이내믹스 (STLD)", "sector": "철강"},
+    {"ticker": "DD", "name": "듀폰 (DD)", "sector": "화학·소재"},
+    {"ticker": "DOW", "name": "다우 (DOW)", "sector": "화학"},
+    {"ticker": "PPG", "name": "PPG인더스트리스 (PPG)", "sector": "화학·도료"},
+    {"ticker": "CTVA", "name": "코르테바 (CTVA)", "sector": "농업·종자"},
+    {"ticker": "VMC", "name": "벌컨머티리얼즈 (VMC)", "sector": "건자재"},
+    {"ticker": "MLM", "name": "마틴마리에타 (MLM)", "sector": "건자재"},
 ]
 
 
@@ -472,7 +512,7 @@ def _compute_index_stats(index_rets: pd.Series) -> Dict[int, Dict[str, Any]]:
     return monthly_avgs
 
 
-def run_seasonal_picks_update(max_screen_stocks: Optional[int] = None, max_workers: int = 16) -> Dict[str, Any]:
+def run_seasonal_picks_update(max_screen_stocks: Optional[int] = None, max_workers: int = 16, only_us: bool = False) -> Dict[str, Any]:
     all_data, engine_code = parse_seasonal_js()
     kr_data = all_data["KR"]
     us_data = all_data["US"]
@@ -491,24 +531,25 @@ def run_seasonal_picks_update(max_screen_stocks: Optional[int] = None, max_worke
         "errors": [],
     }
 
-    # ── 1단계 (KR): 코스피 28년 통계 검증 ─────────────────────
-    try:
-        kospi_rets = fetch_kospi_monthly_returns("1998-01-01")
-        k_stats = _compute_index_stats(kospi_rets)
-        for m, st in k_stats.items():
-            if m in kr_data:
-                before = {
-                    "rank": kr_data[m].get("rank"),
-                    "avgReturn": kr_data[m].get("avgReturn"),
-                    "upCount": kr_data[m].get("upCount"),
-                    "oddAvg": kr_data[m].get("oddAvg"),
-                    "evenAvg": kr_data[m].get("evenAvg"),
-                }
-                if before != {k: st[k] for k in before}:
-                    report["kospi_changes"].append({"month": m, "before": before, "after": st})
-                kr_data[m].update(st)
-    except Exception as e:
-        report["errors"].append(f"KR 코스피 검증 실패: {e}")
+    if not only_us:
+        # ── 1단계 (KR): 코스피 28년 통계 검증 ─────────────────────
+        try:
+            kospi_rets = fetch_kospi_monthly_returns("1998-01-01")
+            k_stats = _compute_index_stats(kospi_rets)
+            for m, st in k_stats.items():
+                if m in kr_data:
+                    before = {
+                        "rank": kr_data[m].get("rank"),
+                        "avgReturn": kr_data[m].get("avgReturn"),
+                        "upCount": kr_data[m].get("upCount"),
+                        "oddAvg": kr_data[m].get("oddAvg"),
+                        "evenAvg": kr_data[m].get("evenAvg"),
+                    }
+                    if before != {k: st[k] for k in before}:
+                        report["kospi_changes"].append({"month": m, "before": before, "after": st})
+                    kr_data[m].update(st)
+        except Exception as e:
+            report["errors"].append(f"KR 코스피 검증 실패: {e}")
 
     # ── 1단계 (US): S&P 500(^GSPC) 28년 통계 산출 ─────────────
     try:
@@ -521,113 +562,114 @@ def run_seasonal_picks_update(max_screen_stocks: Optional[int] = None, max_worke
     except Exception as e:
         report["errors"].append(f"US S&P 500 검증 실패: {e}")
 
-    # ── 2단계 (KR): 기존 top10 / bottom10 교차 검증 & 수정 ────
-    existing_names = set()
-    for m in range(1, 13):
-        md = kr_data.get(m, {})
-        for list_key in ("top10", "bottom10"):
-            for item in md.get(list_key, []):
-                if item.get("name"):
-                    existing_names.add(item["name"])
+    if not only_us:
+        # ── 2단계 (KR): 기존 top10 / bottom10 교차 검증 & 수정 ────
+        existing_names = set()
+        for m in range(1, 13):
+            md = kr_data.get(m, {})
+            for list_key in ("top10", "bottom10"):
+                for item in md.get(list_key, []):
+                    if item.get("name"):
+                        existing_names.add(item["name"])
 
-    existing_stats_cache: Dict[str, Dict[int, Dict[str, Any]]] = {}
+        existing_stats_cache: Dict[str, Dict[int, Dict[str, Any]]] = {}
 
-    def _verify_one(name: str):
-        code = resolve_code_fast(name, name_map)
-        if not code:
-            return name, {}
-        rets = fetch_stock_monthly_returns(code, prefer_yfinance=True)
-        return name, calc_monthly_stats_from_returns(rets)
+        def _verify_one(name: str):
+            code = resolve_code_fast(name, name_map)
+            if not code:
+                return name, {}
+            rets = fetch_stock_monthly_returns(code, prefer_yfinance=True)
+            return name, calc_monthly_stats_from_returns(rets)
 
-    with ThreadPoolExecutor(max_workers=min(12, max_workers)) as pool:
-        futs = [pool.submit(_verify_one, nm) for nm in sorted(existing_names)]
-        for fut in as_completed(futs):
-            try:
-                nm, st = fut.result()
-                if st:
-                    existing_stats_cache[nm] = st
-            except Exception:
-                pass
+        with ThreadPoolExecutor(max_workers=min(12, max_workers)) as pool:
+            futs = [pool.submit(_verify_one, nm) for nm in sorted(existing_names)]
+            for fut in as_completed(futs):
+                try:
+                    nm, st = fut.result()
+                    if st:
+                        existing_stats_cache[nm] = st
+                except Exception:
+                    pass
 
-    for m in range(1, 13):
-        md = kr_data.get(m)
-        if not md:
-            continue
-        for list_key in ("top10", "bottom10"):
-            for item in md.get(list_key, []):
-                nm = item.get("name")
-                st = existing_stats_cache.get(nm, {}).get(m)
-                if not st:
-                    continue
-                before = {
-                    "avgReturn": item.get("avgReturn"),
-                    "upYears": item.get("upYears"),
-                    "totalYears": item.get("totalYears"),
-                    "prob": item.get("prob"),
-                }
-                if before != st:
-                    report["stock_modifications"].append({
-                        "month": m,
-                        "list": list_key,
-                        "name": nm,
-                        "before": before,
-                        "after": st,
-                    })
-                    item.update(st)
+        for m in range(1, 13):
+            md = kr_data.get(m)
+            if not md:
+                continue
+            for list_key in ("top10", "bottom10"):
+                for item in md.get(list_key, []):
+                    nm = item.get("name")
+                    st = existing_stats_cache.get(nm, {}).get(m)
+                    if not st:
+                        continue
+                    before = {
+                        "avgReturn": item.get("avgReturn"),
+                        "upYears": item.get("upYears"),
+                        "totalYears": item.get("totalYears"),
+                        "prob": item.get("prob"),
+                    }
+                    if before != st:
+                        report["stock_modifications"].append({
+                            "month": m,
+                            "list": list_key,
+                            "name": nm,
+                            "before": before,
+                            "after": st,
+                        })
+                        item.update(st)
 
-    # ── 3단계 (KR): 코스피·코스닥 10년+ & 70%+ 종목 발굴 ───────
-    kr_pool = krx_list[:max_screen_stocks] if max_screen_stocks else krx_list
-    kr_qualified: Dict[int, List[Dict[str, Any]]] = {m: [] for m in range(1, 13)}
+        # ── 3단계 (KR): 코스피·코스닥 10년+ & 70%+ 종목 발굴 ───────
+        kr_pool = krx_list[:max_screen_stocks] if max_screen_stocks else krx_list
+        kr_qualified: Dict[int, List[Dict[str, Any]]] = {m: [] for m in range(1, 13)}
 
-    def _screen_krx_item(stock_row: Dict[str, str]):
-        code = str(stock_row.get("ticker", "")).strip().zfill(6)
-        name = str(stock_row.get("name", "")).strip()
-        if not code or not name:
-            return None
-        rets = fetch_stock_monthly_returns(code, prefer_yfinance=False)
-        if rets.empty:
-            return None
-        st_map = calc_monthly_stats_from_returns(rets)
-        hits = []
-        for m, st in st_map.items():
-            if st["totalYears"] >= 10 and st["prob"] >= 70:
-                hits.append((m, {
-                    "name": name,
-                    "ticker": code,
-                    "sector": stock_row.get("market", "KRX"),
-                    **st,
-                }))
-        return hits
+        def _screen_krx_item(stock_row: Dict[str, str]):
+            code = str(stock_row.get("ticker", "")).strip().zfill(6)
+            name = str(stock_row.get("name", "")).strip()
+            if not code or not name:
+                return None
+            rets = fetch_stock_monthly_returns(code, prefer_yfinance=False)
+            if rets.empty:
+                return None
+            st_map = calc_monthly_stats_from_returns(rets)
+            hits = []
+            for m, st in st_map.items():
+                if st["totalYears"] >= 10 and st["prob"] >= 70:
+                    hits.append((m, {
+                        "name": name,
+                        "ticker": code,
+                        "sector": stock_row.get("market", "KRX"),
+                        **st,
+                    }))
+            return hits
 
-    with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        futs = [pool.submit(_screen_krx_item, row) for row in kr_pool]
-        for fut in as_completed(futs):
-            try:
-                hits = fut.result()
-                if hits:
-                    for m, entry in hits:
-                        kr_qualified[m].append(entry)
-            except Exception:
-                pass
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            futs = [pool.submit(_screen_krx_item, row) for row in kr_pool]
+            for fut in as_completed(futs):
+                try:
+                    hits = fut.result()
+                    if hits:
+                        for m, entry in hits:
+                            kr_qualified[m].append(entry)
+                except Exception:
+                    pass
 
-    for m in range(1, 13):
-        q_list = kr_qualified[m]
-        if not q_list or m not in kr_data:
-            continue
-        q_list.sort(key=lambda x: (x["prob"], x["avgReturn"]), reverse=True)
-        existing_top_names = {it.get("name") for it in kr_data[m].get("top10", [])}
-        report["newly_qualified_70plus"][str(m)] = [x["name"] for x in q_list if x["name"] not in existing_top_names][:20]
-        sector_lookup = {
-            it["name"]: it.get("sector")
-            for k in ("top10", "bottom10")
-            for it in kr_data[m].get(k, [])
-            if it.get("name") and it.get("sector")
-        }
-        for entry in q_list:
-            if entry["name"] in sector_lookup:
-                entry["sector"] = sector_lookup[entry["name"]]
-        kr_data[m]["qualified70Plus"] = q_list
-        kr_data[m]["top10"] = q_list[:10]
+        for m in range(1, 13):
+            q_list = kr_qualified[m]
+            if not q_list or m not in kr_data:
+                continue
+            q_list.sort(key=lambda x: (x["prob"], x["avgReturn"]), reverse=True)
+            existing_top_names = {it.get("name") for it in kr_data[m].get("top10", [])}
+            report["newly_qualified_70plus"][str(m)] = [x["name"] for x in q_list if x["name"] not in existing_top_names][:20]
+            sector_lookup = {
+                it["name"]: it.get("sector")
+                for k in ("top10", "bottom10")
+                for it in kr_data[m].get(k, [])
+                if it.get("name") and it.get("sector")
+            }
+            for entry in q_list:
+                if entry["name"] in sector_lookup:
+                    entry["sector"] = sector_lookup[entry["name"]]
+            kr_data[m]["qualified70Plus"] = q_list
+            kr_data[m]["top10"] = q_list[:10]
 
     # ── 4단계 (US): S&P 500 + NASDAQ 100 1~12월 계절성 일괄 스크리닝 ──
     if HAS_YFINANCE and us_list:
@@ -635,7 +677,7 @@ def run_seasonal_picks_update(max_screen_stocks: Optional[int] = None, max_worke
         us_meta = {it["ticker"]: it for it in us_pool}
         us_all_by_month: Dict[int, List[Dict[str, Any]]] = {m: [] for m in range(1, 13)}
 
-        batch_size = 150
+        batch_size = 50
         tickers_only = [it["ticker"] for it in us_pool]
         for i in range(0, len(tickers_only), batch_size):
             batch = tickers_only[i : i + batch_size]
@@ -708,9 +750,10 @@ def main():
     parser = argparse.ArgumentParser(description="KR/US 계절별 추천종목 검증 및 70%+ 종목 스크리닝")
     parser.add_argument("--max-stocks", type=int, default=None, help="스크리닝할 최대 종목 수 (테스트용)")
     parser.add_argument("--workers", type=int, default=16, help="병렬 스레드 수")
+    parser.add_argument("--only-us", action="store_true", help="미국(US) S&P 500 및 개별 종목 스크리닝만 단독 실행")
     args = parser.parse_args()
 
-    report = run_seasonal_picks_update(max_screen_stocks=args.max_stocks, max_workers=args.workers)
+    report = run_seasonal_picks_update(max_screen_stocks=args.max_stocks, max_workers=args.workers, only_us=args.only_us)
     print("=" * 60)
     print(f"[KR/US 검증 완료] 시각: {report['updated_at']}")
     print(f"- KR 코스피 월별 통계 보정 건수: {len(report['kospi_changes'])}건")

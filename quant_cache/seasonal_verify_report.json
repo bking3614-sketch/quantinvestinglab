@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-03 13:51:29",
+  "updated_at": "2026-12-03 14:03:13",
   "kospi_changes": [],
   "us_sp500_stats": {
     "1": {
@@ -129,7 +129,6 @@
     "12": []
   },
   "errors": [
-    "KR 코스피 검증 실패: HTTPSConnectionPool(host='fchart.stock.naver.com', port=443): Max retries exceeded with url: /sise.nhn?symbol=KOSPI&timeframe=month&count=360&requestType=0 (Caused by NameResolutionError(\"HTTPSConnection(host='fchart.stock.naver.com', port=443): Failed to resolve 'fchart.stock.naver.com' ([Errno -3] Temporary failure in name resolution)\"))",
     "US 종목 스크리닝 생략: yfinance 패키지가 설치되지 않았습니다."
   ]
 }
