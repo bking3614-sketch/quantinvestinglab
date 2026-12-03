@@ -3714,6 +3714,61 @@ def api_support_send():
         return jsonify({"ok": False, "error": f"이메일 전송 중 오류가 발생했습니다: {str(e)}"}), 500
 
 
+
+_FX_CACHE = {"rate": None, "ts": 0.0}
+
+def _get_live_usdkrw_rate() -> float:
+    now_ts = time.time()
+    if _FX_CACHE["rate"] and (now_ts - _FX_CACHE["ts"]) < 600:
+        return float(_FX_CACHE["rate"])
+
+    rate = None
+    try:
+        tk = yf.Ticker("KRW=X")
+        hist = tk.history(period="5d")
+        if hist is not None and not hist.empty and "Close" in hist.columns:
+            closes = hist["Close"].dropna()
+            if not closes.empty:
+                v = float(closes.iloc[-1])
+                if math.isfinite(v) and 800.0 < v < 2500.0:
+                    rate = round(v, 2)
+    except Exception:
+        pass
+
+    if rate is None:
+        try:
+            res = requests.get(
+                "https://m.stock.naver.com/front-api/marketIndex/productDetail?category=exchange&reutersCode=FX_USDKRW",
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=5,
+            )
+            if res.status_code == 200:
+                raw_p = str(((res.json() or {}).get("result") or {}).get("closePrice") or "").replace(",", "").strip()
+                if raw_p:
+                    v = float(raw_p)
+                    if math.isfinite(v) and 800.0 < v < 2500.0:
+                        rate = round(v, 2)
+        except Exception:
+            pass
+
+    if rate is None:
+        rate = 1400.0
+
+    _FX_CACHE["rate"] = rate
+    _FX_CACHE["ts"] = now_ts
+    return rate
+
+
+@app.route("/api/fx_rate", methods=["GET"])
+def api_fx_rate():
+    rate = _get_live_usdkrw_rate()
+    return jsonify({
+        "status": "success",
+        "pair": "USD/KRW",
+        "rate": rate,
+        "updated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    })
+
 @app.route("/api/sim/chart", methods=["GET"])
 def api_sim_chart():
     raw_symbol = (request.args.get("symbol") or "").strip()

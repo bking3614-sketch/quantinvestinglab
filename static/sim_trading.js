@@ -1231,7 +1231,8 @@
           state.refreshTimer = setInterval(() => {
             const pane = document.getElementById('paneSimTrading');
             if (pane && pane.style.display !== 'none') {
-              fetchSimChart(state.symbol, state.timeframe);
+              syncLiveExchangeRate();
+      fetchSimChart(state.symbol, state.timeframe);
       refreshAllHeldPrices();
             }
           }, 10000);
@@ -1409,6 +1410,22 @@
       fetchSimChart(sym, state.timeframe);
     }
   };
+
+  async function syncLiveExchangeRate() {
+    try {
+      const resp = await fetch('/api/fx_rate');
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const rate = Number(data && data.rate);
+      if (rate && rate > 800 && rate < 2500) {
+        state.exchangeRate = rate;
+        const fxInp = document.getElementById('simFxRateInput');
+        if (fxInp) fxInp.value = String(rate);
+        updateOrderEstimatedUI();
+        updateAccountAndTablesUI();
+      }
+    } catch (e) {}
+  }
 
   window.initSimTradingIfNeeded = function () {
     if (!state.initialized) {

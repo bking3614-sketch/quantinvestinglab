@@ -1449,6 +1449,19 @@
     }
   }
 
+  let cachedFxRate = 1400;
+  async function fetchLiveFxRate() {
+    try {
+      const resp = await fetch('/api/fx_rate');
+      if (resp.ok) {
+        const d = await resp.json();
+        const r = Number(d && d.rate);
+        if (r > 800 && r < 2500) cachedFxRate = r;
+      }
+    } catch (e) {}
+    return cachedFxRate;
+  }
+
   async function startNewGame(targetTicker) {
     initDom();
     applyIndicatorPrefsToState(loadSavedIndicatorPrefs());
@@ -1508,7 +1521,8 @@
       state.currentTurn = 0;
       state.gameEnded = false;
       state.currency = data.currency || 'KRW';
-      state.initialCapital = reqInitCap;
+      state.fxRate = state.currency === 'USD' ? await fetchLiveFxRate() : 1;
+      state.initialCapital = state.currency === 'USD' ? (reqInitCap / state.fxRate) : reqInitCap;
       state.cash = state.initialCapital;
       state.holdingQty = 0;
       state.avgBuyPrice = 0;
@@ -1591,8 +1605,9 @@
     // 데이터 모드 종료 시 최종 평가자산 저장 (Supabase DB + localStorage 폴백)
     if (state.gameMode === 'career' && !state.gameEnded) {
       state.gameEnded = true;
-      const profitAmount = Math.round(finalAsset - state.initialCapital);
-      const endCapital = Math.max(0, Math.round(finalAsset));
+      const fxMul = state.currency === 'USD' ? (state.fxRate || 1400) : 1;
+      const profitAmount = Math.round((finalAsset - state.initialCapital) * fxMul);
+      const endCapital = Math.max(0, Math.round(finalAsset * fxMul));
       const tickerCode = state.tickerInfo?.ticker || dom.tickerInput?.value?.trim() || 'RANDOM';
       recordCareerGameResult({
         ticker: tickerCode,
