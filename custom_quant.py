@@ -2531,6 +2531,39 @@ def execute_screener(
 # 6. 백테스트 시뮬레이션 엔진 (Quant Backtester Engine)
 # ==============================================================================
 
+
+def _fetch_live_usdkrw_rate() -> float:
+    """실시간 원/달러(USD/KRW) 환율 조회 (yfinance KRW=X -> 네이버 금융 -> 폴백 1400.0)"""
+    try:
+        tk = yf.Ticker("KRW=X")
+        hist = tk.history(period="5d")
+        if hist is not None and not hist.empty and "Close" in hist.columns:
+            closes = hist["Close"].dropna()
+            if not closes.empty:
+                rate = float(closes.iloc[-1])
+                if math.isfinite(rate) and 800.0 < rate < 2500.0:
+                    return round(rate, 2)
+    except Exception:
+        pass
+
+    try:
+        res = requests.get(
+            "https://m.stock.naver.com/front-api/marketIndex/productDetail?category=exchange&reutersCode=FX_USDKRW",
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=5,
+        )
+        if res.status_code == 200:
+            jd = res.json()
+            raw_p = str((jd.get("result") or {}).get("closePrice") or "").replace(",", "").strip()
+            if raw_p:
+                rate = float(raw_p)
+                if math.isfinite(rate) and 800.0 < rate < 2500.0:
+                    return round(rate, 2)
+    except Exception:
+        pass
+
+    return 1400.0
+
 def execute_backtest(
     country: str = "KR",
     market: str = "ALL",
@@ -2553,6 +2586,14 @@ def execute_backtest(
     스크리닝 조건과 기간을 기반으로 리밸런싱 백테스트 수행
     """
     norm_country = normalize_country(country)
+    initial_capital_krw = float(initial_capital)
+    if norm_country != "KR":
+        fx_rate = _fetch_live_usdkrw_rate()
+        backtest_currency = "USD"
+        initial_capital = initial_capital_krw / fx_rate
+    else:
+        fx_rate = 1.0
+        backtest_currency = "KRW"
 
     if not end_date:
         end_date = datetime.now().strftime("%Y-%m-%d")
@@ -2608,7 +2649,16 @@ def execute_backtest(
     # 3. 주가 히스토리 다운로드
     price_df = data_manager.get_price_history(all_tickers, start_date, end_date)
     if price_df.empty:
-        return _fallback_simulation(initial_capital, start_date, end_date, screened_candidates, main_benchmark_ticker, benchmark_label)
+        fb_res = _fallback_simulation(initial_capital, start_date, end_date, screened_candidates, main_benchmark_ticker, benchmark_label)
+        fb_res["currency"] = backtest_currency
+        fb_res["fx_rate"] = fx_rate
+        fb_res["initial_capital_krw"] = round(initial_capital_krw, 0)
+        if isinstance(fb_res.get("parameters"), dict):
+            fb_res["parameters"]["currency"] = backtest_currency
+            fb_res["parameters"]["fx_rate"] = fx_rate
+            fb_res["parameters"]["initial_capital_krw"] = round(initial_capital_krw, 0)
+            fb_res["parameters"]["initial_capital"] = round(float(initial_capital), 2 if backtest_currency == "USD" else 0)
+        return fb_res
 
     price_df = price_df.loc[:, ~price_df.columns.duplicated()]
 
@@ -2825,10 +2875,11 @@ def execute_backtest(
         p_val = portfolio_values.iloc[idx]
         b_val = benchmark_norm.iloc[idx]
 
+        dec_places = 2 if backtest_currency == "USD" else 0
         portfolio_curve.append({
             "date": dt_str,
-            "value": round(float(p_val), 0),
-            "benchmark_value": round(float(b_val), 0)
+            "value": round(float(p_val), dec_places),
+            "benchmark_value": round(float(b_val), dec_places)
         })
         cumulative_returns.append({
             "date": dt_str,
@@ -2840,12 +2891,18 @@ def execute_backtest(
 
     return {
         "status": "success",
+        "currency": backtest_currency,
+        "fx_rate": fx_rate,
+        "initial_capital_krw": round(initial_capital_krw, 0),
         "parameters": {
             "country": norm_country,
             "market": market,
             "start_date": start_date,
             "end_date": end_date,
-            "initial_capital": initial_capital,
+            "currency": backtest_currency,
+            "fx_rate": fx_rate,
+            "initial_capital_krw": round(initial_capital_krw, 0),
+            "initial_capital": round(float(initial_capital), 2 if backtest_currency == "USD" else 0),
             "rebalance_period": rebalance_period,
             "top_n": top_n,
             "transaction_cost": transaction_cost,

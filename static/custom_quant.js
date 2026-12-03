@@ -238,13 +238,14 @@
     }
   }
 
-  function formatCurrency(val, country) {
+  function formatCurrency(val, country, currency) {
     if (val === null || val === undefined || isNaN(val)) return '-';
-    const num = Math.round(Number(val));
-    if (country === 'US') {
-      return '$ ' + num.toLocaleString();
+    const n = Number(val);
+    const isUsd = currency === 'USD' || (!currency && country && country !== 'KR');
+    if (isUsd) {
+      return '$ ' + n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     }
-    return '₩ ' + num.toLocaleString();
+    return '₩ ' + Math.round(n).toLocaleString();
   }
 
   function formatCap(cap, country) {
@@ -1186,7 +1187,8 @@
 
       const cqResEl = document.querySelector('#tabCustomQuant .cq-results-container');
       if (cqResEl) cqResEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      showStatusBanner(`[${state.country}] 퀀트 전략 백테스트 완료! (CAGR: ${res.metrics?.cagr || 0}%, MDD: -${Math.abs(res.metrics?.mdd || 0)}%)`, 'success');
+      const fxNote = (res.currency === 'USD' && res.fx_rate) ? ` · 적용 환율 1$=${Number(res.fx_rate).toLocaleString()}원` : '';
+      showStatusBanner(`[${state.country}] 퀀트 전략 백테스트 완료! (CAGR: ${res.metrics?.cagr || 0}%, MDD: -${Math.abs(res.metrics?.mdd || 0)}%${fxNote})`, 'success');
 
     } catch (err) {
       console.error('[Custom Quant] 백테스트 실패:', err);
@@ -1268,11 +1270,12 @@
     if (res.portfolio_curve && res.portfolio_curve.length > 0) {
       finalWealth = res.portfolio_curve[res.portfolio_curve.length - 1].value;
     } else if (metrics.total_return !== undefined) {
-      finalWealth = initialCapital * (1 + metrics.total_return / 100);
+      const effCap = (res.parameters && res.parameters.initial_capital) ? res.parameters.initial_capital : initialCapital;
+      finalWealth = effCap * (1 + metrics.total_return / 100);
     }
 
     if (dom.kpiFinalWealth) {
-      dom.kpiFinalWealth.textContent = formatCurrency(finalWealth, state.country);
+      dom.kpiFinalWealth.textContent = formatCurrency(finalWealth, state.country, res.currency);
     }
     if (dom.kpiTotalReturn) {
       const totRet = metrics.total_return || 0;
@@ -1430,10 +1433,11 @@
                 if (isPercentMode) {
                   return `${label}: ${(val >= 0 ? '+' : '')}${val.toFixed(1)}%`;
                 }
-                if (state.country === 'KR') {
+                const isUsdChart = res.currency === 'USD' || (!res.currency && state.country !== 'KR');
+                if (!isUsdChart) {
                   return `${label}: ₩ ${Math.round(val).toLocaleString()}`;
                 }
-                return `${label}: $ ${Math.round(val).toLocaleString()}`;
+                return `${label}: $ ${Number(val).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
               }
             }
           }
@@ -1460,7 +1464,8 @@
               font: { size: 11 },
               callback: function (val) {
                 if (isPercentMode) return val + '%';
-                if (state.country === 'KR') {
+                const isUsdAxis = res.currency === 'USD' || (!res.currency && state.country !== 'KR');
+                if (!isUsdAxis) {
                   if (val >= 1e8) return (val / 1e8).toFixed(1) + '억';
                   if (val >= 1e4) return Math.round(val / 1e4) + '만';
                   return val.toLocaleString();
