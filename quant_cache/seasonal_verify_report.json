@@ -1,6 +1,104 @@
 {
-  "updated_at": "2026-12-03 13:21:00",
+  "updated_at": "2026-12-03 13:34:07",
   "kospi_changes": [],
+  "us_sp500_stats": {
+    "1": {
+      "avgReturn": 0.12,
+      "upCount": 15,
+      "totalYears": 28,
+      "oddAvg": 1.2,
+      "evenAvg": -0.95,
+      "rank": 9
+    },
+    "2": {
+      "avgReturn": -0.34,
+      "upCount": 14,
+      "totalYears": 29,
+      "oddAvg": -0.74,
+      "evenAvg": 0.03,
+      "rank": 11
+    },
+    "3": {
+      "avgReturn": 1.08,
+      "upCount": 18,
+      "totalYears": 29,
+      "oddAvg": 0.82,
+      "evenAvg": 1.33,
+      "rank": 5
+    },
+    "4": {
+      "avgReturn": 1.92,
+      "upCount": 21,
+      "totalYears": 29,
+      "oddAvg": 3.4,
+      "evenAvg": 0.53,
+      "rank": 2
+    },
+    "5": {
+      "avgReturn": 0.62,
+      "upCount": 20,
+      "totalYears": 29,
+      "oddAvg": 1.28,
+      "evenAvg": 0.0,
+      "rank": 7
+    },
+    "6": {
+      "avgReturn": 0.24,
+      "upCount": 18,
+      "totalYears": 29,
+      "oddAvg": 1.28,
+      "evenAvg": -0.72,
+      "rank": 8
+    },
+    "7": {
+      "avgReturn": 1.23,
+      "upCount": 18,
+      "totalYears": 29,
+      "oddAvg": 1.48,
+      "evenAvg": 0.99,
+      "rank": 4
+    },
+    "8": {
+      "avgReturn": -0.29,
+      "upCount": 17,
+      "totalYears": 29,
+      "oddAvg": -1.11,
+      "evenAvg": 0.47,
+      "rank": 10
+    },
+    "9": {
+      "avgReturn": -1.08,
+      "upCount": 14,
+      "totalYears": 29,
+      "oddAvg": -0.98,
+      "evenAvg": -1.17,
+      "rank": 12
+    },
+    "10": {
+      "avgReturn": 1.67,
+      "upCount": 18,
+      "totalYears": 29,
+      "oddAvg": 3.29,
+      "evenAvg": 0.15,
+      "rank": 3
+    },
+    "11": {
+      "avgReturn": 2.04,
+      "upCount": 22,
+      "totalYears": 29,
+      "oddAvg": 2.27,
+      "evenAvg": 1.83,
+      "rank": 1
+    },
+    "12": {
+      "avgReturn": 0.95,
+      "upCount": 19,
+      "totalYears": 28,
+      "oddAvg": 1.89,
+      "evenAvg": 0.01,
+      "rank": 6
+    }
+  },
   "stock_modifications": [],
   "newly_qualified_70plus": {
     "1": [],
@@ -16,7 +114,22 @@
     "11": [],
     "12": []
   },
+  "us_newly_qualified_70plus": {
+    "1": [],
+    "2": [],
+    "3": [],
+    "4": [],
+    "5": [],
+    "6": [],
+    "7": [],
+    "8": [],
+    "9": [],
+    "10": [],
+    "11": [],
+    "12": []
+  },
   "errors": [
-    "1단계 코스피 검증 실패: HTTPSConnectionPool(host='fchart.stock.naver.com', port=443): Max retries exceeded with url: /sise.nhn?symbol=KOSPI&timeframe=month&count=360&requestType=0 (Caused by NameResolutionError(\"HTTPSConnection(host='fchart.stock.naver.com', port=443): Failed to resolve 'fchart.stock.naver.com' ([Errno -3] Temporary failure in name resolution)\"))"
+    "KR 코스피 검증 실패: HTTPSConnectionPool(host='fchart.stock.naver.com', port=443): Max retries exceeded with url: /sise.nhn?symbol=KOSPI&timeframe=month&count=360&requestType=0 (Caused by NameResolutionError(\"HTTPSConnection(host='fchart.stock.naver.com', port=443): Failed to resolve 'fchart.stock.naver.com' ([Errno -3] Temporary failure in name resolution)\"))",
+    "US 종목 스크리닝 생략: yfinance 패키지가 설치되지 않았습니다."
   ]
 }

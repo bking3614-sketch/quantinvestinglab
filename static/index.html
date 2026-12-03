@@ -2026,11 +2026,11 @@
               <!-- 국가 선택 -->
               <div class="cq-form-group">
                 <label class="cq-label">국가 선택</label>
-                <div class="cq-pill-group" id="cqCountryGroup">
-                  <button type="button" class="cq-pill-btn active" data-country="KR"><i class="fa-solid fa-flag"></i> 한국</button>
-                  <button type="button" class="cq-pill-btn" data-country="US"><i class="fa-solid fa-flag-usa"></i> 미국</button>
-                  <button type="button" class="cq-pill-btn" data-country="HK"><i class="fa-solid fa-city"></i> 홍콩</button>
-                  <button type="button" class="cq-pill-btn" data-country="JP"><i class="fa-solid fa-sun"></i> 일본</button>
+                <div class="cq-pill-group country-segment-tabs" id="cqCountryGroup">
+                  <button type="button" class="cq-pill-btn country-seg-btn active" data-country="KR"><svg class="flag-svg" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#fff"/><circle cx="10" cy="7" r="3.4" fill="#cd2e3a"/><path d="M10 7a1.7 1.7 0 0 1 0 3.4 3.4 3.4 0 0 1-3.4-3.4 1.7 1.7 0 0 1 3.4 0z" fill="#0047a0"/><path d="M10 3.6a1.7 1.7 0 0 1 0 3.4 1.7 1.7 0 0 0 0-3.4z" fill="#cd2e3a"/><g stroke="#111" stroke-width="0.9" stroke-linecap="square"><line x1="3.2" y1="3.2" x2="5.2" y2="1.8"/><line x1="3.8" y1="4.1" x2="5.8" y2="2.7"/><line x1="4.4" y1="5.0" x2="6.4" y2="3.6"/><line x1="14.8" y1="1.8" x2="16.8" y2="3.2"/><line x1="14.2" y1="2.7" x2="16.2" y2="4.1"/><line x1="13.6" y1="3.6" x2="15.6" y2="5.0"/><line x1="3.2" y1="10.8" x2="5.2" y2="12.2"/><line x1="3.8" y1="9.9" x2="5.8" y2="11.3"/><line x1="4.4" y1="9.0" x2="6.4" y2="10.4"/><line x1="14.8" y1="12.2" x2="16.8" y2="10.8"/><line x1="14.2" y1="11.3" x2="16.2" y2="9.9"/><line x1="13.6" y1="10.4" x2="15.6" y2="9.0"/></g></svg><span>한국</span></button>
+                  <button type="button" class="cq-pill-btn country-seg-btn" data-country="US"><svg class="flag-svg" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#b22234"/><g fill="#fff"><rect y="1.1" width="20" height="1.05"/><rect y="3.2" width="20" height="1.05"/><rect y="5.3" width="20" height="1.05"/><rect y="7.4" width="20" height="1.05"/><rect y="9.5" width="20" height="1.05"/><rect y="11.6" width="20" height="1.05"/></g><rect width="8.8" height="7.5" fill="#3c3b6e"/><g fill="#fff"><circle cx="2" cy="1.8" r="0.55"/><circle cx="4.4" cy="1.8" r="0.55"/><circle cx="6.8" cy="1.8" r="0.55"/><circle cx="3.2" cy="3.7" r="0.55"/><circle cx="5.6" cy="3.7" r="0.55"/><circle cx="2" cy="5.6" r="0.55"/><circle cx="4.4" cy="5.6" r="0.55"/><circle cx="6.8" cy="5.6" r="0.55"/></g></svg><span>미국</span></button>
+                  <button type="button" class="cq-pill-btn country-seg-btn" data-country="HK"><svg class="flag-svg" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#de2910"/><g fill="#fff" transform="translate(10 7)"><ellipse cx="0" cy="-2.8" rx="1.1" ry="2.2" transform="rotate(15)"/><ellipse cx="0" cy="-2.8" rx="1.1" ry="2.2" transform="rotate(87)"/><ellipse cx="0" cy="-2.8" rx="1.1" ry="2.2" transform="rotate(159)"/><ellipse cx="0" cy="-2.8" rx="1.1" ry="2.2" transform="rotate(231)"/><ellipse cx="0" cy="-2.8" rx="1.1" ry="2.2" transform="rotate(303)"/></g></svg><span>홍콩</span></button>
+                  <button type="button" class="cq-pill-btn country-seg-btn" data-country="JP"><svg class="flag-svg" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#fff"/><circle cx="10" cy="7" r="3.9" fill="#bc002d"/></svg><span>일본</span></button>
                 </div>
               </div>
 
@@ -2788,9 +2788,15 @@
               </span>
             </div>
           </div>
-          <div class="sp-search-wrap">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <input type="text" id="spSearchInput" class="sp-search-input" placeholder="종목명 또는 업종 검색...">
+          <div class="sp-header-controls">
+            <div class="country-segment-tabs" id="spCountryTabs" role="tablist" aria-label="계절별 추천종목 국가 선택">
+              <button type="button" class="country-seg-btn active" data-country="KR" role="tab" aria-selected="true"><svg class="flag-svg" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#fff"/><circle cx="10" cy="7" r="3.4" fill="#cd2e3a"/><path d="M10 7a1.7 1.7 0 0 1 0 3.4 3.4 3.4 0 0 1-3.4-3.4 1.7 1.7 0 0 1 3.4 0z" fill="#0047a0"/><path d="M10 3.6a1.7 1.7 0 0 1 0 3.4 1.7 1.7 0 0 0 0-3.4z" fill="#cd2e3a"/><g stroke="#111" stroke-width="0.9" stroke-linecap="square"><line x1="3.2" y1="3.2" x2="5.2" y2="1.8"/><line x1="3.8" y1="4.1" x2="5.8" y2="2.7"/><line x1="4.4" y1="5.0" x2="6.4" y2="3.6"/><line x1="14.8" y1="1.8" x2="16.8" y2="3.2"/><line x1="14.2" y1="2.7" x2="16.2" y2="4.1"/><line x1="13.6" y1="3.6" x2="15.6" y2="5.0"/><line x1="3.2" y1="10.8" x2="5.2" y2="12.2"/><line x1="3.8" y1="9.9" x2="5.8" y2="11.3"/><line x1="4.4" y1="9.0" x2="6.4" y2="10.4"/><line x1="14.8" y1="12.2" x2="16.8" y2="10.8"/><line x1="14.2" y1="11.3" x2="16.2" y2="9.9"/><line x1="13.6" y1="10.4" x2="15.6" y2="9.0"/></g></svg><span>한국</span></button>
+              <button type="button" class="country-seg-btn" data-country="US" role="tab" aria-selected="false"><svg class="flag-svg" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#b22234"/><g fill="#fff"><rect y="1.1" width="20" height="1.05"/><rect y="3.2" width="20" height="1.05"/><rect y="5.3" width="20" height="1.05"/><rect y="7.4" width="20" height="1.05"/><rect y="9.5" width="20" height="1.05"/><rect y="11.6" width="20" height="1.05"/></g><rect width="8.8" height="7.5" fill="#3c3b6e"/><g fill="#fff"><circle cx="2" cy="1.8" r="0.55"/><circle cx="4.4" cy="1.8" r="0.55"/><circle cx="6.8" cy="1.8" r="0.55"/><circle cx="3.2" cy="3.7" r="0.55"/><circle cx="5.6" cy="3.7" r="0.55"/><circle cx="2" cy="5.6" r="0.55"/><circle cx="4.4" cy="5.6" r="0.55"/><circle cx="6.8" cy="5.6" r="0.55"/></g></svg><span>미국</span></button>
+            </div>
+            <div class="sp-search-wrap">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" id="spSearchInput" class="sp-search-input" placeholder="종목명, 티커 또는 업종 검색...">
+            </div>
           </div>
         </div>
 

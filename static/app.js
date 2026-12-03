@@ -4802,3 +4802,14 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
+// 공통 SVG 국기 아이콘 헬퍼 (Windows/macOS/모바일 크로스 플랫폼 지원)
+window.renderFlagSvg = function (countryCode) {
+  const map = {
+    KR: '<svg class="flag-svg" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#fff"/><circle cx="10" cy="7" r="3.4" fill="#cd2e3a"/><path d="M10 7a1.7 1.7 0 0 1 0 3.4 3.4 3.4 0 0 1-3.4-3.4 1.7 1.7 0 0 1 3.4 0z" fill="#0047a0"/><path d="M10 3.6a1.7 1.7 0 0 1 0 3.4 1.7 1.7 0 0 0 0-3.4z" fill="#cd2e3a"/><g stroke="#111" stroke-width="0.9" stroke-linecap="square"><line x1="3.2" y1="3.2" x2="5.2" y2="1.8"/><line x1="3.8" y1="4.1" x2="5.8" y2="2.7"/><line x1="4.4" y1="5.0" x2="6.4" y2="3.6"/><line x1="14.8" y1="1.8" x2="16.8" y2="3.2"/><line x1="14.2" y1="2.7" x2="16.2" y2="4.1"/><line x1="13.6" y1="3.6" x2="15.6" y2="5.0"/><line x1="3.2" y1="10.8" x2="5.2" y2="12.2"/><line x1="3.8" y1="9.9" x2="5.8" y2="11.3"/><line x1="4.4" y1="9.0" x2="6.4" y2="10.4"/><line x1="14.8" y1="12.2" x2="16.8" y2="10.8"/><line x1="14.2" y1="11.3" x2="16.2" y2="9.9"/><line x1="13.6" y1="10.4" x2="15.6" y2="9.0"/></g></svg>',
+    US: '<svg class="flag-svg" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#b22234"/><g fill="#fff"><rect y="1.1" width="20" height="1.05"/><rect y="3.2" width="20" height="1.05"/><rect y="5.3" width="20" height="1.05"/><rect y="7.4" width="20" height="1.05"/><rect y="9.5" width="20" height="1.05"/><rect y="11.6" width="20" height="1.05"/></g><rect width="8.8" height="7.5" fill="#3c3b6e"/><g fill="#fff"><circle cx="2" cy="1.8" r="0.55"/><circle cx="4.4" cy="1.8" r="0.55"/><circle cx="6.8" cy="1.8" r="0.55"/><circle cx="3.2" cy="3.7" r="0.55"/><circle cx="5.6" cy="3.7" r="0.55"/><circle cx="2" cy="5.6" r="0.55"/><circle cx="4.4" cy="5.6" r="0.55"/><circle cx="6.8" cy="5.6" r="0.55"/></g></svg>',
+    HK: '<svg class="flag-svg" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#de2910"/><g fill="#fff" transform="translate(10 7)"><ellipse cx="0" cy="-2.8" rx="1.1" ry="2.2" transform="rotate(15)"/><ellipse cx="0" cy="-2.8" rx="1.1" ry="2.2" transform="rotate(87)"/><ellipse cx="0" cy="-2.8" rx="1.1" ry="2.2" transform="rotate(159)"/><ellipse cx="0" cy="-2.8" rx="1.1" ry="2.2" transform="rotate(231)"/><ellipse cx="0" cy="-2.8" rx="1.1" ry="2.2" transform="rotate(303)"/></g></svg>',
+    JP: '<svg class="flag-svg" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#fff"/><circle cx="10" cy="7" r="3.9" fill="#bc002d"/></svg>',
+  };
+  return map[String(countryCode || 'KR').toUpperCase()] || map.KR;
+};
