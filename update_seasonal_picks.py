@@ -2,9 +2,9 @@
 """
 update_seasonal_picks.py
 1) 한국(KR) 코스피(^KS11) & 미국(US) S&P 500(^GSPC) 28년(1998~현재) 월별 통계 검증 및 산출
-2) static/seasonal_picks.js 내 KR 1~12월 top10 / bottom10 종목 교차 검증 (yfinance 1순위 -> 네이버 월봉 2순위)
-3) 한국 KRX(krx_listed_stocks.json) 및 미국 S&P 500 + NASDAQ 100(~500종목) 대상 10년+ & 상승확률 70%+ 종목 자동 스크리닝
-4) quant_cache/seasonal_verify_report.json 리포트 저장 및 static/seasonal_picks.js({ KR, US }) 최신화
+2) KR/US 공통 월간 수익률 = (월봉 Close - 월봉 Open) / 월봉 Open * 100 (미완성 당월 제외, 직전 마감월까지 최근 20년)
+3) KR/US 공통 70% 규칙: 관측 연수 10년 이상 & 상승확률 70% 이상만 qualified70Plus/top10 편입 (미달 시 자동 탈락 기록)
+4) yfinance MultiIndex (Ticker, Price) / (Price, Ticker) 양방향 안전 파싱 지원
 """
 
 import argparse
@@ -131,10 +131,8 @@ US_MAJOR_TICKERS = [
     {"ticker": "MRVL", "name": "마벨테크놀로지 (MRVL)", "sector": "반도체"},
     {"ticker": "SNPS", "name": "시놉시스 (SNPS)", "sector": "반도체 EDA"},
     {"ticker": "CDNS", "name": "케이던스 (CDNS)", "sector": "반도체 EDA"},
-    {"ticker": "KLAC", "name": "KLA (KLAC)", "sector": "반도체장비"},
     {"ticker": "ADI", "name": "아날로그디바이스 (ADI)", "sector": "반도체"},
     {"ticker": "NXPI", "name": "NXP반도체 (NXPI)", "sector": "차량용 반도체"},
-    {"ticker": "PANW", "name": "팔로알토 (PANW)", "sector": "보안"},
     {"ticker": "FTNT", "name": "포티넷 (FTNT)", "sector": "보안"},
     {"ticker": "PYPL", "name": "페이팔 (PYPL)", "sector": "핀테크"},
     {"ticker": "SQ", "name": "블록 (SQ)", "sector": "핀테크"},
@@ -237,6 +235,54 @@ US_MAJOR_TICKERS = [
 ]
 
 
+def _drop_incomplete_current_month(df: pd.DataFrame) -> pd.DataFrame:
+    """아직 마감되지 않은 진행 중인 현재 달(당월)의 미완성 월봉 제외"""
+    if df is None or df.empty:
+        return df
+    df = df.copy()
+    df.index = pd.to_datetime(df.index)
+    curr_period = pd.Timestamp.today().to_period("M")
+    return df[df.index.to_period("M") < curr_period]
+
+
+def _calc_open_to_close_monthly_returns(df: pd.DataFrame) -> pd.Series:
+    """월봉 Open 대비 Close 수익률(%) = (Close - Open) / Open * 100"""
+    if df is None or df.empty:
+        return pd.Series(dtype=float)
+    df = _drop_incomplete_current_month(df)
+    if df.empty or "Open" not in df.columns or "Close" not in df.columns:
+        return pd.Series(dtype=float)
+    o = pd.to_numeric(df["Open"], errors="coerce")
+    c = pd.to_numeric(df["Close"], errors="coerce")
+    valid = (o > 0) & (c > 0) & o.notna() & c.notna()
+    rets = ((c[valid] - o[valid]) / o[valid]) * 100.0
+    return rets.dropna()
+
+
+def _extract_ohlc_from_download(raw_df: pd.DataFrame, ticker: str, batch_len: int) -> pd.DataFrame:
+    """yfinance MultiIndex ((Ticker, Price) 또는 (Price, Ticker)) 및 단일 DataFrame 안전 파싱"""
+    if raw_df is None or raw_df.empty:
+        return pd.DataFrame()
+    if not isinstance(raw_df.columns, pd.MultiIndex):
+        if "Open" in raw_df.columns and "Close" in raw_df.columns:
+            return raw_df[["Open", "Close"]].dropna()
+        return pd.DataFrame()
+
+    lvl0 = raw_df.columns.get_level_values(0)
+    lvl1 = raw_df.columns.get_level_values(1)
+    sub = None
+    if ticker in lvl0:
+        sub = raw_df[ticker]
+    elif ticker in lvl1:
+        sub = raw_df.xs(ticker, axis=1, level=1)
+
+    if sub is None or not isinstance(sub, pd.DataFrame):
+        return pd.DataFrame()
+    if "Open" in sub.columns and "Close" in sub.columns:
+        return sub[["Open", "Close"]].dropna()
+    return pd.DataFrame()
+
+
 def load_krx_master() -> List[Dict[str, str]]:
     if not KRX_STOCKS_PATH.exists():
         return []
@@ -246,49 +292,38 @@ def load_krx_master() -> List[Dict[str, str]]:
 
 
 def load_us_universe() -> List[Dict[str, str]]:
-    """S&P 500 + NASDAQ 100 구성 종목(~500여 개) 수집 (대표 종목 한글명/섹터 우선 병합)"""
-    us_map: Dict[str, Dict[str, str]] = {it["ticker"]: dict(it) for it in US_MAJOR_TICKERS}
+    """S&P 500 + NASDAQ 100 구성 종목(~500여 개) 수집 (내장 190+ 대표 티커 우선 보장)"""
+    us_map: Dict[str, Dict[str, str]] = {}
+    for it in US_MAJOR_TICKERS:
+        us_map[it["ticker"]] = dict(it)
 
-    # 1) S&P 500 (Wikipedia)
-    try:
-        r = requests.get("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", headers=HEADERS, timeout=10)
-        if r.status_code == 200:
-            tables = pd.read_html(StringIO(r.text))
-            if tables:
-                df = tables[0]
-                for _, row in df.iterrows():
-                    sym = str(row.get("Symbol", "")).strip().upper().replace(".", "-")
-                    name = str(row.get("Security", sym)).strip()
-                    sec = str(row.get("GICS Sector", "US Equity")).strip()
-                    if sym and sym != "NAN":
-                        us_map[sym] = {"ticker": sym, "name": name, "sector": sec}
-    except Exception:
-        pass
-
-    # 2) NASDAQ 100 (Wikipedia)
-    try:
-        r = requests.get("https://en.wikipedia.org/wiki/Nasdaq-100", headers=HEADERS, timeout=10)
-        if r.status_code == 200:
+    for url, default_sec in (
+        ("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", "US Equity"),
+        ("https://en.wikipedia.org/wiki/Nasdaq-100", "NASDAQ 100"),
+    ):
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=8)
+            if r.status_code != 200:
+                continue
             tables = pd.read_html(StringIO(r.text))
             for df in tables:
                 cols = [str(c) for c in df.columns]
-                if "Ticker" in cols or "Symbol" in cols:
-                    sym_col = "Ticker" if "Ticker" in cols else "Symbol"
-                    name_col = "Company" if "Company" in cols else ("Security" if "Security" in cols else None)
-                    sec_col = "GICS Sector" if "GICS Sector" in cols else ("ICB Industry" if "ICB Industry" in cols else None)
-                    for _, row in df.iterrows():
-                        sym = str(row.get(sym_col, "")).strip().upper().replace(".", "-")
-                        if sym and sym != "NAN" and sym not in us_map:
-                            us_map[sym] = {
-                                "ticker": sym,
-                                "name": str(row.get(name_col, sym)).strip() if name_col else sym,
-                                "sector": str(row.get(sec_col, "NASDAQ 100")).strip() if sec_col else "NASDAQ 100",
-                            }
-                    break
-    except Exception:
-        pass
-
-
+                sym_col = "Symbol" if "Symbol" in cols else ("Ticker" if "Ticker" in cols else None)
+                if not sym_col:
+                    continue
+                name_col = "Security" if "Security" in cols else ("Company" if "Company" in cols else None)
+                sec_col = "GICS Sector" if "GICS Sector" in cols else ("ICB Industry" if "ICB Industry" in cols else None)
+                for _, row in df.iterrows():
+                    sym = str(row.get(sym_col, "")).strip().upper().replace(".", "-")
+                    if sym and sym != "NAN" and sym not in us_map:
+                        us_map[sym] = {
+                            "ticker": sym,
+                            "name": str(row.get(name_col, sym)).strip() if name_col else sym,
+                            "sector": str(row.get(sec_col, default_sec)).strip() if sec_col else default_sec,
+                        }
+                break
+        except Exception:
+            continue
 
     return list(us_map.values())
 
@@ -304,7 +339,6 @@ def build_name_to_code_map(krx_list: List[Dict[str, str]]) -> Dict[str, str]:
 
 
 def parse_seasonal_js() -> Tuple[Dict[str, Dict[int, Dict[str, Any]]], str]:
-    """static/seasonal_picks.js에서 window.SEASONAL_PICKS_DATA({ KR, US })와 하단 렌더러 분리 추출"""
     raw = SEASONAL_JS_PATH.read_text(encoding="utf-8")
     if ENGINE_MARKER not in raw:
         raise RuntimeError("static/seasonal_picks.js에서 렌더링 엔진 시작 마커를 찾을 수 없습니다.")
@@ -352,17 +386,13 @@ def write_seasonal_js(data: Dict[str, Dict[int, Dict[str, Any]]], engine_code: s
 
 
 def fetch_kospi_monthly_returns(start_date: str = "1998-01-01") -> pd.Series:
-    """1순위 yfinance ^KS11, 2순위 네이버 증권 KOSPI 월봉"""
     if HAS_YFINANCE:
         try:
             df = yf.download("^KS11", start=start_date, interval="1mo", auto_adjust=True, progress=False)
-            if df is not None and not df.empty:
-                close = df["Close"].iloc[:, 0] if isinstance(df["Close"], pd.DataFrame) else df["Close"]
-                close = close.dropna()
-                if len(close) >= 24:
-                    rets = close.pct_change().dropna() * 100.0
-                    rets.index = pd.to_datetime(rets.index)
-                    return rets
+            ohlc = _extract_ohlc_from_download(df, "^KS11", 1)
+            rets = _calc_open_to_close_monthly_returns(ohlc)
+            if len(rets) >= 24:
+                return rets
         except Exception:
             pass
 
@@ -376,29 +406,25 @@ def fetch_kospi_monthly_returns(start_date: str = "1998-01-01") -> pd.Series:
         if len(parts) >= 5:
             try:
                 dt = pd.to_datetime(parts[0][:8], format="%Y%m%d")
-                c = float(parts[4])
-                if c > 0 and dt >= pd.Timestamp(start_date):
-                    rows.append((dt, c))
+                o_v, c_v = float(parts[1]), float(parts[4])
+                if o_v > 0 and c_v > 0 and dt >= pd.Timestamp(start_date):
+                    rows.append((dt, o_v, c_v))
             except Exception:
                 continue
     if len(rows) < 24:
         raise RuntimeError("코스피 월간 데이터를 충분히 수집하지 못했습니다.")
-    s = pd.Series([r[1] for r in rows], index=pd.DatetimeIndex([r[0] for r in rows])).sort_index()
-    return s.pct_change().dropna() * 100.0
+    df = pd.DataFrame(rows, columns=["dt", "Open", "Close"]).set_index("dt").sort_index()
+    return _calc_open_to_close_monthly_returns(df)
 
 
 def fetch_sp500_monthly_returns(start_date: str = "1998-01-01") -> pd.Series:
-    """1순위 yfinance ^GSPC, 2순위 로컬 data_cache.csv ^GSPC 폴백"""
     if HAS_YFINANCE:
         try:
             df = yf.download("^GSPC", start=start_date, interval="1mo", auto_adjust=True, progress=False)
-            if df is not None and not df.empty:
-                close = df["Close"].iloc[:, 0] if isinstance(df["Close"], pd.DataFrame) else df["Close"]
-                close = close.dropna()
-                if len(close) >= 24:
-                    rets = close.pct_change().dropna() * 100.0
-                    rets.index = pd.to_datetime(rets.index)
-                    return rets
+            ohlc = _extract_ohlc_from_download(df, "^GSPC", 1)
+            rets = _calc_open_to_close_monthly_returns(ohlc)
+            if len(rets) >= 24:
+                return rets
         except Exception:
             pass
 
@@ -407,14 +433,15 @@ def fetch_sp500_monthly_returns(start_date: str = "1998-01-01") -> pd.Series:
         if "^GSPC" in df.columns:
             s = df["^GSPC"].dropna()
             s = s[s.index >= pd.Timestamp(start_date)]
-            monthly = s.resample("ME").last().dropna()
-            if len(monthly) >= 24:
-                return monthly.pct_change().dropna() * 100.0
+            monthly = s.resample("ME").agg(Open="first", Close="last").dropna()
+            rets = _calc_open_to_close_monthly_returns(monthly)
+            if len(rets) >= 24:
+                return rets
 
     raise RuntimeError("S&P 500(^GSPC) 월간 데이터를 수집하지 못했습니다.")
 
 
-def fetch_naver_monthly_closes(code: str, count: int = 245) -> pd.Series:
+def fetch_naver_monthly_ohlc(code: str, count: int = 245) -> pd.DataFrame:
     url = f"https://fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=month&count={count}&requestType=0"
     res = requests.get(url, headers=HEADERS, timeout=8)
     res.raise_for_status()
@@ -425,15 +452,15 @@ def fetch_naver_monthly_closes(code: str, count: int = 245) -> pd.Series:
         if len(parts) >= 5:
             try:
                 dt = pd.to_datetime(parts[0][:8], format="%Y%m%d")
-                c = float(parts[4])
-                if c > 0:
-                    rows.append((dt, c))
+                o_v, c_v = float(parts[1]), float(parts[4])
+                if o_v > 0 and c_v > 0:
+                    rows.append((dt, o_v, c_v))
             except Exception:
                 continue
     if not rows:
-        return pd.Series(dtype=float)
-    s = pd.Series([r[1] for r in rows], index=pd.DatetimeIndex([r[0] for r in rows])).sort_index()
-    return s[~s.index.duplicated(keep="last")]
+        return pd.DataFrame()
+    df = pd.DataFrame(rows, columns=["dt", "Open", "Close"]).set_index("dt").sort_index()
+    return df[~df.index.duplicated(keep="last")]
 
 
 def fetch_stock_monthly_returns(code: str, prefer_yfinance: bool = True) -> pd.Series:
@@ -442,19 +469,15 @@ def fetch_stock_monthly_returns(code: str, prefer_yfinance: bool = True) -> pd.S
             try:
                 tk = yf.Ticker(f"{code}{suffix}")
                 hist = tk.history(period="20y", interval="1mo", auto_adjust=True)
-                if hist is not None and not hist.empty and "Close" in hist.columns:
-                    c = hist["Close"].dropna()
-                    if len(c) >= 13:
-                        rets = c.pct_change().dropna() * 100.0
-                        rets.index = pd.to_datetime(rets.index)
-                        return rets.tail(240)
+                rets = _calc_open_to_close_monthly_returns(hist)
+                if len(rets) >= 12:
+                    return rets.tail(240)
             except Exception:
                 continue
 
-    closes = fetch_naver_monthly_closes(code, count=245)
-    if len(closes) < 13:
-        return pd.Series(dtype=float)
-    return (closes.pct_change().dropna() * 100.0).tail(240)
+    df = fetch_naver_monthly_ohlc(code, count=245)
+    rets = _calc_open_to_close_monthly_returns(df)
+    return rets.tail(240)
 
 
 def calc_monthly_stats_from_returns(rets: pd.Series) -> Dict[int, Dict[str, Any]]:
@@ -512,7 +535,12 @@ def _compute_index_stats(index_rets: pd.Series) -> Dict[int, Dict[str, Any]]:
     return monthly_avgs
 
 
-def run_seasonal_picks_update(max_screen_stocks: Optional[int] = None, max_workers: int = 16, only_us: bool = False) -> Dict[str, Any]:
+def run_seasonal_picks_update(
+    max_screen_stocks: Optional[int] = None,
+    max_workers: int = 16,
+    only_us: bool = False,
+    only_kr: bool = False,
+) -> Dict[str, Any]:
     all_data, engine_code = parse_seasonal_js()
     kr_data = all_data["KR"]
     us_data = all_data["US"]
@@ -523,16 +551,22 @@ def run_seasonal_picks_update(max_screen_stocks: Optional[int] = None, max_worke
 
     report: Dict[str, Any] = {
         "updated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "return_formula": "(month_close - month_open) / month_open * 100 (excluding incomplete current month)",
         "kospi_changes": [],
         "us_sp500_stats": {},
         "stock_modifications": [],
-        "newly_qualified_70plus": {str(m): [] for m in range(1, 13)},
-        "us_newly_qualified_70plus": {str(m): [] for m in range(1, 13)},
+        "kr_added_above_70": {str(m): [] for m in range(1, 13)},
+        "kr_dropped_below_70": {str(m): [] for m in range(1, 13)},
+        "us_added_above_70": {str(m): [] for m in range(1, 13)},
+        "us_dropped_below_70": {str(m): [] for m in range(1, 13)},
         "errors": [],
     }
 
-    if not only_us:
-        # ── 1단계 (KR): 코스피 28년 통계 검증 ─────────────────────
+    run_kr = not only_us
+    run_us = not only_kr
+
+    # ── [KR] 1~3단계 ──────────────────────────────────────────
+    if run_kr:
         try:
             kospi_rets = fetch_kospi_monthly_returns("1998-01-01")
             k_stats = _compute_index_stats(kospi_rets)
@@ -551,27 +585,14 @@ def run_seasonal_picks_update(max_screen_stocks: Optional[int] = None, max_worke
         except Exception as e:
             report["errors"].append(f"KR 코스피 검증 실패: {e}")
 
-    # ── 1단계 (US): S&P 500(^GSPC) 28년 통계 산출 ─────────────
-    try:
-        sp500_rets = fetch_sp500_monthly_returns("1998-01-01")
-        us_stats = _compute_index_stats(sp500_rets)
-        for m, st in us_stats.items():
-            us_data.setdefault(m, {"top10": [], "bottom10": [], "qualified70Plus": []})
-            us_data[m].update(st)
-            report["us_sp500_stats"][str(m)] = st
-    except Exception as e:
-        report["errors"].append(f"US S&P 500 검증 실패: {e}")
-
-    if not only_us:
-        # ── 2단계 (KR): 기존 top10 / bottom10 교차 검증 & 수정 ────
-        existing_names = set()
-        for m in range(1, 13):
-            md = kr_data.get(m, {})
-            for list_key in ("top10", "bottom10"):
-                for item in md.get(list_key, []):
-                    if item.get("name"):
-                        existing_names.add(item["name"])
-
+        # KR 기존 종목 교차 검증
+        existing_names = {
+            item["name"]
+            for m in range(1, 13)
+            for list_key in ("top10", "bottom10")
+            for item in kr_data.get(m, {}).get(list_key, [])
+            if item.get("name")
+        }
         existing_stats_cache: Dict[str, Dict[int, Dict[str, Any]]] = {}
 
         def _verify_one(name: str):
@@ -617,9 +638,9 @@ def run_seasonal_picks_update(max_screen_stocks: Optional[int] = None, max_worke
                         })
                         item.update(st)
 
-        # ── 3단계 (KR): 코스피·코스닥 10년+ & 70%+ 종목 발굴 ───────
+        # KR 전 종목 스크리닝 (10년+ & 70%+ 편입/탈락)
         kr_pool = krx_list[:max_screen_stocks] if max_screen_stocks else krx_list
-        kr_qualified: Dict[int, List[Dict[str, Any]]] = {m: [] for m in range(1, 13)}
+        kr_all_by_month: Dict[int, List[Dict[str, Any]]] = {m: [] for m in range(1, 13)}
 
         def _screen_krx_item(stock_row: Dict[str, str]):
             code = str(stock_row.get("ticker", "")).strip().zfill(6)
@@ -632,7 +653,7 @@ def run_seasonal_picks_update(max_screen_stocks: Optional[int] = None, max_worke
             st_map = calc_monthly_stats_from_returns(rets)
             hits = []
             for m, st in st_map.items():
-                if st["totalYears"] >= 10 and st["prob"] >= 70:
+                if st["totalYears"] >= 10:
                     hits.append((m, {
                         "name": name,
                         "ticker": code,
@@ -648,95 +669,110 @@ def run_seasonal_picks_update(max_screen_stocks: Optional[int] = None, max_worke
                     hits = fut.result()
                     if hits:
                         for m, entry in hits:
-                            kr_qualified[m].append(entry)
+                            kr_all_by_month[m].append(entry)
                 except Exception:
                     pass
 
         for m in range(1, 13):
-            q_list = kr_qualified[m]
-            if not q_list or m not in kr_data:
+            all_m = kr_all_by_month[m]
+            if not all_m or m not in kr_data:
                 continue
-            q_list.sort(key=lambda x: (x["prob"], x["avgReturn"]), reverse=True)
-            existing_top_names = {it.get("name") for it in kr_data[m].get("top10", [])}
-            report["newly_qualified_70plus"][str(m)] = [x["name"] for x in q_list if x["name"] not in existing_top_names][:20]
+            q70 = [x for x in all_m if x["prob"] >= 70]
+            q70.sort(key=lambda x: (x["prob"], x["avgReturn"]), reverse=True)
+            low_sorted = sorted(all_m, key=lambda x: (x["prob"], x["avgReturn"]))
+
+            prev_top = {it.get("name") for it in kr_data[m].get("qualified70Plus", kr_data[m].get("top10", [])) if it.get("name")}
+            new_top = {x["name"] for x in q70}
+            report["kr_added_above_70"][str(m)] = sorted(list(new_top - prev_top))[:30]
+            report["kr_dropped_below_70"][str(m)] = sorted(list(prev_top - new_top))[:30]
+
             sector_lookup = {
                 it["name"]: it.get("sector")
                 for k in ("top10", "bottom10")
                 for it in kr_data[m].get(k, [])
                 if it.get("name") and it.get("sector")
             }
-            for entry in q_list:
+            for entry in q70 + low_sorted[:10]:
                 if entry["name"] in sector_lookup:
                     entry["sector"] = sector_lookup[entry["name"]]
-            kr_data[m]["qualified70Plus"] = q_list
-            kr_data[m]["top10"] = q_list[:10]
 
-    # ── 4단계 (US): S&P 500 + NASDAQ 100 1~12월 계절성 일괄 스크리닝 ──
-    if HAS_YFINANCE and us_list:
-        us_pool = us_list[:max_screen_stocks] if max_screen_stocks else us_list
-        us_meta = {it["ticker"]: it for it in us_pool}
-        us_all_by_month: Dict[int, List[Dict[str, Any]]] = {m: [] for m in range(1, 13)}
+            kr_data[m]["qualified70Plus"] = q70
+            kr_data[m]["top10"] = q70[:10]
+            kr_data[m]["bottom10"] = low_sorted[:10]
 
-        batch_size = 50
-        tickers_only = [it["ticker"] for it in us_pool]
-        for i in range(0, len(tickers_only), batch_size):
-            batch = tickers_only[i : i + batch_size]
-            try:
-                raw_df = yf.download(
-                    tickers=batch,
-                    period="20y",
-                    interval="1mo",
-                    group_by="ticker",
-                    auto_adjust=True,
-                    progress=False,
-                    threads=True,
-                )
-                if raw_df is None or raw_df.empty:
-                    continue
-                for tk in batch:
-                    try:
-                        if len(batch) == 1:
-                            c = raw_df["Close"].dropna()
-                        elif isinstance(raw_df.columns, pd.MultiIndex):
-                            if tk not in raw_df.columns.levels[0]:
-                                continue
-                            c = raw_df[tk]["Close"].dropna()
-                        else:
-                            continue
-                        if len(c) < 13:
-                            continue
-                        rets = (c.pct_change().dropna() * 100.0).tail(240)
-                        rets.index = pd.to_datetime(rets.index)
-                        st_map = calc_monthly_stats_from_returns(rets)
-                        meta = us_meta.get(tk, {})
-                        for m, st in st_map.items():
-                            if st["totalYears"] >= 10:
-                                us_all_by_month[m].append({
-                                    "ticker": tk,
-                                    "name": meta.get("name", tk),
-                                    "sector": meta.get("sector", "US Equity"),
-                                    **st,
-                                })
-                    except Exception:
+    # ── [US] S&P 500 지수 + 미국 개별 종목 스크리닝 ────────────
+    if run_us:
+        try:
+            sp500_rets = fetch_sp500_monthly_returns("1998-01-01")
+            us_stats = _compute_index_stats(sp500_rets)
+            for m, st in us_stats.items():
+                us_data.setdefault(m, {"top10": [], "bottom10": [], "qualified70Plus": []})
+                us_data[m].update(st)
+                report["us_sp500_stats"][str(m)] = st
+        except Exception as e:
+            report["errors"].append(f"US S&P 500 검증 실패: {e}")
+
+        if HAS_YFINANCE and us_list:
+            us_pool = us_list[:max_screen_stocks] if max_screen_stocks else us_list
+            us_meta = {it["ticker"]: it for it in us_pool}
+            us_all_by_month: Dict[int, List[Dict[str, Any]]] = {m: [] for m in range(1, 13)}
+
+            batch_size = 50
+            tickers_only = [it["ticker"] for it in us_pool]
+            for i in range(0, len(tickers_only), batch_size):
+                batch = tickers_only[i : i + batch_size]
+                try:
+                    raw_df = yf.download(
+                        tickers=batch,
+                        period="20y",
+                        interval="1mo",
+                        group_by="ticker",
+                        auto_adjust=True,
+                        progress=False,
+                        threads=True,
+                    )
+                    if raw_df is None or raw_df.empty:
                         continue
-            except Exception as e:
-                report["errors"].append(f"US 배치 다운로드 실패 ({i}): {e}")
+                    for tk in batch:
+                        try:
+                            ohlc = _extract_ohlc_from_download(raw_df, tk, len(batch))
+                            rets = _calc_open_to_close_monthly_returns(ohlc).tail(240)
+                            if len(rets) < 12:
+                                continue
+                            st_map = calc_monthly_stats_from_returns(rets)
+                            meta = us_meta.get(tk, {})
+                            for m, st in st_map.items():
+                                if st["totalYears"] >= 10:
+                                    us_all_by_month[m].append({
+                                        "ticker": tk,
+                                        "name": meta.get("name", tk),
+                                        "sector": meta.get("sector", "US Equity"),
+                                        **st,
+                                    })
+                        except Exception:
+                            continue
+                except Exception as e:
+                    report["errors"].append(f"US 배치 다운로드 실패 ({i}): {e}")
 
-        for m in range(1, 13):
-            all_m = us_all_by_month[m]
-            if not all_m:
-                continue
-            q70 = [x for x in all_m if x["prob"] >= 70]
-            q70.sort(key=lambda x: (x["prob"], x["avgReturn"]), reverse=True)
-            low_sorted = sorted(all_m, key=lambda x: (x["prob"], x["avgReturn"]))
+            for m in range(1, 13):
+                all_m = us_all_by_month[m]
+                if not all_m:
+                    continue
+                q70 = [x for x in all_m if x["prob"] >= 70]
+                q70.sort(key=lambda x: (x["prob"], x["avgReturn"]), reverse=True)
+                low_sorted = sorted(all_m, key=lambda x: (x["prob"], x["avgReturn"]))
 
-            us_data.setdefault(m, {})
-            us_data[m]["qualified70Plus"] = q70
-            us_data[m]["top10"] = q70[:10]
-            us_data[m]["bottom10"] = low_sorted[:10]
-            report["us_newly_qualified_70plus"][str(m)] = [f"{x['name']} ({x['ticker']})" for x in q70[:15]]
-    elif not HAS_YFINANCE:
-        report["errors"].append("US 종목 스크리닝 생략: yfinance 패키지가 설치되지 않았습니다.")
+                us_data.setdefault(m, {})
+                prev_top = {it.get("ticker") or it.get("name") for it in us_data[m].get("qualified70Plus", us_data[m].get("top10", [])) if it.get("ticker") or it.get("name")}
+                new_top = {x["ticker"] for x in q70}
+                report["us_added_above_70"][str(m)] = sorted(list(new_top - prev_top))[:30]
+                report["us_dropped_below_70"][str(m)] = sorted(list(prev_top - new_top))[:30]
+
+                us_data[m]["qualified70Plus"] = q70
+                us_data[m]["top10"] = q70[:10]
+                us_data[m]["bottom10"] = low_sorted[:10]
+        elif not HAS_YFINANCE:
+            report["errors"].append("US 종목 스크리닝 생략: yfinance 패키지가 설치되지 않았습니다.")
 
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     with REPORT_PATH.open("w", encoding="utf-8") as f:
@@ -747,27 +783,26 @@ def run_seasonal_picks_update(max_screen_stocks: Optional[int] = None, max_worke
 
 
 def main():
-    parser = argparse.ArgumentParser(description="KR/US 계절별 추천종목 검증 및 70%+ 종목 스크리닝")
+    parser = argparse.ArgumentParser(description="KR/US 계절별 추천종목 검증 및 70%+ 편입·탈락 자동화")
     parser.add_argument("--max-stocks", type=int, default=None, help="스크리닝할 최대 종목 수 (테스트용)")
     parser.add_argument("--workers", type=int, default=16, help="병렬 스레드 수")
     parser.add_argument("--only-us", action="store_true", help="미국(US) S&P 500 및 개별 종목 스크리닝만 단독 실행")
+    parser.add_argument("--only-kr", action="store_true", help="한국(KR) 코스피 및 개별 종목 스크리닝만 단독 실행")
     args = parser.parse_args()
 
-    report = run_seasonal_picks_update(max_screen_stocks=args.max_stocks, max_workers=args.workers, only_us=args.only_us)
+    report = run_seasonal_picks_update(
+        max_screen_stocks=args.max_stocks,
+        max_workers=args.workers,
+        only_us=args.only_us,
+        only_kr=args.only_kr,
+    )
     print("=" * 60)
     print(f"[KR/US 검증 완료] 시각: {report['updated_at']}")
-    print(f"- KR 코스피 월별 통계 보정 건수: {len(report['kospi_changes'])}건")
+    print(f"- 수익률 공식: {report['return_formula']}")
+    print(f"- KR 코스피 월별 통계 보정: {len(report['kospi_changes'])}건")
     print(f"- US S&P 500(^GSPC) 월별 통계 산출: {len(report['us_sp500_stats'])}개월")
-    print(f"- KR 기존 상/하위 종목 수치 수정 건수: {len(report['stock_modifications'])}건")
-    kr_new = sum(len(v) for v in report["newly_qualified_70plus"].values())
-    us_new = sum(len(v) for v in report["us_newly_qualified_70plus"].values())
-    print(f"- KR 70%+ 발굴 종목(월별 합산): {kr_new}건 / US 70%+ 발굴 종목: {us_new}건")
-    try:
-        all_d, _ = parse_seasonal_js()
-        us_filled = sum(1 for m in range(1, 13) if all_d["US"].get(m, {}).get("top10") and all_d["US"].get(m, {}).get("bottom10"))
-        print(f"- US 1~12월 top10/bottom10 채워진 월 수: {us_filled}/12개월")
-    except Exception:
-        pass
+    print(f"- KR 70%+ 신규 편입: {sum(len(v) for v in report['kr_added_above_70'].values())}건 / 70% 미만 탈락: {sum(len(v) for v in report['kr_dropped_below_70'].values())}건")
+    print(f"- US 70%+ 신규 편입: {sum(len(v) for v in report['us_added_above_70'].values())}건 / 70% 미만 탈락: {sum(len(v) for v in report['us_dropped_below_70'].values())}건")
     if report["errors"]:
         print(f"- 경고/오류: {report['errors']}")
     print("=" * 60)

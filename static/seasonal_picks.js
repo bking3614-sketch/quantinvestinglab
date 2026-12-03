@@ -2083,11 +2083,11 @@ window.SEASONAL_PICKS_DATA = {
   "US": {
     "1": {
       "rank": 9,
-      "avgReturn": 0.12,
-      "upCount": 15,
-      "totalYears": 28,
-      "oddAvg": 1.2,
-      "evenAvg": -0.95,
+      "avgReturn": 0.04,
+      "upCount": 17,
+      "totalYears": 29,
+      "oddAvg": 0.91,
+      "evenAvg": -0.77,
       "title": "1월 효과(January Effect)",
       "summary": "연말 절세 매도(Tax-Loss Harvesting) 이후 저가 매수세와 기관 신규 자금 유입이 겹치는 시기.",
       "top10": [],
@@ -2096,11 +2096,11 @@ window.SEASONAL_PICKS_DATA = {
     },
     "2": {
       "rank": 11,
-      "avgReturn": -0.34,
-      "upCount": 14,
+      "avgReturn": -0.86,
+      "upCount": 13,
       "totalYears": 29,
-      "oddAvg": -0.74,
-      "evenAvg": 0.03,
+      "oddAvg": -1.29,
+      "evenAvg": -0.46,
       "title": "실적 시즌 후반 & 변동성 장세",
       "summary": "4분기 실적 발표가 마무리되며 금리·물가 지표에 따라 업종별 순환매가 나타나는 달.",
       "top10": [],
@@ -2109,11 +2109,11 @@ window.SEASONAL_PICKS_DATA = {
     },
     "3": {
       "rank": 5,
-      "avgReturn": 1.08,
-      "upCount": 18,
+      "avgReturn": 0.88,
+      "upCount": 19,
       "totalYears": 29,
-      "oddAvg": 0.82,
-      "evenAvg": 1.33,
+      "oddAvg": 1.13,
+      "evenAvg": 0.65,
       "title": "분기 네 마녀의 날 & 1분기 마감",
       "summary": "선물·옵션 동시 만기일과 분기 리밸런싱(윈도 드레싱) 수급이 집중되는 시기.",
       "top10": [],
@@ -2122,11 +2122,11 @@ window.SEASONAL_PICKS_DATA = {
     },
     "4": {
       "rank": 2,
-      "avgReturn": 1.92,
-      "upCount": 21,
+      "avgReturn": 1.7,
+      "upCount": 19,
       "totalYears": 29,
-      "oddAvg": 3.4,
-      "evenAvg": 0.53,
+      "oddAvg": 3.07,
+      "evenAvg": 0.43,
       "title": "세금 환급 & 1분기 어닝 시즌",
       "summary": "미국 증시에서 전통적으로 승률과 평균 수익률이 높은 봄철 강세장 구간.",
       "top10": [],
@@ -2135,11 +2135,11 @@ window.SEASONAL_PICKS_DATA = {
     },
     "5": {
       "rank": 7,
-      "avgReturn": 0.62,
-      "upCount": 20,
+      "avgReturn": 0.29,
+      "upCount": 16,
       "totalYears": 29,
-      "oddAvg": 1.28,
-      "evenAvg": 0.0,
+      "oddAvg": 0.97,
+      "evenAvg": -0.35,
       "title": "셀 인 메이(Sell in May and Go Away)",
       "summary": "상반기 강세 이후 여름철 비수기로 접어들며 방어주·퀄리티주 비중 점검이 필요한 달.",
       "top10": [],
@@ -2148,11 +2148,11 @@ window.SEASONAL_PICKS_DATA = {
     },
     "6": {
       "rank": 8,
-      "avgReturn": 0.24,
-      "upCount": 18,
+      "avgReturn": 0.2,
+      "upCount": 14,
       "totalYears": 29,
-      "oddAvg": 1.28,
-      "evenAvg": -0.72,
+      "oddAvg": 0.97,
+      "evenAvg": -0.52,
       "title": "러셀 지수 리밸런싱 & 반기 결산",
       "summary": "러셀 2000/1000 정기 리밸런싱과 반기 말 기관 포트폴리오 조정이 이루어지는 시기.",
       "top10": [],
@@ -2160,12 +2160,12 @@ window.SEASONAL_PICKS_DATA = {
       "qualified70Plus": []
     },
     "7": {
-      "rank": 4,
-      "avgReturn": 1.23,
+      "rank": 6,
+      "avgReturn": 0.83,
       "upCount": 18,
       "totalYears": 29,
-      "oddAvg": 1.48,
-      "evenAvg": 0.99,
+      "oddAvg": 0.89,
+      "evenAvg": 0.77,
       "title": "서머 랠리(Summer Rally)",
       "summary": "2분기 어닝 서프라이즈 기대감과 빅테크 중심의 여름철 반등 흐름이 자주 나타나는 달.",
       "top10": [],
@@ -2174,11 +2174,11 @@ window.SEASONAL_PICKS_DATA = {
     },
     "8": {
       "rank": 10,
-      "avgReturn": -0.29,
-      "upCount": 17,
+      "avgReturn": -0.2,
+      "upCount": 16,
       "totalYears": 29,
-      "oddAvg": -1.11,
-      "evenAvg": 0.47,
+      "oddAvg": -1.07,
+      "evenAvg": 0.61,
       "title": "여름 휴가철 거래량 감소 구간",
       "summary": "거래량 축소와 잭슨홀 미팅 등 매크로 이벤트로 단기 변동성이 확대되기 쉬운 달.",
       "top10": [],
@@ -2187,11 +2187,11 @@ window.SEASONAL_PICKS_DATA = {
     },
     "9": {
       "rank": 12,
-      "avgReturn": -1.08,
-      "upCount": 14,
+      "avgReturn": -1.18,
+      "upCount": 16,
       "totalYears": 29,
-      "oddAvg": -0.98,
-      "evenAvg": -1.17,
+      "oddAvg": -0.61,
+      "evenAvg": -1.72,
       "title": "9월 효과(September Effect)",
       "summary": "미국 증시 역사상 연중 평균 수익률이 가장 부진한 달로 리스크 관리가 최우선인 구간.",
       "top10": [],
@@ -2200,11 +2200,11 @@ window.SEASONAL_PICKS_DATA = {
     },
     "10": {
       "rank": 3,
-      "avgReturn": 1.67,
+      "avgReturn": 1.58,
       "upCount": 18,
       "totalYears": 29,
-      "oddAvg": 3.29,
-      "evenAvg": 0.15,
+      "oddAvg": 3.35,
+      "evenAvg": -0.08,
       "title": "핼러윈 전략 매수 진입기",
       "summary": "9~10월 초 변동성을 소화한 뒤 연말 강세장(11~4월)을 겨냥한 저점 매수 기회.",
       "top10": [],
@@ -2213,11 +2213,11 @@ window.SEASONAL_PICKS_DATA = {
     },
     "11": {
       "rank": 1,
-      "avgReturn": 2.04,
-      "upCount": 22,
+      "avgReturn": 1.86,
+      "upCount": 19,
       "totalYears": 29,
-      "oddAvg": 2.27,
-      "evenAvg": 1.83,
+      "oddAvg": 2.16,
+      "evenAvg": 1.57,
       "title": "추수감사절 & 연말 소비 랠리",
       "summary": "미국 대선·중간선거 이후 불확실성 해소와 연말 쇼핑 시즌으로 연중 최상위 강세를 보이는 달.",
       "top10": [],
@@ -2225,12 +2225,12 @@ window.SEASONAL_PICKS_DATA = {
       "qualified70Plus": []
     },
     "12": {
-      "rank": 6,
-      "avgReturn": 0.95,
-      "upCount": 19,
+      "rank": 4,
+      "avgReturn": 1.08,
+      "upCount": 21,
       "totalYears": 28,
-      "oddAvg": 1.89,
-      "evenAvg": 0.01,
+      "oddAvg": 1.81,
+      "evenAvg": 0.34,
       "title": "산타 랠리(Santa Claus Rally)",
       "summary": "연말 마지막 5거래일~신년 첫 2거래일 상승 모멘텀과 배당·세금 리밸런싱이 겹치는 시기.",
       "top10": [],
@@ -2495,9 +2495,14 @@ window.SEASONAL_PICKS_DATA = {
       const tip = `이전: ${b.upYears ?? '-'}/${b.totalYears ?? '-'}년 (${b.prob ?? '-'}%) → 최신: ${a.upYears ?? '-'}/${a.totalYears ?? '-'}년 (${a.prob ?? '-'}%)`;
       return `<span class="sp-diff-tag corrected" title="${escapeHtml(tip)}">검증 보정</span>`;
     }
-    const newMap = verifyReport.newly_qualified_70plus || {};
-    const newList = Array.isArray(newMap[String(selectedMonth)]) ? newMap[String(selectedMonth)] : [];
-    if (newList.includes(name)) {
+    const prefix = selectedCountry === 'US' ? 'us' : 'kr';
+    const countryAddedMap = verifyReport[`${prefix}_added_above_70`] || {};
+    const legacyAddedMap = verifyReport.newly_qualified_70plus || {};
+    const newList = Array.isArray(countryAddedMap[String(selectedMonth)])
+      ? countryAddedMap[String(selectedMonth)]
+      : (Array.isArray(legacyAddedMap[String(selectedMonth)]) ? legacyAddedMap[String(selectedMonth)] : []);
+    const tickerKey = st && st.ticker ? String(st.ticker) : '';
+    if (newList.includes(name) || (tickerKey && newList.includes(tickerKey))) {
       const upCnt = st.upYears ?? st.up_count ?? '-';
       const totYrs = st.totalYears ?? st.years ?? 20;
       const prob = st.prob ?? '-';
@@ -2582,13 +2587,48 @@ window.SEASONAL_PICKS_DATA = {
     return { list: md.top10 || md.top || [], limit: 10 };
   }
 
+  function collectCountryDelta(mapObj) {
+    const entries = [];
+    let total = 0;
+    if (!mapObj || typeof mapObj !== 'object') return { total: 0, summaryText: '' };
+    for (let m = 1; m <= 12; m++) {
+      const list = Array.isArray(mapObj[String(m)]) ? mapObj[String(m)] : [];
+      if (list.length > 0) {
+        entries.push(`${m}월: ${list.join(', ')}`);
+        total += list.length;
+      }
+    }
+    return { total, summaryText: entries.join(' / ') };
+  }
+
   function updateVerifyBadge() {
     const badge = document.getElementById('spVerifyDateBadge');
     if (!badge) return;
     const dt = verifyReport && verifyReport.updated_at ? verifyReport.updated_at.slice(0, 10) : null;
-    badge.innerHTML = dt
-      ? `<i class="fa-solid fa-circle-check"></i> Yahoo Finance · 네이버 증권 실데이터 검증 완료 (${escapeHtml(dt)})`
-      : `<i class="fa-solid fa-circle-check"></i> Yahoo Finance · 네이버 증권 실데이터 검증 완료`;
+    const baseText = dt
+      ? `Yahoo Finance · 네이버 증권 실데이터 검증 완료 (${escapeHtml(dt)})`
+      : `Yahoo Finance · 네이버 증권 실데이터 검증 완료`;
+
+    if (!verifyReport) {
+      badge.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${baseText}`;
+      badge.removeAttribute('title');
+      return;
+    }
+
+    const prefix = selectedCountry === 'US' ? 'us' : 'kr';
+    const countryLabel = selectedCountry === 'US' ? '미국(US)' : '한국(KR)';
+    const addedInfo = collectCountryDelta(verifyReport[`${prefix}_added_above_70`]);
+    const droppedInfo = collectCountryDelta(verifyReport[`${prefix}_dropped_below_70`]);
+
+    const tipParts = [];
+    if (addedInfo.total > 0) tipParts.push(`[${countryLabel} 신규 70% 돌파 편입] ${addedInfo.summaryText}`);
+    if (droppedInfo.total > 0) tipParts.push(`[${countryLabel} 70% 미달 제외] ${droppedInfo.summaryText}`);
+    const tooltipText = tipParts.length > 0
+      ? tipParts.join('\n')
+      : `${countryLabel} 최근 월말 검증(Open→Close) 기준 70% 편입·탈락 변동 종목 없음`;
+
+    badge.setAttribute('title', tooltipText);
+    badge.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${baseText} <span class="sp-verify-delta" title="${escapeHtml(tooltipText)}">· 최근 월말 검증 기준(Open→Close): 신규 70% 돌파 편입 <strong>${addedInfo.total}종목</strong> / 70% 미달 제외 <strong>${droppedInfo.total}종목</strong></span>`;
   }
 
   async function loadVerifyReport() {
