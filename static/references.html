@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>참고도서 및 참고사이트 | My Quant Investing Labs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #0b0f19;
+      --bg-card: #131b2e;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-accent: rgba(139, 92, 246, 0.45);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      line-height: 1.65;
+      padding: 24px 16px 64px;
+    }
+
+    .ref-container {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    .ref-topbar {
+      margin-bottom: 24px;
+    }
+
+    .btn-back-dashboard {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      text-decoration: none;
+      font-size: 0.86rem;
+      font-weight: 600;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+    }
+
+    .btn-back-dashboard:hover {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: var(--border-accent);
+      transform: translateY(-1px);
+    }
+
+    .ref-hero {
+      background: linear-gradient(135deg, rgba(19, 27, 46, 0.95), rgba(30, 41, 59, 0.85));
+      border: 1px solid var(--border-accent);
+      border-radius: 16px;
+      padding: 26px;
+      margin-bottom: 26px;
+    }
+
+    .ref-hero h1 {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
+
+    .ref-hero p {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .ref-section {
+      margin-bottom: 30px;
+    }
+
+    .ref-section-title {
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ref-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+
+    .ref-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+
+    .ref-card:hover {
+      border-color: var(--border-accent);
+      transform: translateY(-2px);
+    }
+
+    .ref-card-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(139, 92, 246, 0.16);
+      color: #c4b5fd;
+      border: 1px solid rgba(139, 92, 246, 0.35);
+      margin-bottom: 10px;
+    }
+
+    .ref-card-badge.site {
+      background: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    .ref-card h3 {
+      font-size: 1.06rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
+
+    .ref-meta {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      margin-bottom: 10px;
+    }
+
+    .ref-desc {
+      font-size: 0.87rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .ref-link-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      align-self: flex-start;
+      padding: 8px 14px;
+      border-radius: 9px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+      text-decoration: none;
+      font-size: 0.81rem;
+      font-weight: 700;
+      transition: all 0.16s ease;
+    }
+
+    .ref-link-btn:hover {
+      background: #0284c7;
+      border-color: transparent;
+      color: #ffffff;
+    }
+
+    .ref-link-btn.book {
+      background: rgba(139, 92, 246, 0.16);
+      border-color: rgba(139, 92, 246, 0.38);
+      color: #c4b5fd;
+    }
+
+    .ref-link-btn.book:hover {
+      background: #7c3aed;
+      border-color: transparent;
+      color: #ffffff;
+    }
+
+    .ref-footer {
+      margin-top: 32px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border-subtle);
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .ref-footer-links {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ref-footer-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+    }
+
+    .ref-footer-links a:hover {
+      color: #a78bfa;
+      text-decoration: underline;
+    }
+
+    .ref-divider {
+      color: rgba(148, 163, 184, 0.4);
+    }
+  </style>
+</head>
+<body>
+  <div class="ref-container">
+    <div class="ref-topbar">
+      <a href="/" class="btn-back-dashboard">← 대시보드로 돌아가기</a>
+    </div>
+
+    <header class="ref-hero">
+      <h1>참고도서 및 참고사이트</h1>
+      <p>My Quant Investing Labs의 계절성 스위칭, 동적·정적 자산배분, 멀티팩터 및 추세추종 전략 설계에 영감을 준 핵심 플랫폼과 필독서를 소개합니다.</p>
+    </header>
+
+    <!-- 🌐 참고 사이트 -->
+    <section class="ref-section">
+      <h2 class="ref-section-title">🌐 참고 사이트 (Reference Platforms)</h2>
+      <div class="ref-grid">
+        <article class="ref-card">
+          <div>
+            <span class="ref-card-badge site">퀀트 · AI 시장 분석 플랫폼</span>
+            <h3>스탁이지 (StockEasy · Intellio)</h3>
+            <p class="ref-meta">stockeasy.intellio.kr</p>
+            <p class="ref-desc">AI 기반 국내·미국 주식 시장 브리핑, 업종·테마 수급 분석, 퀀트 전략실 및 다차원 종목 스크리닝 데이터 플랫폼</p>
+          </div>
+          <a href="https://stockeasy.intellio.kr/" target="_blank" rel="noopener noreferrer" class="ref-link-btn">사이트 방문하기 ↗</a>
+        </article>
+
+        <article class="ref-card">
+          <div>
+            <span class="ref-card-badge site">계절성 · 자산배분 백테스트</span>
+            <h3>EasyInvesting (이지인베스팅)</h3>
+            <p class="ref-meta">easyinvesting.app</p>
+            <p class="ref-desc">자산별 계절성(Seasonality) 분석, 정적·동적 자산배분 백테스트, 상대강도(RS), 상관관계 및 투자 데이터 시각화 플랫폼</p>
+          </div>
+          <a href="https://easyinvesting.app/" target="_blank" rel="noopener noreferrer" class="ref-link-btn">사이트 방문하기 ↗</a>
+        </article>
+      </div>
+    </section>
+
+    <!-- 📚 참고 도서 -->
+    <section class="ref-section">
+      <h2 class="ref-section-title">📚 참고 도서 (Reference Books)</h2>
+      <div class="ref-grid">
+        <article class="ref-card">
+          <div>
+            <span class="ref-card-badge">밸류 · 모멘텀 · 퀄리티</span>
+            <h3>하면 된다! 퀀트 투자</h3>
+            <p class="ref-meta">강환국 저 / 신진오 감수 · 에프엔미디어 · 2021</p>
+            <p class="ref-desc">한국 및 글로벌 시장에서 검증된 밸류·모멘텀·퀄리티 팩터 조합과 계량 투자 실전 원칙</p>
+          </div>
+          <a href="https://www.yes24.com/product/goods/103509708" target="_blank" rel="noopener noreferrer" class="ref-link-btn book">YES24 도서 정보 보기 ↗</a>
+        </article>
+
+        <article class="ref-card">
+          <div>
+            <span class="ref-card-badge">정적 · 동적 자산배분</span>
+            <h3>거인의 포트폴리오</h3>
+            <p class="ref-meta">강환국 저 · 페이지2북스 · 2021</p>
+            <p class="ref-desc">영구 포트폴리오, 올웨더, 듀얼 모멘텀, VAA/DAA/LAA 등 세계적 투자 대가들의 정적·동적 자산배분 전략 23선</p>
+          </div>
+          <a href="https://www.yes24.com/product/goods/104988500" target="_blank" rel="noopener noreferrer" class="ref-link-btn book">YES24 도서 정보 보기 ↗</a>
+        </article>
+
+        <article class="ref-card">
+          <div>
+            <span class="ref-card-badge">백테스트 · 리스크 관리</span>
+            <h3>퀀트 투자 무작정 따라하기</h3>
+            <p class="ref-meta">강환국 저 · 길벗 · 2022</p>
+            <p class="ref-desc">백테스트 방법론, 리밸런싱 주기 설계, MDD 방어 및 체계적인 퀀트 시스템 구축 입문서</p>
+          </div>
+          <a href="https://www.yes24.com/product/goods/113762184" target="_blank" rel="noopener noreferrer" class="ref-link-btn book">YES24 도서 정보 보기 ↗</a>
+        </article>
+
+        <article class="ref-card">
+          <div>
+            <span class="ref-card-badge">테크노펀더멘털 · 추세추종</span>
+            <h3>손실은 짧게 수익은 길게</h3>
+            <p class="ref-meta">깡토 저 · 이레미디어 · 2025</p>
+            <p class="ref-desc">펀더멘털 분석과 추세추종 돌파 매매를 결합한 테크노펀더멘털리스트의 리스크 관리 및 손익비 극대화 전략</p>
+          </div>
+          <a href="https://www.yes24.com/product/goods/145124304" target="_blank" rel="noopener noreferrer" class="ref-link-btn book">YES24 도서 정보 보기 ↗</a>
+        </article>
+      </div>
+    </section>
+
+    <footer class="ref-footer">
+      <div class="ref-footer-links">
+        <a href="/privacy">개인정보 처리방침</a>
+        <span class="ref-divider">|</span>
+        <a href="/sitemap">사이트맵</a>
+        <span class="ref-divider">|</span>
+        <a href="/references">참고도서 및 참고사이트</a>
+      </div>
+      © 2026 My Quant Investing Labs. All Rights Reserved.
+    </footer>
+  </div>
+</body>
+</html>

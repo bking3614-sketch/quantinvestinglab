@@ -3640,6 +3640,10 @@ def serve_privacy():
 def serve_sitemap():
     return send_from_directory("static", "sitemap.html")
 
+@app.route("/references", methods=["GET"])
+def serve_references():
+    return send_from_directory("static", "references.html")
+
 @app.route("/manifest.json")
 def serve_manifest():
     return send_from_directory("static", "manifest.json", mimetype="application/manifest+json")

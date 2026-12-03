@@ -82,6 +82,24 @@ body {
   gap: 20px;
 }
 
+/* ── 하위 서브 메뉴 바 (PC 스크롤 시에도 상단바 바로 아래 고정) ── */
+.strategy-sub-nav-bar {
+  position: sticky;
+  top: 68px;
+  z-index: 95;
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 8px 28px;
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
+}
+
+.strategy-sub-nav-inner {
+  align-items: center;
+  gap: 10px;
+}
+
 /* ── 🌟 메인 탭 네비게이션 스타일 🌟 ── */
 .main-tab-nav {
   display: flex;
