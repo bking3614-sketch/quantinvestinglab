@@ -3548,78 +3548,80 @@
           </aside>
         </div>
 
-        <!-- 하단 인사이트 탭 ([재무제표] · [뉴스 및 시황]) -->
-        <section class="sim-insight-section" id="simInsightSection">
-          <div class="sim-insight-header">
-            <div class="sim-insight-tabs" id="simInsightTabs">
-              <button type="button" class="sim-ptab-btn active" data-itab="financials">📊 재무제표</button>
-              <button type="button" class="sim-ptab-btn" data-itab="news">📰 뉴스 및 시황</button>
-            </div>
-            <span class="sim-insight-meta" id="simInsightMeta">현재 종목 기준</span>
-          </div>
-          <div id="simPaneFinancials" class="sim-insight-body">
-            <div class="sim-insight-empty">종목을 조회하면 최근 분기 재무제표를 불러옵니다.</div>
-          </div>
-          <div id="simPaneNews" class="sim-insight-body" style="display: none;">
-            <div class="sim-insight-empty">종목을 조회하면 최신 뉴스 및 시황 요약을 불러옵니다.</div>
-          </div>
-        </section>
-
-        <!-- [💼 내 잔고] 전용 섹션 (키움증권 잔고 레이아웃) -->
-        <section class="sim-balance-section" id="simBalanceSection">
-          <div class="sim-balance-header">
-            <h3>💼 내 잔고</h3>
-            <button type="button" id="simBalRefreshBtn" class="sim-bal-refresh-btn" title="보유 종목 현재가 및 잔고 새로고침">
-              <i class="fa-solid fa-arrows-rotate"></i> 잔고 갱신
-            </button>
-          </div>
-
-          <!-- 상단 계좌 요약 카드 -->
-          <div class="sim-balance-summary-card">
-            <div class="sim-bal-hero-row">
-              <div class="sim-bal-hero-item">
-                <span class="sim-bal-label">총 평가손익(원)</span>
-                <strong class="sim-bal-hero-val" id="simBalTotalPnl">0원</strong>
-              </div>
-              <div class="sim-bal-hero-item align-right">
-                <span class="sim-bal-label">총 수익률(%)</span>
-                <strong class="sim-bal-hero-val" id="simBalTotalRetPct">0.00%</strong>
-              </div>
+        <div class="sim-bottom-grid">
+  <!-- [💼 내 잔고] 전용 섹션 (키움증권 잔고 레이아웃) -->
+          <section class="sim-balance-section" id="simBalanceSection">
+            <div class="sim-balance-header">
+              <h3>💼 내 잔고</h3>
+              <button type="button" id="simBalRefreshBtn" class="sim-bal-refresh-btn" title="보유 종목 현재가 및 잔고 새로고침">
+                <i class="fa-solid fa-arrows-rotate"></i> 잔고 갱신
+              </button>
             </div>
 
-            <div class="sim-bal-grid-2col">
-              <div class="sim-bal-col">
-                <div class="sim-bal-kv"><span>매입금액</span><strong id="simBalBuyAmount">0원</strong></div>
-                <div class="sim-bal-kv"><span>실현손익</span><strong id="simBalRealizedPnl">0원</strong></div>
-                <div class="sim-bal-kv">
-                  <span>원화예수금 <button type="button" class="sim-inline-refresh" id="simBalCashRefreshIcon" title="예수금·시세 갱신"><i class="fa-solid fa-rotate"></i></button></span>
-                  <strong id="simBalCashKrw">50,000,000원</strong>
+            <!-- 상단 계좌 요약 카드 -->
+            <div class="sim-balance-summary-card">
+              <div class="sim-bal-hero-row">
+                <div class="sim-bal-hero-item">
+                  <span class="sim-bal-label">총 평가손익(원)</span>
+                  <strong class="sim-bal-hero-val" id="simBalTotalPnl">0원</strong>
+                </div>
+                <div class="sim-bal-hero-item align-right">
+                  <span class="sim-bal-label">총 수익률(%)</span>
+                  <strong class="sim-bal-hero-val" id="simBalTotalRetPct">0.00%</strong>
                 </div>
               </div>
-              <div class="sim-bal-col">
-                <div class="sim-bal-kv"><span>평가금액</span><strong id="simBalEvalAmount">0원</strong></div>
-                <div class="sim-bal-kv"><span>원화추정자산</span><strong id="simBalEstimatedAsset">50,000,000원</strong></div>
+
+              <div class="sim-bal-grid-2col">
+                <div class="sim-bal-col">
+                  <div class="sim-bal-kv"><span>매입금액</span><strong id="simBalBuyAmount">0원</strong></div>
+                  <div class="sim-bal-kv"><span>실현손익</span><strong id="simBalRealizedPnl">0원</strong></div>
+                  <div class="sim-bal-kv">
+                    <span>원화예수금 <button type="button" class="sim-inline-refresh" id="simBalCashRefreshIcon" title="예수금·시세 갱신"><i class="fa-solid fa-rotate"></i></button></span>
+                    <strong id="simBalCashKrw">50,000,000원</strong>
+                  </div>
+                </div>
+                <div class="sim-bal-col">
+                  <div class="sim-bal-kv"><span>평가금액</span><strong id="simBalEvalAmount">0원</strong></div>
+                  <div class="sim-bal-kv"><span>원화추정자산</span><strong id="simBalEstimatedAsset">50,000,000원</strong></div>
+                </div>
               </div>
             </div>
-          </div>
 
-          <!-- 하단 보유 종목 상세 테이블 (4열 2단 구조) -->
-          <div class="sim-bal-table-wrap">
-            <table class="sim-bal-table">
-              <thead>
-                <tr>
-                  <th>종목명<br><small>티커코드</small></th>
-                  <th class="num">평가손익<br><small>수익률(%)</small></th>
-                  <th class="num">보유수량<br><small>가능수량</small></th>
-                  <th class="num">매입금액<br><small>평가금액</small></th>
-                </tr>
-              </thead>
-              <tbody id="simBalanceTableBody">
-                <tr><td colspan="4" class="sim-bal-empty">보유 중인 종목이 없습니다.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
+            <!-- 하단 보유 종목 상세 테이블 (4열 2단 구조) -->
+            <div class="sim-bal-table-wrap">
+              <table class="sim-bal-table">
+                <thead>
+                  <tr>
+                    <th>종목명<br><small>티커코드</small></th>
+                    <th class="num">평가손익<br><small>수익률(%)</small></th>
+                    <th class="num">보유수량<br><small>가능수량</small></th>
+                    <th class="num">매입금액<br><small>평가금액</small></th>
+                  </tr>
+                </thead>
+                <tbody id="simBalanceTableBody">
+                  <tr><td colspan="4" class="sim-bal-empty">보유 중인 종목이 없습니다.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+  <!-- 하단 인사이트 탭 ([재무제표] · [뉴스 및 시황]) -->
+          <section class="sim-insight-section" id="simInsightSection">
+            <div class="sim-insight-header">
+              <div class="sim-insight-tabs" id="simInsightTabs">
+                <button type="button" class="sim-ptab-btn active" data-itab="financials">📊 재무제표</button>
+                <button type="button" class="sim-ptab-btn" data-itab="news">📰 뉴스 및 시황</button>
+              </div>
+              <span class="sim-insight-meta" id="simInsightMeta">현재 종목 기준</span>
+            </div>
+            <div id="simPaneFinancials" class="sim-insight-body">
+              <div class="sim-insight-empty">종목을 조회하면 최근 분기 재무제표를 불러옵니다.</div>
+            </div>
+            <div id="simPaneNews" class="sim-insight-body" style="display: none;">
+              <div class="sim-insight-empty">종목을 조회하면 최신 뉴스 및 시황 요약을 불러옵니다.</div>
+            </div>
+          </section>
+        </div>
       </section>
     </div>
 
