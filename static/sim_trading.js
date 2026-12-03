@@ -97,6 +97,10 @@
     };
   }
 
+  function getSimStorage() {
+    return window.sbUser ? localStorage : sessionStorage;
+  }
+
   function buildPersistableAccount() {
     const a = state.account || getDefaultAccount(50000000);
     return {
@@ -111,7 +115,8 @@
   function loadAccount() {
     let parsed = null;
     try {
-      const raw = localStorage.getItem(ACCOUNT_KEY) || localStorage.getItem('sim_trading_account_v1');
+      const store = getSimStorage();
+      const raw = store.getItem(ACCOUNT_KEY) || (window.sbUser ? localStorage.getItem('sim_trading_account_v1') : null);
       if (raw) parsed = JSON.parse(raw);
     } catch (e) {}
 
@@ -131,7 +136,7 @@
   function saveAccount(syncRemote = true) {
     const payload = buildPersistableAccount();
     try {
-      localStorage.setItem(ACCOUNT_KEY, JSON.stringify(payload));
+      getSimStorage().setItem(ACCOUNT_KEY, JSON.stringify(payload));
     } catch (e) {}
     if (syncRemote && window.sbClient && window.sbUser && window.sbClient.auth && typeof window.sbClient.auth.updateUser === 'function') {
       window.sbClient.auth.updateUser({ data: { mq_sim_account: payload } }).catch(() => {});
@@ -141,7 +146,7 @@
   function loadHtsIndicatorPrefs() {
     let raw = null;
     try {
-      const s = localStorage.getItem(HTS_PREFS_KEY);
+      const s = getSimStorage().getItem(HTS_PREFS_KEY);
       if (s) raw = JSON.parse(s);
     } catch (e) {}
     if (!raw && window.sbUser && window.sbUser.user_metadata && window.sbUser.user_metadata.cg_hts_indicator_prefs) {
@@ -1096,7 +1101,7 @@
       try {
         const dk = (window.QuantAiChat && typeof window.QuantAiChat.getOpenDartKey === 'function')
           ? window.QuantAiChat.getOpenDartKey()
-          : (localStorage.getItem('cg_opendart_api_key') || localStorage.getItem('opendart_api_key') || '');
+          : (getSimStorage().getItem('cg_opendart_api_key') || getSimStorage().getItem('opendart_api_key') || '');
         const url = `/api/chart_game/financials?ticker=${encodeURIComponent(sym)}&date=${encodeURIComponent(todayStr)}&years=3&limit=12${dk ? `&dart_api_key=${encodeURIComponent(dk)}` : ''}`;
         const r = await fetch(url);
         const d = await r.json();

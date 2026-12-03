@@ -14,12 +14,29 @@
   window.sbUser = window.sbUser || null;
   let lastInitError = null;
 
+  function isGuestMode() {
+    try {
+      return sessionStorage.getItem('mq_guest_mode') === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function updateGuestBanners(user) {
+    const showGuest = !user;
+    ['cgGuestBanner', 'simGuestBanner'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = showGuest ? 'flex' : 'none';
+    });
+  }
+
   function updateAuthGateUI(user) {
     const gate = document.getElementById('appIntroGate');
     const appContainer = document.querySelector('.app-container');
     const introStatusEl = document.getElementById('introAuthStatusMsg');
 
     if (user) {
+      try { sessionStorage.removeItem('mq_guest_mode'); } catch (e) {}
       if (gate) gate.style.display = 'none';
       if (appContainer) appContainer.style.display = '';
       closeLoginModal();
@@ -41,6 +58,10 @@
           }
         } catch (e) {}
       }
+    } else if (isGuestMode()) {
+      if (gate) gate.style.display = 'none';
+      if (appContainer) appContainer.style.display = '';
+      closeLoginModal();
     } else {
       if (gate) gate.style.display = 'flex';
       if (appContainer) appContainer.style.display = 'none';
@@ -90,8 +111,12 @@
     const navFb = document.getElementById('userProfileFallback');
     const ddImg = document.getElementById('dropdownProfileAvatarImg');
     const ddFb = document.getElementById('dropdownProfileFallback');
+    const profileWrap = document.getElementById('userProfileWrap');
+    const guestLoginBtn = document.getElementById('navGuestLoginBtn');
 
     if (!user) {
+      if (profileWrap) profileWrap.style.display = 'none';
+      if (guestLoginBtn) guestLoginBtn.style.display = 'inline-flex';
       if (nameEl) nameEl.textContent = '트레이더';
       if (emailEl) emailEl.textContent = '-';
       if (navImg) navImg.style.display = 'none';
@@ -113,6 +138,8 @@
     const avatarUrl = meta.avatar_url || meta.picture || '';
     const initialChar = (displayName || email || 'U').trim().charAt(0).toUpperCase();
 
+    if (profileWrap) profileWrap.style.display = '';
+    if (guestLoginBtn) guestLoginBtn.style.display = 'none';
     if (nameEl) nameEl.textContent = displayName;
     if (emailEl) emailEl.textContent = email || user.id || '-';
     applyAvatarPair(navImg, navFb, avatarUrl, initialChar);
@@ -131,6 +158,7 @@
     updateAuthModalUI();
     updateUserProfileUI(window.sbUser);
     updateAuthGateUI(window.sbUser);
+    updateGuestBanners(window.sbUser);
     window.dispatchEvent(new CustomEvent('sb-auth-changed', {
       detail: { user: window.sbUser }
     }));
@@ -267,6 +295,31 @@
     const introBtn = document.getElementById('introGoogleStartBtn');
     if (introBtn) introBtn.addEventListener('click', signInWithGoogle);
 
+    const skipBtn = document.getElementById('introSkipGuestBtn');
+    const skipWrap = document.querySelector('.intro-skip-wrap');
+    const skipIcon = document.querySelector('.intro-skip-info-icon');
+    if (skipIcon && skipWrap) {
+      skipIcon.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        skipWrap.classList.toggle('tip-open');
+      });
+      document.addEventListener('click', (e) => {
+        if (!skipWrap.contains(e.target)) skipWrap.classList.remove('tip-open');
+      });
+    }
+    if (skipBtn) {
+      skipBtn.addEventListener('click', () => {
+        try { sessionStorage.setItem('mq_guest_mode', '1'); } catch (e) {}
+        dispatchAuthChanged(null);
+      });
+    }
+
+    const navGuestLoginBtn = document.getElementById('navGuestLoginBtn');
+    if (navGuestLoginBtn) {
+      navGuestLoginBtn.addEventListener('click', openLoginModal);
+    }
+
     const profileBtn = document.getElementById('userProfileMenuBtn');
     const profileDd = document.getElementById('userProfileDropdown');
     const profileWrap = document.getElementById('userProfileWrap');
@@ -307,6 +360,7 @@
     if (logoutBtn) {
       logoutBtn.addEventListener('click', async () => {
         closeProfileDropdown();
+        try { sessionStorage.removeItem('mq_guest_mode'); } catch (e) {}
         await signOut();
         dispatchAuthChanged(null);
       });

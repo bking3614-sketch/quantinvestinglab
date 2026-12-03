@@ -1231,7 +1231,8 @@
   function loadSavedIndicatorPrefs() {
     let raw = null;
     try {
-      const str = localStorage.getItem(CG_PREFS_KEY) || localStorage.getItem('cg_indicator_prefs_v1');
+      const store = window.sbUser ? localStorage : sessionStorage;
+      const str = store.getItem(CG_PREFS_KEY) || (window.sbUser ? localStorage.getItem('cg_indicator_prefs_v1') : null);
       if (str) raw = JSON.parse(str);
     } catch (e) {}
 
@@ -1441,7 +1442,7 @@
       }
     };
     try {
-      localStorage.setItem(CG_PREFS_KEY, JSON.stringify(prefs));
+      (window.sbUser ? localStorage : sessionStorage).setItem(CG_PREFS_KEY, JSON.stringify(prefs));
     } catch (e) {}
     if (window.sbClient && window.sbUser && window.sbClient.auth && typeof window.sbClient.auth.updateUser === 'function') {
       window.sbClient.auth.updateUser({ data: { cg_hts_indicator_prefs: prefs } }).catch(() => {});
@@ -1874,7 +1875,7 @@
         const isHidden = dom.dartApiCard.style.display === 'none';
         dom.dartApiCard.style.display = isHidden ? 'flex' : 'none';
         if (isHidden && dom.dartApiKeyInput) {
-          dom.dartApiKeyInput.value = localStorage.getItem('cg_opendart_api_key') || '';
+          dom.dartApiKeyInput.value = getCgStorage().getItem('cg_opendart_api_key') || '';
         }
       });
     }
@@ -1884,7 +1885,7 @@
         if (dom.finSourceBadge.classList.contains('nodart') && dom.dartApiCard) {
           dom.dartApiCard.style.display = 'flex';
           if (dom.dartApiKeyInput) {
-            dom.dartApiKeyInput.value = localStorage.getItem('cg_opendart_api_key') || '';
+            dom.dartApiKeyInput.value = getCgStorage().getItem('cg_opendart_api_key') || '';
             dom.dartApiKeyInput.focus();
           }
         }
@@ -1907,9 +1908,9 @@
         if (window.QuantAiChat && typeof window.QuantAiChat.setOpenDartKey === 'function') {
           window.QuantAiChat.setOpenDartKey(val, true);
         } else {
-          localStorage.setItem('cg_opendart_api_key', val);
-          localStorage.setItem('opendart_api_key', val);
-          localStorage.setItem('mq_opendart_api_key', val);
+          getCgStorage().setItem('cg_opendart_api_key', val);
+          getCgStorage().setItem('opendart_api_key', val);
+          getCgStorage().setItem('mq_opendart_api_key', val);
           window.dispatchEvent(new CustomEvent('opendart-key-updated', { detail: { apiKey: val } }));
         }
         alert('OpenDART 인증키가 등록되었습니다. 실제 공시 데이터를 조회합니다.');
@@ -1924,9 +1925,9 @@
           if (window.QuantAiChat && typeof window.QuantAiChat.setOpenDartKey === 'function') {
             window.QuantAiChat.setOpenDartKey('', true);
           } else {
-            localStorage.removeItem('cg_opendart_api_key');
-            localStorage.removeItem('opendart_api_key');
-            localStorage.removeItem('mq_opendart_api_key');
+            getCgStorage().removeItem('cg_opendart_api_key');
+            getCgStorage().removeItem('opendart_api_key');
+            getCgStorage().removeItem('mq_opendart_api_key');
             window.dispatchEvent(new CustomEvent('opendart-key-updated', { detail: { apiKey: '' } }));
           }
           if (dom.dartApiKeyInput) dom.dartApiKeyInput.value = '';
@@ -1938,7 +1939,7 @@
 
     // 키보드 단축키: input에 포커스되지 않은 경우 작동
     window.addEventListener('opendart-key-updated', (e) => {
-      const k = e && e.detail ? (e.detail.apiKey || '') : (localStorage.getItem('cg_opendart_api_key') || '');
+      const k = e && e.detail ? (e.detail.apiKey || '') : (getCgStorage().getItem('cg_opendart_api_key') || '');
       if (dom.dartApiKeyInput) dom.dartApiKeyInput.value = k;
       if (state.initialized && state.tickerInfo && state.tickerInfo.ticker && typeof loadFinancialsData === 'function') {
         loadFinancialsData(true);
@@ -2103,12 +2104,16 @@
     }
   }
 
+  function getCgStorage() {
+    return window.sbUser ? localStorage : sessionStorage;
+  }
+
   const CAREER_STORAGE_KEY = 'cg_career_state_v1';
   const GAME_LOGS_STORAGE_KEY = 'cg_game_logs_v1';
 
   function loadLocalGameLogs() {
     try {
-      const raw = localStorage.getItem(GAME_LOGS_STORAGE_KEY);
+      const raw = getCgStorage().getItem(GAME_LOGS_STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch (e) {
@@ -2120,13 +2125,13 @@
     try {
       const logs = loadLocalGameLogs();
       logs.unshift(entry);
-      localStorage.setItem(GAME_LOGS_STORAGE_KEY, JSON.stringify(logs.slice(0, 20)));
+      getCgStorage().setItem(GAME_LOGS_STORAGE_KEY, JSON.stringify(logs.slice(0, 20)));
     } catch (e) {}
   }
 
   function loadCareerState() {
     try {
-      const raw = localStorage.getItem(CAREER_STORAGE_KEY);
+      const raw = getCgStorage().getItem(CAREER_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         return {
@@ -2144,7 +2149,7 @@
 
   function saveCareerState(career) {
     try {
-      localStorage.setItem(CAREER_STORAGE_KEY, JSON.stringify(career));
+      getCgStorage().setItem(CAREER_STORAGE_KEY, JSON.stringify(career));
     } catch (e) {}
   }
 
@@ -2807,7 +2812,7 @@
 
   function loadApiSettings() {
     try {
-      const raw = localStorage.getItem('cgApiSettings');
+      const raw = getCgStorage().getItem('cgApiSettings');
       if (raw) {
         const saved = JSON.parse(raw);
         state.apiSettings = { ...state.apiSettings, ...saved };
@@ -2820,7 +2825,7 @@
     if (dom.naverClientSecret) dom.naverClientSecret.value = state.apiSettings.naverClientSecret || '';
 
     // OpenDART 저장된 키 UI 반영
-    const savedDartKey = localStorage.getItem('cg_opendart_api_key') || '';
+    const savedDartKey = getCgStorage().getItem('cg_opendart_api_key') || '';
     if (dom.dartApiKeyInput) dom.dartApiKeyInput.value = savedDartKey;
   }
 
@@ -2831,7 +2836,7 @@
     if (dom.naverClientSecret) state.apiSettings.naverClientSecret = dom.naverClientSecret.value.trim();
 
     try {
-      localStorage.setItem('cgApiSettings', JSON.stringify(state.apiSettings));
+      getCgStorage().setItem('cgApiSettings', JSON.stringify(state.apiSettings));
     } catch (e) {}
   }
 
@@ -2855,7 +2860,7 @@
     const curDate = candle.time || candle.date;
     if (!ticker || !curDate) return;
 
-    const dartApiKey = localStorage.getItem('cg_opendart_api_key') || '';
+    const dartApiKey = getCgStorage().getItem('cg_opendart_api_key') || '';
     const key = `${ticker}_${curDate}_${dartApiKey ? 'dart' : 'nodart'}`;
     if (!force && state.lastFinKey === key) return;
     state.lastFinKey = key;

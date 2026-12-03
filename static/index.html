@@ -53,6 +53,17 @@
         </svg>
         <span>Google 계정으로 로그인하고 시작하기</span>
       </button>
+      <div class="intro-skip-row">
+        <div class="intro-skip-wrap">
+          <button type="button" id="introSkipGuestBtn" class="intro-skip-btn" aria-describedby="introSkipTooltip">
+            <span>건너뛰기 &rarr;</span>
+            <i class="fa-regular fa-circle-question intro-skip-info-icon" aria-hidden="true"></i>
+          </button>
+          <div id="introSkipTooltip" class="intro-skip-tooltip" role="tooltip">
+            비로그인(게스트) 모드로 입장합니다. [놀이터(차트게임·모의 시뮬레이션)]의 계좌·전적 기록이 서버에 저장되지 않으며, 재접속 시 AI·OpenDART API 키와 차트 설정을 매번 다시 입력해야 합니다.
+          </div>
+        </div>
+      </div>
       <p id="introAuthStatusMsg" class="intro-status-msg"></p>
       <p class="intro-privacy-note">
         계속 진행 시 <a href="/privacy" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a>에 동의하게 됩니다.
@@ -84,8 +95,8 @@
       <div class="mobile-nav-group" id="mobileStrategyGroup">
         <button type="button" class="mobile-nav-item mobile-nav-accordion" id="mobileStrategyAccordionBtn" aria-expanded="false" aria-controls="mobileStrategySubmenu">
           <span class="mobile-nav-left">
-            <i class="fa-solid fa-layer-group"></i>
-            <span>전략 (STRATEGY)</span>
+            <i class="fa-solid fa-flask"></i>
+            <span>실험실</span>
           </span>
           <i class="fa-solid fa-chevron-right mobile-nav-chevron" aria-hidden="true"></i>
         </button>
@@ -111,10 +122,6 @@
             <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnCustomQuant">
               <i class="fa-solid fa-wand-magic-sparkles"></i>
               <span>마법공식</span>
-            </button>
-            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnScreener">
-              <i class="fa-solid fa-magnifying-glass-chart"></i>
-              <span>🔍 통합 스크리너</span>
             </button>
           </div>
         </div>
@@ -180,8 +187,8 @@
         </button>
 
         <button type="button" class="tab-btn" id="tabBtnStrategyGroup">
-          <i class="fa-solid fa-layer-group"></i>
-          <span>전략 (STRATEGY)</span>
+          <i class="fa-solid fa-flask"></i>
+          <span>실험실</span>
           <i class="fa-solid fa-chevron-down" style="font-size: 0.72rem; margin-left: 4px; opacity: 0.8;"></i>
         </button>
 
@@ -199,6 +206,10 @@
         </div>
         <button class="btn-refresh" id="btnRefreshData" title="Yahoo Finance 최신 데이터 새로고침">
           <i class="fa-solid fa-arrows-rotate"></i>
+        </button>
+        <button type="button" id="navGuestLoginBtn" class="nav-guest-login-btn" style="display: none;">
+          <i class="fa-solid fa-right-to-bracket"></i>
+          <span>로그인</span>
         </button>
         <div class="user-profile-wrap" id="userProfileWrap">
           <button type="button" class="user-profile-btn" id="userProfileMenuBtn" aria-haspopup="true" aria-expanded="false" title="계정 및 환경설정">
@@ -234,7 +245,7 @@
     <!-- 🌟 [전략 (STRATEGY)] 하위 5대 전략 서브 네비게이션 바 🌟 -->
     <div class="strategy-sub-nav-bar" id="strategySubNavBar" style="display: none;">
       <div class="strategy-sub-nav-inner">
-        <span class="strategy-sub-label"><i class="fa-solid fa-compass-drafting"></i> 퀀트 전략 선택:</span>
+        <span class="strategy-sub-label"><i class="fa-solid fa-flask"></i> 퀀트 백테스트 실험실:</span>
         <button type="button" class="tab-btn strategy-sub-btn active" id="tabBtnSeasonality" data-tab="seasonality">
           <i class="fa-solid fa-flask-vial"></i>
           <span>My Quant Investing Labs</span>
@@ -254,10 +265,6 @@
         <button type="button" class="tab-btn strategy-sub-btn" id="tabBtnCustomQuant" data-tab="customquant">
           <i class="fa-solid fa-wand-magic-sparkles"></i>
           <span>마법공식</span>
-        </button>
-        <button type="button" class="tab-btn strategy-sub-btn" id="tabBtnScreener" data-tab="screener">
-          <i class="fa-solid fa-magnifying-glass-chart"></i>
-          <span>🔍 통합 스크리너</span>
         </button>
       </div>
     </div>
@@ -2755,649 +2762,11 @@
     <!-- ========================================================
          6. 차트게임 (TradingView Lightweight Charts) 탭 패널
          ======================================================== -->
-    <!-- ════════════════════════════════════════════════════════════
-         [Tab 5-2] 🔍 통합 스크리너 (스탁이지 인텔리오 스타일 7대 아코디언 필터)
-         ════════════════════════════════════════════════════════════ -->
-    <div class="tab-pane" id="paneScreener" style="display: none;">
-      <div id="screenerView" class="screener-layout">
-        <!-- 모바일 전용 상단 접이식 필터 드로어 토글 바 -->
-        <div class="scr-mobile-bar">
-          <button type="button" id="scrMobileToggleBtn" class="scr-mobile-toggle-btn" aria-expanded="false" aria-controls="scrFilterSidebar">
-            <span><i class="fa-solid fa-sliders"></i> 직접 설정 필터 <strong id="scrActiveCountMobile" class="scr-count-pill">0</strong></span>
-            <i class="fa-solid fa-chevron-down scr-mobile-chevron"></i>
-          </button>
-        </div>
-
-        <!-- 좌측: 직접 설정 필터 사이드바 (모바일에서는 상단 접이식 드로어) -->
-        <aside id="scrFilterSidebar" class="scr-filter-sidebar" aria-label="통합 스크리너 직접 설정 필터">
-          <div class="scr-sidebar-header">
-            <div class="scr-sidebar-title-wrap">
-              <h3><i class="fa-solid fa-filter"></i> 직접 설정 필터</h3>
-              <span class="scr-count-pill" id="scrActiveCountBadge">0개 적용</span>
-            </div>
-            <button type="button" id="scrToggleAllAccBtn" class="scr-mini-btn" title="전체 펼치기/접기">
-              <i class="fa-solid fa-angles-up"></i>
-            </button>
-          </div>
-
-          <!-- 저장된 프리셋 빠른 선택 영역 -->
-          <div class="scr-preset-strip">
-            <div class="scr-preset-strip-head">
-              <span class="scr-preset-label"><i class="fa-solid fa-bookmark"></i> 저장된 필터 프리셋</span>
-              <span class="scr-sync-badge" id="scrPresetSyncBadge">로컬 저장</span>
-            </div>
-            <div class="scr-preset-chips" id="scrPresetList">
-              <span class="scr-preset-empty">저장된 프리셋이 없습니다.</span>
-            </div>
-          </div>
-
-          <!-- 7대 아코디언 필터 스크롤 영역 -->
-          <div class="scr-accordion-scroll" id="scrAccordionContainer">
-            <!-- 1) 종목 범위 -->
-            <div class="scr-acc-item open" data-acc="scope">
-              <button type="button" class="scr-acc-header" aria-expanded="true">
-                <span class="scr-acc-title"><span class="scr-acc-num">1</span> 종목 범위</span>
-                <i class="fa-solid fa-chevron-down scr-acc-arrow"></i>
-              </button>
-              <div class="scr-acc-body">
-                <div class="scr-field">
-                  <label class="scr-label">시장 <span class="scr-tip" tabindex="0" data-tooltip="스크리닝 대상 거래소 시장을 선택합니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-pill-group" id="scrMarketGroup" data-filter="market">
-                    <button type="button" class="scr-pill active" data-val="ALL">전체</button>
-                    <button type="button" class="scr-pill" data-val="KOSPI">KOSPI</button>
-                    <button type="button" class="scr-pill" data-val="KOSDAQ">KOSDAQ</button>
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label" for="scrIndustrySearch">업종 검색 <span class="scr-tip" tabindex="0" data-tooltip="반도체, 바이오, 금융 등 특정 업종 키워드로 필터링합니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <input type="text" class="scr-input" id="scrIndustrySearch" data-key="industry_query" placeholder="예: 반도체, 바이오, 소프트웨어">
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">시가총액(억) <span class="scr-tip" tabindex="0" data-tooltip="기업의 총 시가총액 범위(억원 단위)를 지정합니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="mcap_min" placeholder="최소">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="mcap_max" placeholder="최대">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">전략실 편입 <span class="scr-tip" tabindex="0" data-tooltip="퀀트 전략실에 편입된 검증 종목만 볼지 선택합니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-pill-group" id="scrStrategyRoomGroup" data-filter="strategy_room">
-                    <button type="button" class="scr-pill active" data-val="ALL">전략 무관</button>
-                    <button type="button" class="scr-pill" data-val="INCLUDED">편입 종목만</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 2) 모멘텀 / 기술적 -->
-            <div class="scr-acc-item" data-acc="momentum">
-              <button type="button" class="scr-acc-header" aria-expanded="false">
-                <span class="scr-acc-title"><span class="scr-acc-num">2</span> 모멘텀 / 기술적</span>
-                <i class="fa-solid fa-chevron-down scr-acc-arrow"></i>
-              </button>
-              <div class="scr-acc-body">
-                <div class="scr-field">
-                  <label class="scr-label">RS 12M <span class="scr-tip" tabindex="0" data-tooltip="최근 12개월 상대강도(Relative Strength) 백분위 점수(1~99)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="rs_12m_min" placeholder="최소" min="0" max="100">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="rs_12m_max" placeholder="최대" min="0" max="100">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">RS 6M <span class="scr-tip" tabindex="0" data-tooltip="최근 6개월 상대강도 백분위 점수(1~99)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="rs_6m_min" placeholder="최소" min="0" max="100">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="rs_6m_max" placeholder="최대" min="0" max="100">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">RS 3M <span class="scr-tip" tabindex="0" data-tooltip="최근 3개월 상대강도 백분위 점수(1~99)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="rs_3m_min" placeholder="최소" min="0" max="100">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="rs_3m_max" placeholder="최대" min="0" max="100">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">RS 1M <span class="scr-tip" tabindex="0" data-tooltip="최근 1개월 단기 상대강도 백분위 점수(1~99)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="rs_1m_min" placeholder="최소" min="0" max="100">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="rs_1m_max" placeholder="최대" min="0" max="100">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">MTT (미너비니 트렌드 템플릿) <span class="scr-tip" tabindex="0" data-tooltip="마크 미너비니의 8가지 정배열·추세 조건 충족 여부를 필터링합니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-pill-group" id="scrMttGroup" data-filter="mtt">
-                    <button type="button" class="scr-pill active" data-val="ALL">전체</button>
-                    <button type="button" class="scr-pill" data-val="PASS">충족만</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 3) 가격 위치 (52주 / ATH) -->
-            <div class="scr-acc-item" data-acc="price_pos">
-              <button type="button" class="scr-acc-header" aria-expanded="false">
-                <span class="scr-acc-title"><span class="scr-acc-num">3</span> 가격 위치 (52주 / ATH)</span>
-                <i class="fa-solid fa-chevron-down scr-acc-arrow"></i>
-              </button>
-              <div class="scr-acc-body">
-                <div class="scr-field">
-                  <label class="scr-label">52주 고점갭 최대(%) <span class="scr-tip" tabindex="0" data-tooltip="52주 최고가 대비 현재 주가의 하락 괴리율 상한(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <input type="number" class="scr-input" data-key="high_52w_gap_max" placeholder="예: 15" step="0.5">
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">52주 저점 대비 최소(%) <span class="scr-tip" tabindex="0" data-tooltip="52주 최저가 대비 현재 주가의 상승폭 하한(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <input type="number" class="scr-input" data-key="low_52w_up_min" placeholder="예: 30" step="1">
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">ATH 대비 최대(%) <span class="scr-tip" tabindex="0" data-tooltip="역사적 신고가(All-Time High) 대비 괴리율 상한(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <input type="number" class="scr-input" data-key="ath_gap_max" placeholder="예: 25" step="0.5">
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">8주 상승률 최소(%) <span class="scr-tip" tabindex="0" data-tooltip="최근 8주(약 40거래일) 동안의 주가 상승률 하한(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <input type="number" class="scr-input" data-key="ret_8w_min" placeholder="예: 10" step="0.5">
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">고점 대비 낙폭 최대(%) <span class="scr-tip" tabindex="0" data-tooltip="최근 스윙 고점 대비 최대 낙폭(Drawdown) 허용치(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <input type="number" class="scr-input" data-key="drawdown_from_peak_max" placeholder="예: 20" step="0.5">
-                </div>
-              </div>
-            </div>
-
-            <!-- 4) 거래 / 수급 -->
-            <div class="scr-acc-item" data-acc="flow">
-              <button type="button" class="scr-acc-header" aria-expanded="false">
-                <span class="scr-acc-title"><span class="scr-acc-num">4</span> 거래 / 수급</span>
-                <i class="fa-solid fa-chevron-down scr-acc-arrow"></i>
-              </button>
-              <div class="scr-acc-body">
-                <div class="scr-field">
-                  <label class="scr-label">거래대금 최소(억) <span class="scr-tip" tabindex="0" data-tooltip="당일 또는 최근 평균 일일 거래대금 하한(억원)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <input type="number" class="scr-input" data-key="trading_val_min" placeholder="예: 50" min="0">
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">거래대금 비율(배) <span class="scr-tip" tabindex="0" data-tooltip="최근 20일 평균 거래대금 대비 당일 거래대금 배수입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="trading_val_ratio_min" placeholder="최소" step="0.1" min="0">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="trading_val_ratio_max" placeholder="최대" step="0.1" min="0">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">전일거래량대비 최소(%) <span class="scr-tip" tabindex="0" data-tooltip="전일 거래량 대비 당일 거래량 비율 하한(%)입니다. (100%=동일)"><i class="fa-solid fa-circle-info"></i></span></label>
-                  <input type="number" class="scr-input" data-key="vol_prev_day_pct_min" placeholder="예: 150" min="0">
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">외국인 5일(억) <span class="scr-tip" tabindex="0" data-tooltip="최근 5거래일 외국인 순매수 금액 범위(억원)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="foreign_5d_min" placeholder="최소">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="foreign_5d_max" placeholder="최대">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">기관 5일(억) <span class="scr-tip" tabindex="0" data-tooltip="최근 5거래일 기관 순매수 금액 범위(억원)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="inst_5d_min" placeholder="최소">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="inst_5d_max" placeholder="최대">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">연기금 5일(억) <span class="scr-tip" tabindex="0" data-tooltip="최근 5거래일 연기금 순매수 금액 범위(억원)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="pension_5d_min" placeholder="최소">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="pension_5d_max" placeholder="최대">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">사모펀드 5일(억) <span class="scr-tip" tabindex="0" data-tooltip="최근 5거래일 사모펀드 순매수 금액 범위(억원)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="private_fund_5d_min" placeholder="최소">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="private_fund_5d_max" placeholder="최대">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">외인소진율(%) <span class="scr-tip" tabindex="0" data-tooltip="외국인 투자 한도 대비 실제 보유 비중(%) 범위입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="foreign_exhaust_min" placeholder="최소" step="0.5" min="0" max="100">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="foreign_exhaust_max" placeholder="최대" step="0.5" min="0" max="100">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">신용비율 최대(%) <span class="scr-tip" tabindex="0" data-tooltip="유통주식 대비 신용융자 잔고 비율 상한(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <input type="number" class="scr-input" data-key="credit_ratio_max" placeholder="예: 5.0" step="0.1" min="0">
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">유통비율(%) <span class="scr-tip" tabindex="0" data-tooltip="대주주 지분을 제외한 시장 유통가능 주식 비율(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="float_ratio_min" placeholder="최소" min="0" max="100">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="float_ratio_max" placeholder="최대" min="0" max="100">
-                  </div>
-                </div>
-                <div class="scr-grid-2col">
-                  <div class="scr-field">
-                    <label class="scr-label">외국인 연속순매수 최소(일) <span class="scr-tip" tabindex="0" data-tooltip="외국인이 연속으로 순매수한 최소 거래일 수입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="foreign_consec_days_min" placeholder="예: 3" min="0">
-                  </div>
-                  <div class="scr-field">
-                    <label class="scr-label">기관 연속순매수 최소(일) <span class="scr-tip" tabindex="0" data-tooltip="기관이 연속으로 순매수한 최소 거래일 수입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="inst_consec_days_min" placeholder="예: 3" min="0">
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 5) 밸류에이션 / 재무 -->
-            <div class="scr-acc-item" data-acc="valuation">
-              <button type="button" class="scr-acc-header" aria-expanded="false">
-                <span class="scr-acc-title"><span class="scr-acc-num">5</span> 밸류에이션 / 재무</span>
-                <i class="fa-solid fa-chevron-down scr-acc-arrow"></i>
-              </button>
-              <div class="scr-acc-body">
-                <div class="scr-field">
-                  <label class="scr-label">PER <span class="scr-tip" tabindex="0" data-tooltip="주가수익비율(Price-to-Earnings Ratio) 범위입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="per_min" placeholder="최소" step="0.1">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="per_max" placeholder="최대" step="0.1">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">예상 PER <span class="scr-tip" tabindex="0" data-tooltip="컨센서스 추정 순이익 기준 Forward PER 범위입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="fwd_per_min" placeholder="최소" step="0.1">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="fwd_per_max" placeholder="최대" step="0.1">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">PBR <span class="scr-tip" tabindex="0" data-tooltip="주가순자산비율(Price-to-Book Ratio) 범위입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="pbr_min" placeholder="최소" step="0.1">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="pbr_max" placeholder="최대" step="0.1">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">PSR <span class="scr-tip" tabindex="0" data-tooltip="주가매출비율(Price-to-Sales Ratio) 범위입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="psr_min" placeholder="최소" step="0.1">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="psr_max" placeholder="최대" step="0.1">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">PEG <span class="scr-tip" tabindex="0" data-tooltip="PER을 EPS 성장률로 나눈 성장 대비 밸류 지표(1.0 이하 저평가)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="peg_min" placeholder="최소" step="0.1">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="peg_max" placeholder="최대" step="0.1">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">POR <span class="scr-tip" tabindex="0" data-tooltip="시가총액을 영업이익으로 나눈 영업이익 배수(Price-to-Operating Income)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="por_min" placeholder="최소" step="0.1">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="por_max" placeholder="최대" step="0.1">
-                  </div>
-                </div>
-                <div class="scr-grid-2col">
-                  <div class="scr-field">
-                    <label class="scr-label">배당수익률 최소(%) <span class="scr-tip" tabindex="0" data-tooltip="연간 주당배당금/현재가 기준 배당수익률 하한(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="div_yield_min" placeholder="예: 2.0" step="0.1">
-                  </div>
-                  <div class="scr-field">
-                    <label class="scr-label">ROE 최소(%) <span class="scr-tip" tabindex="0" data-tooltip="자기자본이익률(ROE) 하한(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="roe_min" placeholder="예: 10" step="0.5">
-                  </div>
-                </div>
-                <div class="scr-grid-2col">
-                  <div class="scr-field">
-                    <label class="scr-label">영업이익률(4개 분기) 최소(%) <span class="scr-tip" tabindex="0" data-tooltip="TTM(최근 4분기 합산) 기준 영업이익률 하한(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="opm_4q_min" placeholder="예: 8" step="0.5">
-                  </div>
-                  <div class="scr-field">
-                    <label class="scr-label">부채비율 최대(%) <span class="scr-tip" tabindex="0" data-tooltip="총부채/자기자본 비율 상한(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="debt_ratio_max" placeholder="예: 150" step="5">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-check-row">
-                    <input type="checkbox" data-key="profit_only_4q">
-                    <span>흑자 기업만(4개 분기)</span>
-                    <span class="scr-tip" tabindex="0" data-tooltip="최근 4개 분기 합산 순이익·영업이익이 흑자인 기업만 포함합니다."><i class="fa-solid fa-circle-info"></i></span>
-                  </label>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">EPS 변화율(%) <span class="scr-tip" tabindex="0" data-tooltip="전년 대비 주당순이익(EPS) 변화율 범위(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="eps_change_min" placeholder="최소" step="1">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="eps_change_max" placeholder="최대" step="1">
-                  </div>
-                </div>
-                <div class="scr-grid-2col">
-                  <div class="scr-field">
-                    <label class="scr-label">매출액 최소(억) <span class="scr-tip" tabindex="0" data-tooltip="최근 4분기 합산 매출액 하한(억원)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="revenue_min" placeholder="예: 500" min="0">
-                  </div>
-                  <div class="scr-field">
-                    <label class="scr-label">예상 EPS 성장 최소(%) <span class="scr-tip" tabindex="0" data-tooltip="컨센서스 기준 예상 EPS 성장률 하한(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="fwd_eps_growth_min" placeholder="예: 15" step="1">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">예상PER 할인율 최대(%) <span class="scr-tip" tabindex="0" data-tooltip="현재 PER 대비 예상 PER의 할인/할증률 상한(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <input type="number" class="scr-input" data-key="fwd_per_discount_max" placeholder="예: -10" step="1">
-                </div>
-
-                <!-- 하위 소제목: 최근 분기 실적 -->
-                <div class="scr-subhead">
-                  <i class="fa-solid fa-chart-simple"></i> 최근 분기 실적
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">매출 YoY(%) <span class="scr-tip" tabindex="0" data-tooltip="최근 분기 매출액 전년 동기 대비 증감률(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="q_rev_yoy_min" placeholder="최소">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="q_rev_yoy_max" placeholder="최대">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">매출 QoQ(%) <span class="scr-tip" tabindex="0" data-tooltip="최근 분기 매출액 직전 분기 대비 증감률(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="q_rev_qoq_min" placeholder="최소">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="q_rev_qoq_max" placeholder="최대">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">영업이익 YoY(%) <span class="scr-tip" tabindex="0" data-tooltip="최근 분기 영업이익 전년 동기 대비 증감률(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="q_op_yoy_min" placeholder="최소">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="q_op_yoy_max" placeholder="최대">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">영업이익 QoQ(%) <span class="scr-tip" tabindex="0" data-tooltip="최근 분기 영업이익 직전 분기 대비 증감률(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="q_op_qoq_min" placeholder="최소">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="q_op_qoq_max" placeholder="최대">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">EPS YoY(%) <span class="scr-tip" tabindex="0" data-tooltip="최근 분기 EPS 전년 동기 대비 증감률(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="q_eps_yoy_min" placeholder="최소">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="q_eps_yoy_max" placeholder="최대">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">EPS QoQ(%) <span class="scr-tip" tabindex="0" data-tooltip="최근 분기 EPS 직전 분기 대비 증감률(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-range-row">
-                    <input type="number" class="scr-input" data-key="q_eps_qoq_min" placeholder="최소">
-                    <span class="scr-tilde">~</span>
-                    <input type="number" class="scr-input" data-key="q_eps_qoq_max" placeholder="최대">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">분기 영업이익률 최소(%) <span class="scr-tip" tabindex="0" data-tooltip="가장 최근 분기의 영업이익률 하한(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <input type="number" class="scr-input" data-key="q_opm_min" placeholder="예: 10" step="0.5">
-                </div>
-                <div class="scr-grid-2col">
-                  <div class="scr-field">
-                    <label class="scr-label">영업이익률 YoY 최소(%p) <span class="scr-tip" tabindex="0" data-tooltip="전년 동기 대비 분기 영업이익률 개선폭(%p)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="q_opm_yoy_min" placeholder="예: 1.0" step="0.5">
-                  </div>
-                  <div class="scr-field">
-                    <label class="scr-label">영업이익률 QoQ 최소(%p) <span class="scr-tip" tabindex="0" data-tooltip="직전 분기 대비 분기 영업이익률 개선폭(%p)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="q_opm_qoq_min" placeholder="예: 0.5" step="0.5">
-                  </div>
-                </div>
-                <div class="scr-check-stack">
-                  <label class="scr-check-row">
-                    <input type="checkbox" data-key="q_profit_only">
-                    <span>최근 분기 흑자만</span>
-                    <span class="scr-tip" tabindex="0" data-tooltip="가장 최근 결산 분기가 흑자인 기업만 필터링합니다."><i class="fa-solid fa-circle-info"></i></span>
-                  </label>
-                  <label class="scr-check-row">
-                    <input type="checkbox" data-key="q_op_turnaround_yoy">
-                    <span>영업이익 흑자전환(전년동기)</span>
-                    <span class="scr-tip" tabindex="0" data-tooltip="전년 동기 적자에서 최근 분기 영업이익 흑자로 전환한 종목만 선별합니다."><i class="fa-solid fa-circle-info"></i></span>
-                  </label>
-                  <label class="scr-check-row">
-                    <input type="checkbox" data-key="q_op_turnaround_qoq">
-                    <span>영업이익 흑자전환(직전분기)</span>
-                    <span class="scr-tip" tabindex="0" data-tooltip="직전 분기 적자에서 최근 분기 영업이익 흑자로 전환한 종목만 선별합니다."><i class="fa-solid fa-circle-info"></i></span>
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <!-- 6) 차트 패턴 (VCP / 컵) -->
-            <div class="scr-acc-item" data-acc="pattern">
-              <button type="button" class="scr-acc-header" aria-expanded="false">
-                <span class="scr-acc-title"><span class="scr-acc-num">6</span> 차트 패턴 (VCP / 컵)</span>
-                <i class="fa-solid fa-chevron-down scr-acc-arrow"></i>
-              </button>
-              <div class="scr-acc-body">
-                <div class="scr-grid-2col">
-                  <div class="scr-field">
-                    <label class="scr-label">VCP 점수 최소(0~100) <span class="scr-tip" tabindex="0" data-tooltip="변동성 수축 패턴(VCP) 종합 점수 하한입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="vcp_score_min" placeholder="예: 70" min="0" max="100">
-                  </div>
-                  <div class="scr-field">
-                    <label class="scr-label">수축 파동 최소(회) <span class="scr-tip" tabindex="0" data-tooltip="주가 변동폭이 줄어든 수축 파동(T)의 최소 횟수입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="vcp_waves_min" placeholder="예: 2" min="1" max="10">
-                  </div>
-                </div>
-                <div class="scr-grid-2col">
-                  <div class="scr-field">
-                    <label class="scr-label">마지막 수축 최대(%) <span class="scr-tip" tabindex="0" data-tooltip="돌파 직전 마지막 수축 구간의 최대 진폭(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="vcp_last_contr_max" placeholder="예: 8" step="0.5" min="0">
-                  </div>
-                  <div class="scr-field">
-                    <label class="scr-label">피봇 대비 최소(%) <span class="scr-tip" tabindex="0" data-tooltip="돌파 피봇 포인트 대비 현재 주가 위치(%) 하한입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="vcp_pivot_pct_min" placeholder="예: -5" step="0.5">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">수축 점감(T1&gt;T2&gt;T3) <span class="scr-tip" tabindex="0" data-tooltip="파동 진폭이 순차적으로 줄어드는 이상적 VCP 구조 충족 여부입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <div class="scr-pill-group" id="scrVcpTaperGroup" data-filter="vcp_taper">
-                    <button type="button" class="scr-pill active" data-val="ALL">전체</button>
-                    <button type="button" class="scr-pill" data-val="PASS">충족만</button>
-                  </div>
-                </div>
-                <div class="scr-grid-2col">
-                  <div class="scr-field">
-                    <label class="scr-label">변동성 수축비 최대(&lt;1) <span class="scr-tip" tabindex="0" data-tooltip="후반부 변동성/초반부 변동성 비율 (1 미만일수록 수축)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="vcp_volat_ratio_max" placeholder="예: 0.7" step="0.05" min="0" max="2">
-                  </div>
-                  <div class="scr-field">
-                    <label class="scr-label">거래량 수축비 최대(&lt;1) <span class="scr-tip" tabindex="0" data-tooltip="수축 구간 거래량/이전 평균 거래량 비율(매물 소화)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="vcp_volume_ratio_max" placeholder="예: 0.8" step="0.05" min="0" max="2">
-                  </div>
-                </div>
-                <div class="scr-grid-2col">
-                  <div class="scr-field">
-                    <label class="scr-label">고저폭 수축비 최대(&lt;1) <span class="scr-tip" tabindex="0" data-tooltip="일간 고저 진폭(High-Low Range) 수축 비율 상한입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="vcp_hl_ratio_max" placeholder="예: 0.75" step="0.05" min="0" max="2">
-                  </div>
-                  <div class="scr-field">
-                    <label class="scr-label">연속 수축일 최소 <span class="scr-tip" tabindex="0" data-tooltip="타이트한 가격 수축이 이어진 최소 거래일 수입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="vcp_consec_days_min" placeholder="예: 5" min="0">
-                  </div>
-                </div>
-                <div class="scr-grid-2col">
-                  <div class="scr-field">
-                    <label class="scr-label">컵 회복률 최소(0~1) <span class="scr-tip" tabindex="0" data-tooltip="컵 패턴 좌측 고점 대비 우측 회복 비율(0~1) 하한입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="cup_recovery_min" placeholder="예: 0.85" step="0.05" min="0" max="1">
-                  </div>
-                  <div class="scr-field">
-                    <label class="scr-label">컵 조정폭 최대(0~1) <span class="scr-tip" tabindex="0" data-tooltip="컵 바닥까지의 최대 하락 깊이 비율(0~1, 예: 0.35=35%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                    <input type="number" class="scr-input" data-key="cup_depth_max" placeholder="예: 0.35" step="0.05" min="0" max="1">
-                  </div>
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">핸들 깊이 최대(0~1) <span class="scr-tip" tabindex="0" data-tooltip="컵 앤 핸들 패턴에서 손잡이(Handle) 조정폭 상한(0~1)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <input type="number" class="scr-input" data-key="handle_depth_max" placeholder="예: 0.15" step="0.01" min="0" max="1">
-                </div>
-              </div>
-            </div>
-
-            <!-- 7) IPO -->
-            <div class="scr-acc-item" data-acc="ipo">
-              <button type="button" class="scr-acc-header" aria-expanded="false">
-                <span class="scr-acc-title"><span class="scr-acc-num">7</span> IPO</span>
-                <i class="fa-solid fa-chevron-down scr-acc-arrow"></i>
-              </button>
-              <div class="scr-acc-body">
-                <div class="scr-field">
-                  <label class="scr-label">상장 후 경과일 최대(일) <span class="scr-tip" tabindex="0" data-tooltip="신규 상장일로부터 경과한 최대 거래일/달력일 수입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <input type="number" class="scr-input" data-key="ipo_days_max" placeholder="예: 365" min="0">
-                </div>
-                <div class="scr-field">
-                  <label class="scr-label">상장가 대비 갭 최대(%) <span class="scr-tip" tabindex="0" data-tooltip="공모가(상장 기준가) 대비 현재 주가 괴리율 상한(%)입니다."><i class="fa-solid fa-circle-info"></i></span></label>
-                  <input type="number" class="scr-input" data-key="ipo_gap_max" placeholder="예: 50" step="1">
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 하단 고정 액션 버튼 바: [초기화] · [💾 저장] · [적용] -->
-          <div class="scr-sticky-footer">
-            <button type="button" id="scrResetBtn" class="scr-btn scr-btn-reset">
-              <i class="fa-solid fa-rotate-left"></i> 초기화
-            </button>
-            <button type="button" id="scrSaveBtn" class="scr-btn scr-btn-save">
-              <i class="fa-solid fa-floppy-disk"></i> 저장
-            </button>
-            <button type="button" id="scrApplyBtn" class="scr-btn scr-btn-apply">
-              <i class="fa-solid fa-check"></i> 적용
-            </button>
-          </div>
-        </aside>
-
-        <!-- 우측: 통합 스크리너 결과 및 활성 조건 워크스페이스 -->
-        <main class="scr-main-workspace">
-          <div class="scr-hero-header">
-            <div>
-              <h2><i class="fa-solid fa-magnifying-glass-chart text-primary"></i> 통합 퀀트 조건검색기</h2>
-              <p>7대 팩터·수급·차트 패턴(VCP/컵)·분기 실적 조건을 조합해 나만의 알파 종목을 정밀 추출합니다.</p>
-            </div>
-            <div class="scr-hero-meta">
-              <span class="scr-stage-badge">7대 아코디언 필터 UI · 프리셋 클라우드 동기화</span>
-            </div>
-          </div>
-
-          <!-- 활성 필터 조건 요약 카드 -->
-          <section class="scr-summary-card">
-            <div class="scr-summary-head">
-              <h3><i class="fa-solid fa-tags"></i> 현재 적용된 필터 조건 (<span id="scrSummaryCount">0</span>개)</h3>
-              <span class="scr-summary-time" id="scrLastAppliedAt">아직 적용 전</span>
-            </div>
-            <div class="scr-active-chips" id="scrActiveChips">
-              <span class="scr-empty-hint">좌측 직접 설정 필터에서 조건을 입력한 뒤 <strong>[적용]</strong> 버튼을 눌러주세요.</span>
-            </div>
-          </section>
-
-          <!-- 추천 퀀트 프리셋 & 내 저장 프리셋 원클릭 바 -->
-          <section class="scr-rec-presets-card">
-            <div class="scr-rec-presets-head">
-              <h3><i class="fa-solid fa-bolt text-warning"></i> 추천 퀀트 프리셋 (원클릭 실행)</h3>
-              <span class="scr-rec-sub">클릭 시 7대 필터 자동 세팅 &amp; 즉시 조건검색</span>
-            </div>
-            <div class="scr-rec-chips" id="scrRecommendedPresets">
-              <button type="button" class="scr-rec-chip" data-rec-preset="minervini_vcp">
-                🔥 미너비니 VCP 돌파 임박
-              </button>
-              <button type="button" class="scr-rec-chip" data-rec-preset="oneil_cup">
-                🏆 오닐 컵 위드 핸들
-              </button>
-              <button type="button" class="scr-rec-chip" data-rec-preset="turnaround_flow">
-                💰 실적 흑자전환 + 쌍끌이 수급
-              </button>
-              <button type="button" class="scr-rec-chip" data-rec-preset="quality_magic">
-                💎 퀄리티 마법공식+
-              </button>
-            </div>
-            <div class="scr-user-presets-row" id="scrWorkspacePresetRow">
-              <span class="scr-user-presets-label"><i class="fa-solid fa-bookmark"></i> 내 프리셋:</span>
-              <div class="scr-preset-chips" id="scrWorkspacePresetList">
-                <span class="scr-preset-empty">저장된 프리셋이 없습니다.</span>
-              </div>
-            </div>
-          </section>
-
-          <!-- 스크리닝 결과 테이블 영역 -->
-          <section class="scr-results-card" id="scrResultsCard">
-            <div class="scr-results-topbar">
-              <div class="scr-results-title-group">
-                <h3><i class="fa-solid fa-table-list"></i> 조건검색 결과</h3>
-                <span class="scr-result-count-badge" id="scrResultCountBadge">총 0종목 검색됨</span>
-                <span class="scr-result-meta-badge" id="scrScanMetaBadge" style="display: none;"></span>
-              </div>
-              <div class="scr-results-actions">
-                <span class="scr-sort-hint"><i class="fa-solid fa-sort"></i> 컬럼 클릭 시 정렬</span>
-              </div>
-            </div>
-
-            <div class="scr-loading-state" id="scrLoadingState" style="display: none;">
-              <div class="scr-spinner"></div>
-              <p>KRX 유니버스 및 차트 패턴(MTT · VCP · 컵 위드 핸들)·수급 데이터를 스캔하고 있습니다...</p>
-            </div>
-
-            <div class="scr-error-banner" id="scrErrorBanner" style="display: none;"></div>
-
-            <div class="scr-results-placeholder" id="scrResultsPlaceholder">
-              <div class="scr-placeholder-icon"><i class="fa-solid fa-layer-group"></i></div>
-              <h4>조건 조합 준비 완료</h4>
-              <p>상단 <strong>추천 퀀트 프리셋</strong>을 클릭하거나 좌측 7개 카테고리에서 원하는 조건을 설정한 뒤 <strong>[적용]</strong>을 눌러 종목을 검색하세요.</p>
-              <div class="scr-placeholder-tips">
-                <span><i class="fa-solid fa-circle-info"></i> 각 라벨 옆 <code>(i)</code> 아이콘에 마우스를 올리거나 터치하면 지표 설명을 확인할 수 있습니다.</span>
-                <span><i class="fa-solid fa-chart-line"></i> 검색된 종목의 <strong>[📈 모의투자 차트]</strong>를 누르면 실시간 차트·재무·뉴스 화면으로 바로 이동합니다.</span>
-              </div>
-            </div>
-
-            <div class="scr-table-wrap" id="scrTableWrap" style="display: none;">
-              <table class="scr-table" id="scrResultsTable">
-                <thead>
-                  <tr>
-                    <th data-sort="name" class="sortable">종목명 / 티커 <span class="sort-icon"></span></th>
-                    <th data-sort="price" class="sortable num">현재가 / 등락률 <span class="sort-icon"></span></th>
-                    <th data-sort="market_cap" class="sortable num">시가총액 <span class="sort-icon"></span></th>
-                    <th data-sort="rs_12m" class="sortable num">RS 12M <span class="sort-icon"></span></th>
-                    <th data-sort="mtt" class="sortable center">MTT <span class="sort-icon"></span></th>
-                    <th data-sort="vcp_score" class="sortable num">VCP 점수(수축) <span class="sort-icon"></span></th>
-                    <th data-sort="cup_recovery" class="sortable num">컵 / 핸들 <span class="sort-icon"></span></th>
-                    <th data-sort="per" class="sortable num">PER / ROE <span class="sort-icon"></span></th>
-                    <th data-sort="foreign_5d" class="sortable num">외국인 / 기관 5일 <span class="sort-icon"></span></th>
-                    <th class="center">연동</th>
-                  </tr>
-                </thead>
-                <tbody id="scrResultsBody"></tbody>
-              </table>
-            </div>
-          </section>
-        </main>
-      </div>
-    </div>
-
     <div class="tab-pane" id="paneChartGame" style="display: none;">
+      <div class="guest-mode-banner" id="cgGuestBanner" style="display: none;">
+        <span>⚠️ 게스트 모드 이용 중: 기록 및 설정이 계정에 저장되지 않습니다 (로그인 시 자동 동기화)</span>
+        <button type="button" class="guest-banner-login-btn" onclick="window.sbAuth && window.sbAuth.openLoginModal()">Google 로그인</button>
+      </div>
       <!-- 차트 트레이닝 센터 로비 뷰 -->
       <section class="cg-lobby-view" id="cgLobbyView">
         <div class="cg-lobby-hero">
@@ -4019,6 +3388,10 @@
          [Tab] 실시간 모의 시뮬레이션 (키움 HTS 스타일)
          ════════════════════════════════════════════════════════════ -->
     <div class="tab-pane" id="paneSimTrading" style="display: none;">
+      <div class="guest-mode-banner" id="simGuestBanner" style="display: none;">
+        <span>⚠️ 게스트 모드 이용 중: 기록 및 설정이 계정에 저장되지 않습니다 (로그인 시 자동 동기화)</span>
+        <button type="button" class="guest-banner-login-btn" onclick="window.sbAuth && window.sbAuth.openLoginModal()">Google 로그인</button>
+      </div>
       <section id="simTradingView" class="sim-trading-view">
         <!-- 상단 종목 검색 · 실시간 시세 · 초기화 바 -->
         <div class="sim-topbar">
@@ -4795,7 +4168,6 @@
   <script src="app.js"></script>
   <script src="custom_quant.js"></script>
   <script src="chart_game.js"></script>
-  <script src="screener.js"></script>
   <script src="sim_trading.js"></script>
   <!-- 커스텀 컬러 피커 팝오버 (전역 공용) -->
   <div id="cgColorPickerOverlay"></div>
