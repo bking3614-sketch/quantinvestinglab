@@ -3763,6 +3763,38 @@ def _get_live_usdkrw_rate() -> float:
     return rate
 
 
+
+@app.route("/api/seasonal_picks/update", methods=["POST", "OPTIONS"])
+def api_seasonal_picks_update():
+    """계절별 추천종목 전수 검증 및 70%+ 상승 종목 스크리닝 실행"""
+    if request.method == "OPTIONS":
+        return jsonify({"ok": True}), 200
+    try:
+        from update_seasonal_picks import run_seasonal_picks_update
+        body = request.get_json(force=True, silent=True) or {}
+        max_stocks = body.get("max_stocks")
+        report = run_seasonal_picks_update(
+            max_screen_stocks=int(max_stocks) if max_stocks else None,
+            max_workers=int(body.get("workers") or 12),
+        )
+        return jsonify({"status": "success", "report": report})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@app.route("/api/seasonal_picks/report", methods=["GET"])
+def api_seasonal_picks_report():
+    """가장 최근 생성된 계절성 검증 리포트 조회"""
+    import json
+    report_file = os.path.join(os.path.dirname(__file__), "quant_cache", "seasonal_verify_report.json")
+    if not os.path.exists(report_file):
+        return jsonify({"status": "empty", "message": "아직 생성된 검증 리포트가 없습니다."})
+    try:
+        with open(report_file, "r", encoding="utf-8") as f:
+            return jsonify({"status": "success", "report": json.load(f)})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
 @app.route("/api/fx_rate", methods=["GET"])
 def api_fx_rate():
     rate = _get_live_usdkrw_rate()

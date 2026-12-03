@@ -31,10 +31,13 @@ jobs:
       - name: 최신 주가 수집 및 data_cache.csv 갱신
         run: python update_data.py
 
+      - name: 계절별 추천종목 검증 및 70%+ 종목 스크리닝 갱신
+        run: python update_seasonal_picks.py
+
       - name: 변경된 데이터 자동 저장 (Vercel 자동 재배포 트리거)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data_cache.csv
-          git diff --staged --quiet || git commit -m "chore: update stock cache data"
+          git add data_cache.csv static/seasonal_picks.js quant_cache/seasonal_verify_report.json
+          git diff --staged --quiet || git commit -m "chore: update stock cache & seasonal picks data"
           git push

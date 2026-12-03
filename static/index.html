@@ -2779,6 +2779,14 @@
           <div>
             <h2><i class="fa-solid fa-calendar-days text-primary"></i> <span id="spSelectedMonthTitle">12월</span> 계절별 추천종목 &amp; 코스피 시즈널리티</h2>
             <p class="sp-subtitle">최근 28년 코스피 월별 계절성과 최근 20년 상승 확률 상·하위 종목을 한눈에 비교합니다.</p>
+            <div class="sp-header-badges">
+              <span class="sp-verify-badge" id="spVerifyDateBadge">
+                <i class="fa-solid fa-circle-check"></i> Yahoo Finance · 네이버 증권 실데이터 검증 완료
+              </span>
+              <span class="sp-screen-badge">
+                <i class="fa-solid fa-bolt"></i> 70% 이상 상승 확률 종목 자동 스크리닝 반영
+              </span>
+            </div>
           </div>
           <div class="sp-search-wrap">
             <i class="fa-solid fa-magnifying-glass"></i>
@@ -2830,8 +2838,14 @@
         <div class="sp-tables-grid">
           <section class="sp-table-card">
             <div class="sp-table-head">
-              <h3>🟢 최근 20년간 상승 확률 상위 10종목</h3>
-              <span class="sp-table-hint">클릭 시 모의 시뮬레이션 이동</span>
+              <div>
+                <h3>🟢 최근 20년간 상승 확률 상위 종목</h3>
+                <span class="sp-table-hint">클릭 시 모의 시뮬레이션 이동</span>
+              </div>
+              <div class="sp-view-toggle" id="spTopViewToggle">
+                <button type="button" class="sp-toggle-btn active" data-mode="top10">상위 10개만 보기</button>
+                <button type="button" class="sp-toggle-btn" data-mode="all70">70% 이상 전체 종목 보기</button>
+              </div>
             </div>
             <div class="sp-table-wrap">
               <table class="sp-table">

@@ -1,0 +1,22 @@
+{
+  "updated_at": "2026-12-03 13:21:00",
+  "kospi_changes": [],
+  "stock_modifications": [],
+  "newly_qualified_70plus": {
+    "1": [],
+    "2": [],
+    "3": [],
+    "4": [],
+    "5": [],
+    "6": [],
+    "7": [],
+    "8": [],
+    "9": [],
+    "10": [],
+    "11": [],
+    "12": []
+  },
+  "errors": [
+    "1단계 코스피 검증 실패: HTTPSConnectionPool(host='fchart.stock.naver.com', port=443): Max retries exceeded with url: /sise.nhn?symbol=KOSPI&timeframe=month&count=360&requestType=0 (Caused by NameResolutionError(\"HTTPSConnection(host='fchart.stock.naver.com', port=443): Failed to resolve 'fchart.stock.naver.com' ([Errno -3] Temporary failure in name resolution)\"))"
+  ]
+}
