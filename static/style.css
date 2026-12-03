@@ -7251,3 +7251,355 @@ textarea:focus-visible {
   font-weight: 700;
   text-decoration: underline;
 }
+
+
+/* ==========================================================================
+   [실험실] 계절별 추천종목 (#paneSeasonalPicks)
+   ========================================================================== */
+.sp-container {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 18px 20px 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sp-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.sp-header-row h2 {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.sp-subtitle {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #94a3b8;
+}
+
+.sp-search-wrap {
+  position: relative;
+  width: 280px;
+  max-width: 100%;
+}
+
+.sp-search-wrap i {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+.sp-search-input {
+  width: 100%;
+  padding: 9px 12px 9px 34px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #f8fafc;
+  font-size: 0.84rem;
+  outline: none;
+}
+
+.sp-search-input:focus {
+  border-color: #38bdf8;
+}
+
+.sp-month-bar {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sp-month-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 6px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.sp-month-btn:hover {
+  border-color: rgba(56, 189, 248, 0.5);
+  background: rgba(30, 41, 59, 0.9);
+}
+
+.sp-month-btn.active {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.35), rgba(56, 189, 248, 0.22));
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.sp-month-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.sp-mini-badge {
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.sp-mini-badge.pos {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.sp-mini-badge.neg {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}
+
+.sp-mini-badge.neutral {
+  background: rgba(100, 116, 139, 0.2);
+  color: #94a3b8;
+}
+
+.sp-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sp-kpi-card {
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 14px;
+  padding: 15px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sp-kpi-label {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.sp-kpi-val {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.sp-kpi-val.sp-kpi-small {
+  font-size: 1rem;
+}
+
+.sp-kpi-val.pos { color: #34d399; }
+.sp-kpi-val.neg { color: #f87171; }
+
+.sp-briefing-card {
+  background: rgba(30, 41, 59, 0.7);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 12px;
+  padding: 13px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.sp-briefing-badge {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+.sp-briefing-text {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #e2e8f0;
+  line-height: 1.5;
+}
+
+.sp-chart-card,
+.sp-table-card {
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 16px;
+  padding: 16px 18px;
+}
+
+.sp-chart-head,
+.sp-table-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sp-chart-head h3,
+.sp-table-head h3 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.sp-chart-hint,
+.sp-table-hint {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.sp-chart-wrap {
+  position: relative;
+  height: 250px;
+  width: 100%;
+}
+
+.sp-tables-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sp-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.sp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.81rem;
+  min-width: 440px;
+}
+
+.sp-table thead th {
+  padding: 9px 8px;
+  text-align: left;
+  color: #94a3b8;
+  font-weight: 700;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.sp-table thead th.center,
+.sp-table tbody td.center {
+  text-align: center;
+}
+
+.sp-table thead th.num,
+.sp-table tbody td.num {
+  text-align: right;
+}
+
+.sp-table tbody td {
+  padding: 10px 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  color: #e2e8f0;
+  vertical-align: middle;
+}
+
+.sp-clickable-row {
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.sp-clickable-row:hover {
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.sp-stock-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.sp-stock-name {
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.sp-industry-tag {
+  font-size: 0.7rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(51, 65, 85, 0.8);
+  color: #cbd5e1;
+}
+
+.sp-ret.pos { color: #34d399; }
+.sp-ret.neg { color: #f87171; }
+.sp-muted { color: #94a3b8; }
+
+.sp-prob-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sp-prob-track {
+  flex: 1 1 auto;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(51, 65, 85, 0.7);
+  overflow: hidden;
+  min-width: 56px;
+}
+
+.sp-prob-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.sp-prob-fill.top { background: linear-gradient(90deg, #059669, #34d399); }
+.sp-prob-fill.bottom { background: linear-gradient(90deg, #dc2626, #f87171); }
+
+.sp-prob-text {
+  font-size: 0.76rem;
+  font-weight: 700;
+  min-width: 34px;
+  text-align: right;
+}
+
+.sp-table-empty {
+  text-align: center;
+  padding: 28px 12px !important;
+  color: #64748b !important;
+}
+
+@media (max-width: 1024px) {
+  .sp-month-bar {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .sp-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sp-tables-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .sp-month-bar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

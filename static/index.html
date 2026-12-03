@@ -123,6 +123,10 @@
               <i class="fa-solid fa-wand-magic-sparkles"></i>
               <span>마법공식</span>
             </button>
+            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnSeasonalPicks">
+              <i class="fa-solid fa-calendar-days"></i>
+              <span>계절별 추천종목</span>
+            </button>
           </div>
         </div>
       </div>
@@ -265,6 +269,10 @@
         <button type="button" class="tab-btn strategy-sub-btn" id="tabBtnCustomQuant" data-tab="customquant">
           <i class="fa-solid fa-wand-magic-sparkles"></i>
           <span>마법공식</span>
+        </button>
+        <button type="button" class="tab-btn strategy-sub-btn" id="tabBtnSeasonalPicks" data-tab="seasonalpicks">
+          <i class="fa-solid fa-calendar-days"></i>
+          <span>계절별 추천종목</span>
         </button>
       </div>
     </div>
@@ -2762,6 +2770,109 @@
     <!-- ========================================================
          6. 차트게임 (TradingView Lightweight Charts) 탭 패널
          ======================================================== -->
+    <!-- ════════════════════════════════════════════════════════════
+         [실험실] 계절별 추천종목 (#paneSeasonalPicks)
+         ════════════════════════════════════════════════════════════ -->
+    <div class="tab-pane" id="paneSeasonalPicks" style="display: none;">
+      <div class="sp-container">
+        <div class="sp-header-row">
+          <div>
+            <h2><i class="fa-solid fa-calendar-days text-primary"></i> <span id="spSelectedMonthTitle">12월</span> 계절별 추천종목 &amp; 코스피 시즈널리티</h2>
+            <p class="sp-subtitle">최근 28년 코스피 월별 계절성과 최근 20년 상승 확률 상·하위 종목을 한눈에 비교합니다.</p>
+          </div>
+          <div class="sp-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="spSearchInput" class="sp-search-input" placeholder="종목명 또는 업종 검색...">
+          </div>
+        </div>
+
+        <!-- 상단 1~12월 선택 바 -->
+        <div class="sp-month-bar" id="spMonthBar" aria-label="월별 계절성 선택"></div>
+
+        <!-- 상단 4대 요약 카드 -->
+        <div class="sp-kpi-grid">
+          <div class="sp-kpi-card">
+            <span class="sp-kpi-label">수익률 순위</span>
+            <strong class="sp-kpi-val" id="spKpiRank">-위 / 12개월</strong>
+          </div>
+          <div class="sp-kpi-card">
+            <span class="sp-kpi-label">28년 평균 수익률</span>
+            <strong class="sp-kpi-val" id="spKpiAvg">-</strong>
+          </div>
+          <div class="sp-kpi-card">
+            <span class="sp-kpi-label">28년간 상승 횟수</span>
+            <strong class="sp-kpi-val" id="spKpiUpCount">-회 / 28년</strong>
+          </div>
+          <div class="sp-kpi-card">
+            <span class="sp-kpi-label">홀수 해 vs 짝수 해 평균</span>
+            <strong class="sp-kpi-val sp-kpi-small" id="spKpiOddEven">홀수 - · 짝수 -</strong>
+          </div>
+        </div>
+
+        <!-- 월별 전략 브리핑 -->
+        <div class="sp-briefing-card">
+          <span class="sp-briefing-badge"><i class="fa-solid fa-lightbulb"></i> 월별 전략 브리핑</span>
+          <p id="spBriefingText" class="sp-briefing-text"></p>
+        </div>
+
+        <!-- 중단 12개월 코스피 계절성 막대 차트 -->
+        <section class="sp-chart-card">
+          <div class="sp-chart-head">
+            <h3><i class="fa-solid fa-chart-column text-primary"></i> 1월~12월 코스피 계절성 평균 수익률</h3>
+            <span class="sp-chart-hint">막대를 클릭하면 해당 월로 전환됩니다</span>
+          </div>
+          <div class="sp-chart-wrap">
+            <canvas id="spSeasonChart"></canvas>
+          </div>
+        </section>
+
+        <!-- 하단 2단 종목 테이블 -->
+        <div class="sp-tables-grid">
+          <section class="sp-table-card">
+            <div class="sp-table-head">
+              <h3>🟢 최근 20년간 상승 확률 상위 10종목</h3>
+              <span class="sp-table-hint">클릭 시 모의 시뮬레이션 이동</span>
+            </div>
+            <div class="sp-table-wrap">
+              <table class="sp-table">
+                <thead>
+                  <tr>
+                    <th class="center">순위</th>
+                    <th>종목명 · 업종</th>
+                    <th class="num">평균 수익률</th>
+                    <th class="center">상승/기준</th>
+                    <th>상승확률</th>
+                  </tr>
+                </thead>
+                <tbody id="spTopTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="sp-table-card">
+            <div class="sp-table-head">
+              <h3>🔴 최근 20년간 상승 확률 하위 10종목</h3>
+              <span class="sp-table-hint">클릭 시 모의 시뮬레이션 이동</span>
+            </div>
+            <div class="sp-table-wrap">
+              <table class="sp-table">
+                <thead>
+                  <tr>
+                    <th class="center">순위</th>
+                    <th>종목명 · 업종</th>
+                    <th class="num">평균 수익률</th>
+                    <th class="center">상승/기준</th>
+                    <th>상승확률</th>
+                  </tr>
+                </thead>
+                <tbody id="spBottomTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
     <div class="tab-pane" id="paneChartGame" style="display: none;">
       <div class="guest-mode-banner" id="cgGuestBanner" style="display: none;">
         <span>⚠️ 게스트 모드 이용 중: 기록 및 설정이 계정에 저장되지 않습니다 (로그인 시 자동 동기화)</span>
@@ -4518,6 +4629,7 @@
   <script src="app.js"></script>
   <script src="custom_quant.js"></script>
   <script src="chart_game.js"></script>
+  <script src="seasonal_picks.js"></script>
   <script src="sim_trading.js"></script>
   <!-- 커스텀 컬러 피커 팝오버 (전역 공용) -->
   <div id="cgColorPickerOverlay"></div>

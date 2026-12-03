@@ -145,6 +145,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tabBtnAllWeather: document.getElementById('tabBtnAllWeather'),
     tabBtnDynamic: document.getElementById('tabBtnDynamic'),
     tabBtnCustomQuant: document.getElementById('tabBtnCustomQuant'),
+    tabBtnSeasonalPicks: document.getElementById('tabBtnSeasonalPicks'),
     tabBtnChartGame: document.getElementById('tabBtnChartGame'),
     tabBtnSimTrading: document.getElementById('tabBtnSimTrading'),
     tabBtnChecklist: document.getElementById('tabBtnChecklist'),
@@ -153,6 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
     paneAllWeather: document.getElementById('paneAllWeather'),
     paneDynamic: document.getElementById('paneDynamic'),
     paneCustomQuant: document.getElementById('paneCustomQuant'),
+    paneSeasonalPicks: document.getElementById('paneSeasonalPicks'),
     paneChartGame: document.getElementById('paneChartGame'),
     paneSimTrading: document.getElementById('paneSimTrading'),
     paneChecklist: document.getElementById('paneChecklist'),
@@ -1840,6 +1842,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       el.tabBtnAllWeather.classList.toggle('active', tab === 'allweather');
       if (el.tabBtnDynamic) el.tabBtnDynamic.classList.toggle('active', tab === 'dynamic');
       if (el.tabBtnCustomQuant) el.tabBtnCustomQuant.classList.toggle('active', tab === 'customquant');
+      if (el.tabBtnSeasonalPicks) el.tabBtnSeasonalPicks.classList.toggle('active', tab === 'seasonalpicks');
       if (el.tabBtnChartGame) el.tabBtnChartGame.classList.toggle('active', tab === 'chartgame');
       if (el.tabBtnSimTrading) el.tabBtnSimTrading.classList.toggle('active', tab === 'simtrading');
       if (el.tabBtnChecklist) el.tabBtnChecklist.classList.toggle('active', tab === 'checklist');
@@ -1860,6 +1863,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       el.paneAllWeather.style.display = tab === 'allweather' ? 'block' : 'none';
       if (el.paneDynamic) el.paneDynamic.style.display = tab === 'dynamic' ? 'block' : 'none';
       if (el.paneCustomQuant) el.paneCustomQuant.style.display = tab === 'customquant' ? 'block' : 'none';
+      if (el.paneSeasonalPicks) el.paneSeasonalPicks.style.display = tab === 'seasonalpicks' ? 'block' : 'none';
       if (el.paneChartGame) el.paneChartGame.style.display = tab === 'chartgame' ? 'block' : 'none';
       if (el.paneSimTrading) el.paneSimTrading.style.display = tab === 'simtrading' ? 'block' : 'none';
       if (el.paneChecklist) el.paneChecklist.style.display = tab === 'checklist' ? 'block' : 'none';
@@ -1895,6 +1899,10 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         }
       } else if (tab === 'checklist') {
         initChecklistIfNeeded();
+      } else if (tab === 'seasonalpicks') {
+        if (window.initSeasonalPicksIfNeeded) {
+          window.initSeasonalPicksIfNeeded();
+        }
       } else if (tab === 'permanent' && !state.perm.latestResult) {
         runPermanentBacktest();
       } else if (tab === 'allweather' && !state.aw.latestResult) {
@@ -1914,6 +1922,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     el.tabBtnAllWeather.addEventListener('click', () => activateTab('allweather'));
     if (el.tabBtnDynamic) el.tabBtnDynamic.addEventListener('click', () => activateTab('dynamic'));
     if (el.tabBtnCustomQuant) el.tabBtnCustomQuant.addEventListener('click', () => activateTab('customquant'));
+    if (el.tabBtnSeasonalPicks) el.tabBtnSeasonalPicks.addEventListener('click', () => activateTab('seasonalpicks'));
     if (el.tabBtnChartGame) el.tabBtnChartGame.addEventListener('click', () => activateTab('chartgame'));
     if (el.tabBtnSimTrading) el.tabBtnSimTrading.addEventListener('click', () => activateTab('simtrading'));
     if (el.tabBtnChecklist) el.tabBtnChecklist.addEventListener('click', () => activateTab('checklist'));
@@ -4464,6 +4473,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "tabBtnAllWeather",
       "tabBtnDynamic",
       "tabBtnCustomQuant",
+      "tabBtnSeasonalPicks",
     ].includes(activeTabId);
 
     if (strategyAccBtn) {
@@ -4535,6 +4545,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "tabBtnAllWeather",
     "tabBtnDynamic",
     "tabBtnCustomQuant",
+    "tabBtnSeasonalPicks",
   ].forEach((tabId) => {
     const el = document.getElementById(tabId);
     if (el) {
