@@ -5177,15 +5177,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 72
         },
         {
-          "ticker": "FERG",
-          "name": "Ferguson Enterprises",
-          "sector": "Industrials",
-          "avgReturn": 3.06,
-          "upYears": 12,
-          "totalYears": 17,
-          "prob": 71
-        },
-        {
           "ticker": "DVN",
           "name": "Devon Energy",
           "sector": "Energy",
@@ -8972,6 +8963,15 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 10
         },
         {
+          "ticker": "AMCR",
+          "name": "Amcor",
+          "sector": "Materials",
+          "avgReturn": -2.45,
+          "upYears": 3,
+          "totalYears": 15,
+          "prob": 20
+        },
+        {
           "ticker": "WDAY",
           "name": "워크데이 (WDAY)",
           "sector": "엔터프라이즈 SW",
@@ -9039,15 +9039,6 @@ window.SEASONAL_PICKS_DATA = {
           "name": "KeyCorp",
           "sector": "Financials",
           "avgReturn": -1.38,
-          "upYears": 5,
-          "totalYears": 20,
-          "prob": 25
-        },
-        {
-          "ticker": "REGN",
-          "name": "리제네론 (REGN)",
-          "sector": "바이오",
-          "avgReturn": -0.84,
           "upYears": 5,
           "totalYears": 20,
           "prob": 25
