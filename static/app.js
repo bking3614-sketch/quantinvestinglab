@@ -3735,22 +3735,17 @@ async function pollStatusUntilReady(maxAttempts = 30) {
   function initChecklistIfNeeded() {
     if (!checklistState.initialized) {
       checklistState.initialized = true;
-      const tickerSel = document.getElementById('clTickerSelect');
       const refreshBtn = document.getElementById('clRefreshBtn');
-      if (tickerSel) {
-        tickerSel.addEventListener('change', () => fetchChecklistSignals(tickerSel.value));
-      }
       if (refreshBtn) {
         refreshBtn.addEventListener('click', () => {
-          const t = tickerSel ? tickerSel.value : 'SOXL';
-          fetchChecklistSignals(t);
+          fetchChecklistSignals();
         });
       }
-      fetchChecklistSignals(tickerSel ? tickerSel.value : 'SOXL');
+      fetchChecklistSignals();
     }
   }
 
-  async function fetchChecklistSignals(ticker = 'SOXL') {
+  async function fetchChecklistSignals() {
     if (checklistState.loading) return;
     checklistState.loading = true;
     const refreshBtn = document.getElementById('clRefreshBtn');
@@ -3762,12 +3757,12 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     if (updatedEl) updatedEl.textContent = '실시간 시장 지표 및 공포지수 조회 중...';
 
     try {
-      const resp = await fetch(`/api/checklist_signals?ticker=${encodeURIComponent(ticker)}`);
+      const resp = await fetch('/api/checklist_signals');
       const res = await resp.json();
       if (!resp.ok || res.status === 'error') {
         throw new Error(res.message || `서버 오류 (${resp.status})`);
       }
-      if (updatedEl) updatedEl.textContent = `기준: ${res.target_ticker} · 최근 갱신 ${res.updated_at}`;
+      if (updatedEl) updatedEl.textContent = `실시간 시장·기술적 지표 연동 완료 · 최근 갱신 ${res.updated_at}`;
       renderChecklistCharts(res);
       renderChecklistTables(res);
     } catch (err) {

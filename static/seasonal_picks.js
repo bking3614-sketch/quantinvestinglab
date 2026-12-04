@@ -2429,15 +2429,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 73
         },
         {
-          "ticker": "SW",
-          "name": "Smurfit Westrock",
-          "sector": "Materials",
-          "avgReturn": 4.23,
-          "upYears": 13,
-          "totalYears": 18,
-          "prob": 72
-        },
-        {
           "ticker": "META",
           "name": "메타 (META)",
           "sector": "소셜·AI",
@@ -4229,6 +4220,15 @@ window.SEASONAL_PICKS_DATA = {
           "name": "Allstate",
           "sector": "Financials",
           "avgReturn": 2.52,
+          "upYears": 14,
+          "totalYears": 20,
+          "prob": 70
+        },
+        {
+          "ticker": "MPWR",
+          "name": "Monolithic Power Systems",
+          "sector": "Information Technology",
+          "avgReturn": 2.37,
           "upYears": 14,
           "totalYears": 20,
           "prob": 70
@@ -7160,6 +7160,15 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 85
         },
         {
+          "ticker": "CF",
+          "name": "CF Industries",
+          "sector": "Materials",
+          "avgReturn": 5.68,
+          "upYears": 17,
+          "totalYears": 20,
+          "prob": 85
+        },
+        {
           "ticker": "APD",
           "name": "에어프로덕츠 (APD)",
           "sector": "산업가스",
@@ -7263,15 +7272,6 @@ window.SEASONAL_PICKS_DATA = {
           "name": "Cintas",
           "sector": "Industrials",
           "avgReturn": 5.76,
-          "upYears": 16,
-          "totalYears": 20,
-          "prob": 80
-        },
-        {
-          "ticker": "CF",
-          "name": "CF Industries",
-          "sector": "Materials",
-          "avgReturn": 5.68,
           "upYears": 16,
           "totalYears": 20,
           "prob": 80
@@ -10320,6 +10320,15 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 85
         },
         {
+          "ticker": "FERG",
+          "name": "Ferguson Enterprises",
+          "sector": "Industrials",
+          "avgReturn": 4.87,
+          "upYears": 14,
+          "totalYears": 17,
+          "prob": 82
+        },
+        {
           "ticker": "GM",
           "name": "제너럴모터스 (GM)",
           "sector": "자동차",
@@ -10741,15 +10750,6 @@ window.SEASONAL_PICKS_DATA = {
           "upYears": 10,
           "totalYears": 13,
           "prob": 77
-        },
-        {
-          "ticker": "FERG",
-          "name": "Ferguson Enterprises",
-          "sector": "Industrials",
-          "avgReturn": 4.87,
-          "upYears": 13,
-          "totalYears": 17,
-          "prob": 76
         },
         {
           "ticker": "CBOE",

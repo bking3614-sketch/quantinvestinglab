@@ -1,4 +1,4 @@
-const CACHE_NAME = "smart-assistant-v2-20261205_kr_supply_6d";
+const CACHE_NAME = "smart-assistant-v2-20261205_cl_toolbar_clean";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
