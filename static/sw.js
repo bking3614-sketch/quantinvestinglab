@@ -1,4 +1,4 @@
-const CACHE_NAME = "smart-assistant-v2-20261204_footer_sync";
+const CACHE_NAME = "smart-assistant-v2-20261205_dart_prefs";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();

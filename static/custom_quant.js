@@ -2185,7 +2185,9 @@
     dom.insightDrawer.setAttribute('aria-hidden', 'false');
 
     const apiSettings = loadCgApiSettings();
-    const dartKey = localStorage.getItem('cg_opendart_api_key') || '';
+    const dartKey = (window.QuantAiChat && typeof window.QuantAiChat.getOpenDartKey === 'function')
+      ? window.QuantAiChat.getOpenDartKey()
+      : (localStorage.getItem('cg_opendart_api_key') || localStorage.getItem('opendart_api_key') || localStorage.getItem('mq_opendart_api_key') || '');
 
     try {
       const resp = await fetch('/api/custom_quant/stock_insight', {
@@ -2224,7 +2226,8 @@
       }
 
       if (dom.insightDartKeyBox) {
-        dom.insightDartKeyBox.style.display = res.dart_status === 'no_key' ? 'flex' : 'none';
+        const hasDisc = Array.isArray(res.disclosures) && res.disclosures.length > 0;
+        dom.insightDartKeyBox.style.display = (!hasDisc && res.dart_status === 'no_key') ? 'flex' : 'none';
       }
 
       if (dom.insightDartList) {
@@ -2390,7 +2393,11 @@
         const key = dom.insightDartKeyInput.value.trim();
         if (!key) return;
         try {
-          localStorage.setItem('cg_opendart_api_key', key);
+          if (window.QuantAiChat && typeof window.QuantAiChat.setOpenDartKey === 'function') {
+            window.QuantAiChat.setOpenDartKey(key, true);
+          } else {
+            localStorage.setItem('cg_opendart_api_key', key);
+          }
         } catch (e) {}
         if (state.currentInsightStock) {
           openStockInsightDrawer(state.currentInsightStock);

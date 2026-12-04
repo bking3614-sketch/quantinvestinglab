@@ -3791,9 +3791,13 @@ def _cq_get_dart_corp_code(stock_code: str, dart_api_key: str) -> Optional[str]:
     if _CQ_DART_CORP_CACHE and clean_code in _CQ_DART_CORP_CACHE:
         return _CQ_DART_CORP_CACHE[clean_code]
 
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    write_cache_dir = "/tmp/.quant_cache" if os.environ.get("VERCEL") else os.path.join(base_dir, ".quant_cache")
     cache_paths = [
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache", "dart_corp_code_map.json"),
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "data_cache", "dart_corp_code_map.json")
+        os.path.join(write_cache_dir, "dart_corp_code_map.json"),
+        os.path.join(base_dir, "quant_cache", "dart_corp_code_map.json"),
+        os.path.join(base_dir, "cache", "dart_corp_code_map.json"),
+        os.path.join(base_dir, "data_cache", "dart_corp_code_map.json"),
     ]
     for cp in cache_paths:
         if os.path.exists(cp):
@@ -4032,60 +4036,187 @@ def _build_sec_ai_summary(name: str, ticker: str, filings: List[Dict[str, Any]])
     return lines[:3]
 
 
+def _fetch_naver_kr_disclosures(base_code: str) -> List[Dict[str, Any]]:
+    """OpenDART 키 없이도 6자리 코드로 최근 3개월 공시 조회 (네이버 모바일 공시 API -> PC 공시 페이지 폴백)"""
+    code = re.sub(r"\D", "", str(base_code or "")).zfill(6)
+    if len(code) != 6:
+        return []
+
+    cutoff_dt = (datetime.now() - timedelta(days=90)).strftime("%Y-%m-%d")
+    items: List[Dict[str, Any]] = []
+    all_items: List[Dict[str, Any]] = []
+
+    # 1순위: 네이버 금융 모바일 공시 JSON API
+    try:
+        m_url = f"https://m.stock.naver.com/api/stock/{code}/disclosure?page=1&pageSize=20"
+        resp = requests.get(m_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=7)
+        if resp.status_code == 200:
+            raw = resp.json()
+            rows = raw if isinstance(raw, list) else (raw.get("items") or raw.get("list") or raw.get("result") or [])
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                title = str(row.get("title") or row.get("tit") or row.get("disclosureTitle") or "").strip()
+                raw_dt = str(row.get("date") or row.get("dt") or row.get("submitDate") or "").strip()
+                digits = re.sub(r"\D", "", raw_dt)
+                fmt_dt = f"{digits[:4]}-{digits[4:6]}-{digits[6:8]}" if len(digits) >= 8 else raw_dt[:10]
+                rcp = str(row.get("rcpNo") or row.get("rceptNo") or row.get("id") or "").strip()
+                url = str(row.get("url") or "").strip()
+                if not url:
+                    url = f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcp}" if rcp else f"https://finance.naver.com/item/news_notice.naver?code={code}"
+                submitter = str(row.get("submitter") or row.get("orgName") or row.get("dorg") or "금융감독원/거래소").strip()
+                if title:
+                    entry = {
+                        "title": title,
+                        "date": fmt_dt,
+                        "submitter": submitter,
+                        "remark": "",
+                        "rcept_no": rcp,
+                        "url": url,
+                    }
+                    all_items.append(entry)
+                    if not fmt_dt or fmt_dt >= cutoff_dt:
+                        items.append(entry)
+    except Exception as e:
+        logger.debug(f"Naver mobile disclosure failed for {code}: {e}")
+
+    # 2순위: 네이버 금융 PC 종목 공시 페이지 (news_notice.naver)
+    if not all_items:
+        try:
+            from bs4 import BeautifulSoup
+            pc_url = f"https://finance.naver.com/item/news_notice.naver?code={code}"
+            resp2 = requests.get(pc_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=7)
+            if resp2.status_code == 200:
+                resp2.encoding = "euc-kr"
+                soup = BeautifulSoup(resp2.text, "html.parser")
+                for tr in soup.select("table.type6 tbody tr"):
+                    a_tag = tr.select_one("td.title a")
+                    if not a_tag:
+                        continue
+                    title = a_tag.get_text(strip=True)
+                    href = str(a_tag.get("href") or "").strip()
+                    info_td = tr.select_one("td.info")
+                    date_td = tr.select_one("td.date")
+                    submitter = info_td.get_text(strip=True) if info_td else "한국거래소"
+                    raw_dt = date_td.get_text(strip=True) if date_td else ""
+                    digits = re.sub(r"\D", "", raw_dt)
+                    fmt_dt = f"{digits[:4]}-{digits[4:6]}-{digits[6:8]}" if len(digits) >= 8 else raw_dt.replace(".", "-")
+                    rcp_m = re.search(r"rcpNo=(\d+)", href)
+                    if rcp_m:
+                        url = f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcp_m.group(1)}"
+                    elif href.startswith("/"):
+                        url = f"https://finance.naver.com{href}"
+                    else:
+                        url = href or pc_url
+                    entry = {
+                        "title": title,
+                        "date": fmt_dt,
+                        "submitter": submitter,
+                        "remark": "",
+                        "rcept_no": rcp_m.group(1) if rcp_m else "",
+                        "url": url,
+                    }
+                    all_items.append(entry)
+                    if not fmt_dt or fmt_dt >= cutoff_dt:
+                        items.append(entry)
+        except Exception as e:
+            logger.debug(f"Naver PC news_notice failed for {code}: {e}")
+
+    return items[:12] if items else all_items[:5]
+
+
+def _build_kr_dart_ai_summary(name: str, ticker: str, disclosures: List[Dict[str, Any]]) -> List[str]:
+    """조회된 한국 종목 DART/거래소 공시를 유형별로 분석해 한국어 핵심 요약 생성"""
+    if not disclosures:
+        return [
+            f"{name}({ticker})의 최근 3개월 내 신규 주요 DART/거래소 공시가 확인되지 않았습니다.",
+            "정기 분기·사업보고서 및 최근 공시 이력 확인을 권장합니다."
+        ]
+
+    cats = {"실적": 0, "정기보고": 0, "자사주": 0, "지분변동": 0, "IR/배당/주총": 0}
+    for d in disclosures:
+        t = str(d.get("title") or "")
+        if any(k in t for k in ("잠정", "실적", "매출액또는손익구조", "영업(잠정)")):
+            cats["실적"] += 1
+        elif any(k in t for k in ("분기보고서", "반기보고서", "사업보고서")):
+            cats["정기보고"] += 1
+        elif "자기주식" in t:
+            cats["자사주"] += 1
+        elif any(k in t for k in ("최대주주", "임원", "주요주주", "대량보유", "소유주식")):
+            cats["지분변동"] += 1
+        elif any(k in t for k in ("기업설명회", "IR", "배당", "주주총회")):
+            cats["IR/배당/주총"] += 1
+
+    latest = disclosures[0]
+    active_cats = [f"{k} {v}건" for k, v in cats.items() if v > 0]
+    cat_txt = ", ".join(active_cats) if active_cats else "일반 수시공시 중심"
+    lines = [
+        f"최근 3개월 공시 {len(disclosures)}건 확인 ({cat_txt}).",
+        f"최신 공시: [{latest.get('date') or '최근'}] '{latest.get('title')}' ({latest.get('submitter') or 'DART'})."
+    ]
+    if cats["실적"] > 0 or cats["정기보고"] > 0:
+        lines.append("실적·정기보고서 공시가 포함되어 있어 최신 매출 및 영업이익 추이를 바로 점검할 수 있습니다.")
+    elif cats["자사주"] > 0 or cats["IR/배당/주총"] > 0:
+        lines.append("자사주·배당·IR 등 주주환원 및 소통 관련 공시가 확인됩니다.")
+    elif cats["지분변동"] > 0:
+        lines.append("최대주주·임원 등 지분 변동 공시가 포함되어 있어 수급 및 지배구조 변화를 참고하세요.")
+    return lines[:3]
+
+
 def _fetch_recent_dart_disclosures(ticker: str, country: str, dart_api_key: str) -> Tuple[List[Dict[str, Any]], str, str]:
-    """최근 3개월 주요 공시 목록 조회 (한국: OpenDART, 미국/해외: SEC EDGAR)"""
+    """최근 3개월 주요 공시 목록 조회 (1순위 OpenDART, 2순위 네이버 금융 공시 무료 폴백, 미국 SEC EDGAR)"""
     if not _is_kr_ticker(ticker, country):
         return _fetch_sec_filings_for_us(ticker)
 
-    if not dart_api_key or not dart_api_key.strip():
-        return [], "no_key", "OpenDART API 키가 설정되지 않았습니다. 아래 입력란에 키를 입력하면 최근 3개월 공시를 조회할 수 있습니다."
+    base_code = re.sub(r"\D", "", str(ticker or "").split(".")[0].strip()).zfill(6)
+    effective_key = (dart_api_key or os.environ.get("OPENDART_API_KEY") or os.environ.get("DART_API_KEY") or "").strip()
 
-    base_code = str(ticker or "").split(".")[0].strip()
-    corp_code = _cq_get_dart_corp_code(base_code, dart_api_key)
-    if not corp_code:
-        return [], "no_corp", f"종목코드({base_code})에 해당하는 DART 고유번호를 찾지 못했습니다."
+    # 1순위: 유효한 OpenDART API 키가 있을 때 OpenDART 조회
+    if effective_key:
+        corp_code = _cq_get_dart_corp_code(base_code, effective_key)
+        if corp_code:
+            end_dt = datetime.now()
+            bgn_dt = end_dt - timedelta(days=90)
+            try:
+                resp = requests.get(
+                    "https://opendart.fss.or.kr/api/list.json",
+                    params={
+                        "crtfc_key": effective_key,
+                        "corp_code": corp_code,
+                        "bgn_de": bgn_dt.strftime("%Y%m%d"),
+                        "end_de": end_dt.strftime("%Y%m%d"),
+                        "page_no": 1,
+                        "page_count": 15
+                    },
+                    timeout=10
+                )
+                resp.raise_for_status()
+                payload = resp.json()
+                status_code = str(payload.get("status", ""))
+                if status_code == "000":
+                    items = []
+                    for row in (payload.get("list") or [])[:12]:
+                        rcept_no = str(row.get("rcept_no") or "").strip()
+                        raw_dt = str(row.get("rcept_dt") or "").strip()
+                        fmt_dt = f"{raw_dt[:4]}-{raw_dt[4:6]}-{raw_dt[6:8]}" if len(raw_dt) == 8 else raw_dt
+                        items.append({
+                            "title": row.get("report_nm") or "공시",
+                            "date": fmt_dt,
+                            "submitter": row.get("flr_nm") or "",
+                            "remark": row.get("rm") or "",
+                            "rcept_no": rcept_no,
+                            "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept_no}" if rcept_no else ""
+                        })
+                    if items:
+                        return items, "ok", f"OpenDART 최근 3개월 공시 {len(items)}건"
+            except Exception as e:
+                logger.warning(f"OpenDART list.json failed for {ticker}, falling back to Naver: {e}")
 
-    end_dt = datetime.now()
-    bgn_dt = end_dt - timedelta(days=90)
-
-    try:
-        resp = requests.get(
-            "https://opendart.fss.or.kr/api/list.json",
-            params={
-                "crtfc_key": dart_api_key.strip(),
-                "corp_code": corp_code,
-                "bgn_de": bgn_dt.strftime("%Y%m%d"),
-                "end_de": end_dt.strftime("%Y%m%d"),
-                "page_no": 1,
-                "page_count": 15
-            },
-            timeout=10
-        )
-        resp.raise_for_status()
-        payload = resp.json()
-        status_code = str(payload.get("status", ""))
-        if status_code == "013":
-            return [], "ok", "최근 3개월간 등록된 공시가 없습니다."
-        if status_code != "000":
-            return [], "error", payload.get("message") or f"OpenDART 응답 오류 ({status_code})"
-
-        items = []
-        for row in (payload.get("list") or [])[:12]:
-            rcept_no = str(row.get("rcept_no") or "").strip()
-            raw_dt = str(row.get("rcept_dt") or "").strip()
-            fmt_dt = f"{raw_dt[:4]}-{raw_dt[4:6]}-{raw_dt[6:8]}" if len(raw_dt) == 8 else raw_dt
-            items.append({
-                "title": row.get("report_nm") or "공시",
-                "date": fmt_dt,
-                "submitter": row.get("flr_nm") or "",
-                "remark": row.get("rm") or "",
-                "rcept_no": rcept_no,
-                "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept_no}" if rcept_no else ""
-            })
-        return items, "ok", f"최근 3개월 공시 {len(items)}건"
-    except Exception as e:
-        logger.warning(f"OpenDART list.json failed for {ticker}: {e}")
-        return [], "error", f"DART 공시 조회 중 오류: {e}"
+    # 2순위: 키 미설정 / corp_code 미발견 / OpenDART 실패 시 네이버 금융 무료 공시 폴백
+    nv_items = _fetch_naver_kr_disclosures(base_code)
+    if nv_items:
+        return nv_items, "ok", f"최근 3개월 DART·거래소 공시 {len(nv_items)}건"
+    return [], "ok", f"종목코드({base_code})의 최근 3개월 주요 DART 공시 내역이 없습니다."
 
 
 def _build_local_stock_summary(
@@ -4123,11 +4254,9 @@ def _build_local_stock_summary(
         line3 = sec_ai_summary[0]
         if len(sec_ai_summary) > 1:
             line3 = f"{sec_ai_summary[0]} {sec_ai_summary[1]}"
-    elif disclosures:
-        latest_titles = ", ".join(d["title"] for d in disclosures[:2])
-        line3 = f"최근 3개월 공시({len(disclosures)}건): '{latest_titles}' 등이 확인됩니다."
     elif is_kr:
-        line3 = "최근 공시 내역이 없거나 DART 키 미설정 상태이므로, 재무·업황 추가 확인을 권장합니다."
+        kr_lines = _build_kr_dart_ai_summary(name, ticker, disclosures)
+        line3 = " ".join(kr_lines[:2]) if disclosures else kr_lines[0]
     else:
         line3 = "최근 SEC 공시 내역이 확인되지 않아 직전 분기 실적(10-Q) 확인을 권장합니다."
 
@@ -4206,7 +4335,7 @@ def api_stock_insight():
     name = str(data.get("name") or ticker).strip()
     country = str(data.get("country") or "KR").strip()
     metrics = data.get("metrics") if isinstance(data.get("metrics"), dict) else {}
-    dart_api_key = str(data.get("dart_api_key") or "").strip()
+    dart_api_key = str(data.get("dart_api_key") or os.environ.get("OPENDART_API_KEY") or os.environ.get("DART_API_KEY") or "").strip()
     llm_provider = str(data.get("llm_provider") or "gemini").strip()
     llm_api_key = str(data.get("llm_api_key") or "").strip()
 
