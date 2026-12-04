@@ -2938,11 +2938,11 @@ def _fetch_kr_pbr_metrics() -> tuple[float | None, float | None]:
 
     return kospi_pbr, sec_pbr
 
-def _fetch_naver_index_close_series(naver_symbol: str) -> pd.Series:
-    """네이버 금융 지수 일봉 폴백 (KOSPI / KOSDAQ)"""
+def _fetch_naver_index_close_series(naver_symbol: str, timeframe: str = "day", count: int = 1500) -> pd.Series:
+    """네이버 금융 지수 일봉/월봉 폴백 (KOSPI / KOSDAQ)"""
     import requests as _req, xml.etree.ElementTree as ET
     try:
-        url = f"https://fchart.stock.naver.com/sise.nhn?symbol={naver_symbol}&timeframe=day&count=1500&requestType=0"
+        url = f"https://fchart.stock.naver.com/sise.nhn?symbol={naver_symbol}&timeframe={timeframe}&count={count}&requestType=0"
         r = _req.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=7)
         if r.status_code == 200 and "<item" in r.text:
             root = ET.fromstring(r.text)
@@ -2958,7 +2958,7 @@ def _fetch_naver_index_close_series(naver_symbol: str) -> pd.Series:
     return pd.Series(dtype=float)
 
 
-def _compute_ticker_checklist_metrics(series: pd.Series, ticker_sym: str) -> dict:
+def _compute_ticker_checklist_metrics(series: pd.Series, ticker_sym: str, monthly_series: pd.Series = None) -> dict:
     """개별 기준 종목(SPY, QQQ, SOXX, ^KS11, ^KQ11)의 매수/매도 기술적 지표 일괄 계산"""
     is_kr_idx = ticker_sym in ("^KS11", "^KQ11")
     unit = "pt" if is_kr_idx else "$"
@@ -2975,9 +2975,16 @@ def _compute_ticker_checklist_metrics(series: pd.Series, ticker_sym: str) -> dic
         "buy_rsi": {"met": False, "current": "N/A"},
         "buy_soxx_ma20": {"met": False, "current": "N/A"},
         "buy_200dw": {"met": False, "current": "N/A"},
+        "sma60": None,
+        "disparity60": None,
+        "month_close": None,
+        "sma5m": None,
+        "month_close_label": None,
         "sell_rsi_cross": {"met": False, "current": "N/A"},
         "sell_ma20_over": {"met": False, "current": "N/A"},
         "sell_macd_dc": {"met": False, "current": "N/A"},
+        "sell_ma60_130": {"met": False, "current": "N/A"},
+        "sell_ma5m_break": {"met": False, "current": "N/A"},
     }
 
     if series is None or len(series) < 30:
@@ -3042,6 +3049,38 @@ def _compute_ticker_checklist_metrics(series: pd.Series, ticker_sym: str) -> dic
         "met": bool(macd_dead_cross),
         "current": f"MACD {macd_curr} / Sig {macd_sig_curr}",
     }
+
+    # 신규 매도 항목 A: [단기] 60일 이격도 130 법칙
+    sma60 = round(float(s.tail(60).mean()), 2) if len(s) >= 60 else round(float(s.mean()), 2)
+    disp60 = round((curr / sma60) * 100.0, 1) if sma60 > 0 else None
+    out["sma60"] = sma60
+    out["disparity60"] = disp60
+    out["sell_ma60_130"] = {
+        "met": bool(disp60 is not None and disp60 >= 130.0),
+        "current": f"이격도 {disp60:.1f} (종가 {_fmt_px(curr)} / 60D {_fmt_px(sma60)})" if disp60 is not None else "N/A",
+    }
+
+    # 신규 매도 항목 B: 월말 종가 기준 5개월 이평선 이탈
+    m_src = monthly_series if (monthly_series is not None and len(monthly_series) >= 5) else s.resample("ME").last().dropna()
+    if m_src is not None and len(m_src) >= 5:
+        m_src = pd.to_numeric(m_src, errors="coerce").dropna()
+        curr_p = pd.Timestamp.today().to_period("M")
+        m_completed = m_src[m_src.index.to_period("M") < curr_p]
+        if len(m_completed) < 5:
+            m_completed = m_src
+        m_close = round(float(m_completed.iloc[-1]), 2)
+        sma5m = round(float(m_completed.tail(5).mean()), 2)
+        m_lbl = m_completed.index[-1].strftime("%Y-%m")
+        diff_5m = round(((m_close / sma5m) - 1.0) * 100.0, 2) if sma5m > 0 else 0.0
+        is_break = bool(sma5m > 0 and m_close < sma5m)
+        out["month_close"] = m_close
+        out["sma5m"] = sma5m
+        out["month_close_label"] = m_lbl
+        out["sell_ma5m_break"] = {
+            "met": is_break,
+            "current": f"월말 {_fmt_px(m_close)} / 5M선 {_fmt_px(sma5m)} ({diff_5m:+.2f}%) {'이탈' if is_break else '유지'}",
+        }
+
     return out
 
 
@@ -3089,7 +3128,12 @@ def api_checklist_signals():
                 s_tk = nv_s
         series_map[tk] = s_tk
 
-    ticker_metrics = {tk: _compute_ticker_checklist_metrics(series_map[tk], tk) for tk in pool}
+    monthly_map = {}
+    for tk in ("^KS11", "^KQ11"):
+        nv_sym = "KOSPI" if tk == "^KS11" else "KOSDAQ"
+        if series_map[tk] is None or len(series_map[tk]) < 150:
+            monthly_map[tk] = _fetch_naver_index_close_series(nv_sym, timeframe="month", count=60)
+    ticker_metrics = {tk: _compute_ticker_checklist_metrics(series_map[tk], tk, monthly_map.get(tk)) for tk in pool}
 
     vix_90d = []
     vix_curr = None
@@ -3227,6 +3271,27 @@ def api_checklist_signals():
             "rule": "MACD < Signal 하향 교차",
             "current": m_soxx["sell_macd_dc"]["current"],
             "met": m_soxx["sell_macd_dc"]["met"]
+        },
+        {
+            "id": "sell_ma60_130",
+            "selectable": True,
+            "default_ticker": "SOXX",
+            "prefix_tag": "[단기]",
+            "base_title": "60일 이격도 130 법칙",
+            "title": "[단기] SOXX 60일 이격도 130 법칙",
+            "rule": "60일 이격도 ≥ 130 (종가 ≥ 60일선 × 1.30)",
+            "current": m_soxx["sell_ma60_130"]["current"],
+            "met": m_soxx["sell_ma60_130"]["met"]
+        },
+        {
+            "id": "sell_ma5m_break",
+            "selectable": True,
+            "default_ticker": "SOXX",
+            "base_title": "월말 종가 기준 5개월 이평선 이탈",
+            "title": "SOXX 월말 종가 기준 5개월 이평선 이탈",
+            "rule": "월말 종가 < 5개월 이동평균선 (5M SMA)",
+            "current": m_soxx["sell_ma5m_break"]["current"],
+            "met": m_soxx["sell_ma5m_break"]["met"]
         },
         {
             "id": "sell_sp500_drop",

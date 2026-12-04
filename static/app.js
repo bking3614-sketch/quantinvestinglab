@@ -3909,6 +3909,8 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       sell_rsi_cross: 'SOXX',
       sell_ma20_over: 'SOXX',
       sell_macd_dc: 'SOXX',
+      sell_ma60_130: 'SOXX',
+      sell_ma5m_break: 'SOXX',
     },
   };
 
@@ -3982,7 +3984,8 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     return {
       ...item,
       selectedTicker: chosenTk,
-      title: `${formatChecklistTickerLabel(chosenTk)} ${baseTitle}`,
+      prefixTag: item.prefix_tag || '',
+      title: `${item.prefix_tag ? item.prefix_tag + ' ' : ''}${formatChecklistTickerLabel(chosenTk)} ${baseTitle}`,
       baseTitle,
       met: mData ? !!mData.met : !!item.met,
       current: mData ? mData.current : item.current,
@@ -4018,8 +4021,10 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         const optsHtml = CL_SELECTABLE_POOL.map(opt =>
           `<option value="${opt.value}" ${opt.value === item.selectedTicker ? 'selected' : ''}>${opt.label}</option>`
         ).join('');
+        const prefixBadge = item.prefixTag ? `<span class="cl-short-badge">${item.prefixTag}</span>` : '';
         condHtml = `
           <span class="cl-cond-wrap">
+            ${prefixBadge}
             <select class="cl-ticker-select cl-row-ticker-select" data-item-id="${item.id}" aria-label="${item.baseTitle || item.title} 기준 종목">${optsHtml}</select>
             <span>${item.baseTitle || item.title}</span>
           </span>
@@ -4132,6 +4137,8 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         p.items.sell_rsi_cross = val;
         p.items.sell_ma20_over = val;
         p.items.sell_macd_dc = val;
+        p.items.sell_ma60_130 = val;
+        p.items.sell_ma5m_break = val;
         saveChecklistTickerPrefs(p);
         renderChecklistTables(res);
       });
