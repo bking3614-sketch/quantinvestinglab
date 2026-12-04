@@ -223,11 +223,7 @@
 </head>
 <body>
   <div class="privacy-container">
-    <div class="privacy-topbar">
-      <a href="/" class="btn-back-dashboard">← 대시보드로 돌아가기</a>
-    </div>
-
-    <header class="privacy-hero">
+<header class="privacy-hero">
       <span class="privacy-badge">개인정보 보호법 제30조 준수</span>
       <h1>My Quant Investing Labs 개인정보 처리방침</h1>
       <div class="privacy-meta">
@@ -245,7 +241,9 @@
         <li><strong>비로그인 이용 원칙:</strong> 계절성 스위칭, 영구 포트폴리오, 올웨더 포트폴리오, 동적 자산 배분, 마법공식 스크리너 및 일반 차트게임 기능은 별도의 회원가입이나 로그인 없이 이용할 수 있으며, 이 경우 개인을 식별할 수 있는 정보를 수집하지 않습니다.</li>
         <li><strong>Google OAuth 로그인 및 클라우드 동기화:</strong> 포트폴리오·관심종목·모의투자·차트게임 커리어 기록의 클라우드 동기화 및 랭킹 연동을 원하는 이용자에 한하여 Google OAuth 로그인을 제공합니다.</li>
         <li><strong>실시간 시세 조회 및 PWA 캐시:</strong> Yahoo Finance·네이버 증권 실시간 시세·재무·계절성 데이터 조회는 개인정보를 포함하지 않는 공개 시장 데이터 요청으로 처리되며, PWA(모바일 앱) 빠른 로딩을 위해 정적 리소스를 기기 로컬 캐시에 저장합니다.</li>
-        <li><strong>AI API 키(BYOK) 브라우저 격리 저장:</strong> 이용자가 AI 애널리스트 기능 사용을 위해 직접 입력하는 Gemini, OpenAI, Anthropic API 키는 이용자 기기의 브라우저 <code>localStorage</code>에만 저장되며, 서비스 백엔드 서버 데이터베이스에는 일절 저장하지 않습니다.</li>
+        <li><strong>AI API 키(BYOK) 및 OpenDART 개인 API 키 브라우저 격리 저장:</strong> 이용자가 AI 애널리스트 및 공시 재무 조회를 위해 직접 입력하는 Gemini, OpenAI, Anthropic API 키 및 금융감독원 <strong>OpenDART 개인 API 키</strong>는 이용자 기기의 브라우저 <code>localStorage</code>에만 저장되며, 서비스 백엔드 서버 데이터베이스에는 일절 영구 보관하지 않습니다.</li>
+        <li><strong>브라우저 로컬 저장소(localStorage) 사용자 설정 저장:</strong> 매수·매도 체크리스트 사용자 선택 기준 종목(<code>SPY</code>, <code>QQQ</code>, <code>SOXX</code>, <code>^KS11</code>, <code>^KQ11</code>) 및 수동 체크 상태, 차트게임·모의 시뮬레이션 가상 계좌·거래 내역·보조지표 설정은 브라우저 로컬 저장소에 저장되어 재접속 시 복원됩니다.</li>
+        <li><strong>외부 시세·재무 데이터 연동 및 투자 면책:</strong> Yahoo Finance(주가·월별 계절성·재무제표), 네이버 금융(국내 주식 시세·차트·종목 검색), 금융감독원 OpenDART 및 미국 SEC EDGAR(기업 공시 재무제표)의 공개 시장·공시 데이터를 연동하여 제공하며, 모든 정보는 투자 참고용으로 최종 투자 판단의 책임은 이용자 본인에게 있습니다.</li>
       </ul>
     </section>
 
@@ -305,7 +303,7 @@
       <ul>
         <li><strong>회원 정보 및 커리어 기록:</strong> 회원 탈퇴 요청 시 지체 없이 복구 불가능한 방법으로 영구 삭제합니다.</li>
         <li><strong>접속 및 보안 로그:</strong> 서비스 보안 및 장애 대응 목적 달성 후 최대 3개월 이내에 자동 삭제합니다.</li>
-        <li><strong>브라우저 및 PWA 로컬 캐시 저장 정보:</strong> AI API 키, 전략 프리셋, PWA 오프라인·정적 캐시 데이터는 이용자 기기 내(<code>localStorage</code>/Cache Storage)에만 보관되며, 브라우저 설정 또는 앱 데이터 삭제로 즉시 파기할 수 있습니다.</li>
+        <li><strong>브라우저 로컬 저장소(localStorage) 및 PWA 캐시 저장 정보:</strong> 매수·매도 체크리스트 기준 종목 및 수동 체크 상태, 차트게임·모의 시뮬레이션 가상 계좌·거래 내역·보조지표 설정, AI API 키·OpenDART 개인 API 키, PWA 오프라인·정적 캐시 데이터는 이용자 기기 내(<code>localStorage</code>/Cache Storage)에만 보관되며, 브라우저 설정 또는 앱 데이터 삭제로 즉시 파기할 수 있습니다.</li>
       </ul>
     </section>
 

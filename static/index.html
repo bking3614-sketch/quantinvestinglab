@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-  <link rel="stylesheet" href="style.css?v=20261204_sell_2rules">
+  <link rel="stylesheet" href="style.css?v=20261204_footer_sync">
   <link rel="stylesheet" href="custom_quant.css">
   <link rel="stylesheet" href="chart_game.css">
   <link rel="stylesheet" href="ai_chat.css">
@@ -4253,13 +4253,7 @@
          ════════════════════════════════════════════════════════════ -->
     <div class="tab-pane info-tab-pane" id="panePrivacy" style="display: none;">
       <div class="info-page-container">
-        <div class="info-topbar">
-          <button type="button" class="btn-back-home" data-back-home="true">
-            <i class="fa-solid fa-arrow-left"></i> 홈(대시보드)으로 돌아가기
-          </button>
-        </div>
-
-        <header class="info-hero">
+<header class="info-hero">
           <span class="info-badge">개인정보 보호법 제30조 준수</span>
           <h1>My Quant Investing Labs 개인정보 처리방침</h1>
           <div class="info-meta">
@@ -4276,7 +4270,9 @@
           <ul>
             <li><strong>비로그인 이용 원칙:</strong> 계절성 스위칭, 영구 포트폴리오, 올웨더 포트폴리오, 동적 자산 배분, 마법공식 스크리너 및 일반 차트게임 기능은 별도의 회원가입이나 로그인 없이 이용할 수 있으며, 이 경우 개인을 식별할 수 있는 정보를 수집하지 않습니다.</li>
             <li><strong>Google OAuth 커리어 모드:</strong> 차트게임의 커리어 기록 저장 및 랭킹 연동을 원하는 이용자에 한하여 Google OAuth 로그인을 제공합니다.</li>
-            <li><strong>AI API 키(BYOK) 브라우저 격리 저장:</strong> 이용자가 AI 애널리스트 기능 사용을 위해 직접 입력하는 Gemini, OpenAI, Anthropic API 키는 이용자 기기의 브라우저 <code>localStorage</code>에만 저장되며, 서비스 백엔드 서버 데이터베이스에는 일절 저장하지 않습니다.</li>
+            <li><strong>AI API 키(BYOK) 및 OpenDART 개인 API 키 브라우저 격리 저장:</strong> 이용자가 AI 애널리스트 및 공시 재무 조회를 위해 직접 입력하는 Gemini, OpenAI, Anthropic API 키 및 금융감독원 <strong>OpenDART 개인 API 키</strong>는 이용자 기기의 브라우저 <code>localStorage</code>에만 저장되며, 서비스 백엔드 서버 데이터베이스에는 일절 영구 보관하지 않습니다.</li>
+            <li><strong>브라우저 로컬 저장소(localStorage) 사용자 설정 저장:</strong> 매수·매도 체크리스트 사용자 선택 기준 종목(<code>SPY</code>, <code>QQQ</code>, <code>SOXX</code>, <code>^KS11</code>, <code>^KQ11</code>) 및 수동 체크 상태, 차트게임·모의 시뮬레이션 가상 계좌·거래 내역·보조지표 설정은 브라우저 로컬 저장소에 저장되어 재접속 시 복원됩니다.</li>
+            <li><strong>외부 시세·재무 데이터 연동 및 투자 면책:</strong> Yahoo Finance(주가·월별 계절성·재무제표), 네이버 금융(국내 주식 시세·차트·종목 검색), 금융감독원 OpenDART 및 미국 SEC EDGAR(기업 공시 재무제표)의 공개 시장·공시 데이터를 연동하여 제공하며, 모든 정보는 투자 참고용으로 최종 투자 판단의 책임은 이용자 본인에게 있습니다.</li>
           </ul>
         </section>
 
@@ -4331,7 +4327,7 @@
           <ul>
             <li><strong>회원 정보 및 커리어 기록:</strong> 회원 탈퇴 요청 시 지체 없이 복구 불가능한 방법으로 영구 삭제합니다.</li>
             <li><strong>접속 및 보안 로그:</strong> 서비스 보안 및 장애 대응 목적 달성 후 최대 3개월 이내에 자동 삭제합니다.</li>
-            <li><strong>브라우저 저장 정보(localStorage):</strong> AI API 키, 전략 프리셋 등 브라우저에 저장된 데이터는 이용자가 브라우저 설정 또는 앱 내 초기화·삭제를 통해 즉시 파기할 수 있습니다.</li>
+            <li><strong>브라우저 로컬 저장소(localStorage) 및 PWA 캐시 저장 정보:</strong> 매수·매도 체크리스트 기준 종목 및 수동 체크 상태, 차트게임·모의 시뮬레이션 가상 계좌·거래 내역·보조지표 설정, AI API 키·OpenDART 개인 API 키, PWA 오프라인·정적 캐시 데이터는 이용자 기기 내(<code>localStorage</code>/Cache Storage)에만 보관되며, 브라우저 설정 또는 앱 데이터 삭제로 즉시 파기할 수 있습니다.</li>
           </ul>
         </section>
 
@@ -4425,42 +4421,26 @@
          ════════════════════════════════════════════════════════════ -->
     <div class="tab-pane info-tab-pane" id="paneSitemap" style="display: none;">
       <div class="info-page-container">
-        <div class="info-topbar">
-          <button type="button" class="btn-back-home" data-back-home="true">
-            <i class="fa-solid fa-arrow-left"></i> 홈(대시보드)으로 돌아가기
-          </button>
-        </div>
-
-        <header class="info-hero">
+<header class="info-hero">
           <h1>My Quant Investing Labs 사이트맵</h1>
           <p>서비스 내 주요 메뉴와 퀀트 실험실·놀이터·정책 페이지 구조를 한눈에 확인하고 클릭 한 번으로 바로 이동할 수 있습니다.</p>
         </header>
 
         <div class="info-sitemap-grid">
           <section class="info-article">
-            <h2>HOME (대시보드)</h2>
+            <h2>HOME (통합 퀀트 대시보드)</h2>
             <ul class="info-sitemap-list">
               <li>
-                <button type="button" class="info-jump-link" data-jump-tab="checklist">투자 체크리스트 &amp; 시장 지표</button>
-                <span class="info-sitemap-desc">공포·탐욕 지수, RSI, 매수·매도 체크리스트, 이번 달 한국·미국 계절성 상승 확률 상위 종목, 국내·해외 펀더멘털 &amp; 수급 분석</span>
-              </li>
-            </ul>
-          </section>
-
-          <section class="info-article">
-            <h2>놀이터 / AI 도구</h2>
-            <ul class="info-sitemap-list">
-              <li>
-                <button type="button" class="info-jump-link" data-jump-tab="chartgame">차트게임 (Chart Training Center)</button>
-                <span class="info-sitemap-desc">실제 과거 주가 캔들 기반 모의 트레이딩, 재무·뉴스 패널, 커리어 랭킹</span>
+                <button type="button" class="info-jump-link" data-jump-tab="checklist">실시간 시장 지표 &amp; 체크리스트</button>
+                <span class="info-sitemap-desc">CNN Fear &amp; Greed, VIX, S&amp;P 500 MDD, KOSPI·삼성전자 PBR 실시간 모니터링</span>
               </li>
               <li>
-                <button type="button" class="info-jump-link" data-jump-tab="simtrading">모의 시뮬레이션 트레이딩</button>
-                <span class="info-sitemap-desc">국내·미국 실시간 차트 기반 원화 통합 예수금 모의 매매</span>
+                <button type="button" class="info-jump-link" data-jump-tab="checklist">매수 체크리스트 &amp; 매도 체크리스트</button>
+                <span class="info-sitemap-desc">기준 종목 자유 선택(SPY, QQQ, SOXX, KOSPI ^KS11, KOSDAQ ^KQ11), [단기] 60일 이격도 130 법칙, 월말 종가 기준 5개월 이평선 이탈 포함</span>
               </li>
               <li>
-                <button type="button" class="info-jump-link" data-jump-tab="checklist">AI 퀀트 챗봇 어시스턴트</button>
-                <span class="info-sitemap-desc">BYOK 기반 실시간 시장·종목·포트폴리오 질의응답 및 전략 브리핑</span>
+                <button type="button" class="info-jump-link" data-jump-tab="checklist">이번 달 계절성 상위 종목 &amp; 펀더멘털·수급 분석</button>
+                <span class="info-sitemap-desc">현재 월 한국·미국 상승 확률 상위 10종목 및 국내·해외 주식 밸류에이션·수급 조회</span>
               </li>
             </ul>
           </section>
@@ -4469,42 +4449,66 @@
             <h2>실험실 (Quant Lab)</h2>
             <ul class="info-sitemap-list">
               <li>
-                <button type="button" class="info-jump-link" data-jump-tab="seasonality">퀀트 백테스트 실험실 (계절성 스위칭)</button>
-                <span class="info-sitemap-desc">레버리지 ETF 계절성 스위칭 및 정기 리밸런싱 백테스트</span>
+                <button type="button" class="info-jump-link" data-jump-tab="seasonality">커스텀 퀀트 백테스트 실험실</button>
+                <span class="info-sitemap-desc">국내외 종목·ETF 계절성 스위칭, 정기 리밸런싱 및 위기 구간 백테스트 빌더</span>
               </li>
               <li>
-                <button type="button" class="info-jump-link" data-jump-tab="permanent">영구 포트폴리오 · 올웨더 포트폴리오 (Ray Dalio)</button>
-                <span class="info-sitemap-desc">1970년대~현재 장기 위기 방어 검증 및 사계절 리스크 패리티 5대 자산 배분</span>
+                <button type="button" class="info-jump-link" data-jump-tab="permanent">영구 포트폴리오 · 올웨더 (Ray Dalio)</button>
+                <span class="info-sitemap-desc">1970년대~현재 장기 위기 방어 검증 및 사계절 리스크 패리티 시뮬레이션</span>
               </li>
               <li>
-                <button type="button" class="info-jump-link" data-jump-tab="dynamic">동적 자산 배분 (Dynamic)</button>
-                <span class="info-sitemap-desc">BAA · HAA · LAA · RAA · GTAA · GEM 라이브 시그널 및 백테스트</span>
+                <button type="button" class="info-jump-link" data-jump-tab="dynamic">동적 자산 배분 (Dynamic) · AI 퀀트 챗봇</button>
+                <span class="info-sitemap-desc">BAA · HAA · LAA · RAA · GTAA · GEM 라이브 시그널 및 AI 전략 어시스턴트</span>
               </li>
               <li>
-                <button type="button" class="info-jump-link" data-jump-tab="customquant">마법공식 (한국·미국·홍콩·일본) &amp; 사용자 정의 퀀트 (Custom Quant)</button>
-                <span class="info-sitemap-desc">원클릭 추천 프리셋, 다중 팩터 스크리닝, 과최적화 검증 및 백테스트</span>
-              </li>
-              <li>
-                <button type="button" class="info-jump-link" data-jump-tab="seasonalpicks">계절별 추천종목 (한국·미국 1~12월 시즈널리티 &amp; 70%+ 스크리닝)</button>
-                <span class="info-sitemap-desc">코스피·S&amp;P 500 28년 월별 통계 및 월말 Open→Close 기준 70%+ 자동 편입·탈락</span>
+                <button type="button" class="info-jump-link" data-jump-tab="customquant">마법공식 &amp; 다중 팩터 스크리너</button>
+                <span class="info-sitemap-desc">한국·미국·홍콩·일본 마법공식 순위, 원클릭 프리셋 및 과최적화 검증</span>
               </li>
             </ul>
           </section>
 
           <section class="info-article">
-            <h2>정책 및 안내</h2>
+            <h2>계절성 (Seasonality)</h2>
+            <ul class="info-sitemap-list">
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="seasonalpicks">계절별 추천종목</button>
+                <span class="info-sitemap-desc">한국·미국 1~12월 월별·계절별 강세 종목/ETF 및 70%+ 상승 확률 자동 스크리닝</span>
+              </li>
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="stockseasonality">종목별 계절성</button>
+                <span class="info-sitemap-desc">Yahoo Finance Seasonality 엔진 기반 국내외 전 종목(한글 자동 티커 변환), 3Y~All 기간 조절, Up/Down·Win Rate·Average·Median 히트맵 매트릭스</span>
+              </li>
+            </ul>
+          </section>
+
+          <section class="info-article">
+            <h2>놀이터 (Trading Playground)</h2>
+            <ul class="info-sitemap-list">
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="chartgame">차트게임 (Chart Training Center)</button>
+                <span class="info-sitemap-desc">과거 실제 수정주가 일봉 기반 블라인드 트레이딩 훈련 및 최근 3년(12분기)·연간 3개년 재무제표 분석</span>
+              </li>
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="simtrading">모의 시뮬레이션</button>
+                <span class="info-sitemap-desc">키움증권 HTS 스타일 국내외 주식 실시간·분·일·주·월봉 모의투자 및 12분기·3개년 재무제표 조회</span>
+              </li>
+            </ul>
+          </section>
+
+          <section class="info-article">
+            <h2>안내 및 정책 (Footer)</h2>
             <ul class="info-sitemap-list">
               <li>
                 <button type="button" class="info-jump-link" data-jump-tab="privacy">개인정보 처리방침</button>
-                <span class="info-sitemap-desc">개인정보 보호법 제30조 준수 개인정보 처리 및 보호 안내</span>
+                <span class="info-sitemap-desc">개인정보 보호법 준수, localStorage 저장 항목 및 외부 금융 데이터 연동 고지</span>
               </li>
               <li>
-                <button type="button" class="info-jump-link" id="sitemapOpenSupportBtn">문의하기 (ahnpower@naver.com)</button>
+                <button type="button" class="info-jump-link" id="sitemapOpenSupportBtn">오류 제보 / 문의하기 (ahnpower@naver.com)</button>
                 <span class="info-sitemap-desc">버그 신고, 기능 제안 및 운영자 문의 메일 보내기</span>
               </li>
               <li>
                 <button type="button" class="info-jump-link" data-jump-tab="sitemap">사이트맵</button>
-                <span class="info-sitemap-desc">전체 서비스 메뉴 및 페이지 안내</span>
+                <span class="info-sitemap-desc">전체 서비스 메뉴 및 페이지 바로가기 안내</span>
               </li>
               <li>
                 <button type="button" class="info-jump-link" data-jump-tab="references">참고도서 및 참고사이트</button>
@@ -4521,13 +4525,7 @@
          ════════════════════════════════════════════════════════════ -->
     <div class="tab-pane info-tab-pane" id="paneReferences" style="display: none;">
       <div class="info-page-container">
-        <div class="info-topbar">
-          <button type="button" class="btn-back-home" data-back-home="true">
-            <i class="fa-solid fa-arrow-left"></i> 홈(대시보드)으로 돌아가기
-          </button>
-        </div>
-
-        <header class="info-hero">
+<header class="info-hero">
           <h1>참고도서 및 참고사이트</h1>
           <p>My Quant Investing Labs의 계절성 스위칭, 동적·정적 자산배분, 멀티팩터 및 추세추종 전략 설계에 영감을 준 핵심 플랫폼과 필독서를 소개합니다.</p>
         </header>
@@ -4889,7 +4887,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
   <script src="ai_chat.js"></script>
-  <script src="app.js?v=20261204_sell_2rules"></script>
+  <script src="app.js?v=20261204_footer_sync"></script>
   <script src="custom_quant.js"></script>
   <script src="chart_game.js?v=20261204_fin_12q"></script>
   <script src="seasonal_picks.js?v=20261204_kr_seasonality_fix"></script>

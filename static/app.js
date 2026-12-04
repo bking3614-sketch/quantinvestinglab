@@ -1974,6 +1974,8 @@ async function pollStatusUntilReady(maxAttempts = 30) {
           allweather: 'tabBtnAllWeather',
           dynamic: 'tabBtnDynamic',
           customquant: 'tabBtnCustomQuant',
+          seasonalpicks: 'tabBtnSeasonalPicks',
+          stockseasonality: 'tabBtnStockSeasonality',
         };
         const btnId = tabBtnMap[target];
         const targetBtn = btnId ? document.getElementById(btnId) : null;
