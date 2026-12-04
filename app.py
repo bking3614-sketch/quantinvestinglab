@@ -191,6 +191,28 @@ def _ensure_tickers_loaded(tickers: list[str]):
         new_df.index = pd.to_datetime(new_df.index)
         new_df.ffill(inplace=True)
 
+        # 한국 종목(.KS/.KQ)이 yfinance에서 누락되었거나 비어 있을 경우 네이버 일봉 폴백
+        for tk_m in missing:
+            if (tk_m.endswith(".KS") or tk_m.endswith(".KQ")) and (tk_m not in new_df.columns or new_df[tk_m].dropna().empty):
+                try:
+                    import requests as _req, xml.etree.ElementTree as ET
+                    code6 = tk_m.split(".")[0].zfill(6)
+                    r_nv = _req.get(f"https://fchart.stock.naver.com/sise.nhn?symbol={code6}&timeframe=day&count=5000&requestType=0", headers={"User-Agent": "Mozilla/5.0"}, timeout=7)
+                    if r_nv.status_code == 200 and "<item" in r_nv.text:
+                        root = ET.fromstring(r_nv.text)
+                        pts = {}
+                        for it in root.findall(".//item"):
+                            p = it.get("data", "").split("|")
+                            if len(p) >= 5 and len(p[0].strip()) == 8 and float(p[4] or 0) > 0:
+                                pts[pd.to_datetime(p[0].strip(), format="%Y%m%d")] = float(p[4])
+                        if pts:
+                            s_nv = pd.Series(pts, name=tk_m).sort_index()
+                            new_df[tk_m] = s_nv.reindex(new_df.index.union(s_nv.index)).ffill() if not new_df.empty else s_nv
+                            new_df = new_df.reindex(new_df.index.union(s_nv.index)).sort_index()
+                            new_df[tk_m] = s_nv.reindex(new_df.index).ffill()
+                except Exception:
+                    pass
+
         with _lock:
             for col in new_df.columns:
                 col_name = str(col).strip()
@@ -2287,10 +2309,12 @@ def search_ticker():
         return jsonify({"status": "success", "results": popular})
 
     q_lower = query.lower()
+    q_norm = query.replace(" ", "").upper()
+    has_korean = any("\uac00" <= ch <= "\ud7a3" for ch in query)
     results = []
     seen = set()
 
-    # 1. 내장 TICKER_INFO 사전 매칭 (한글명 및 티커 우선)
+    # 1. 내장 TICKER_INFO & 미국 인기 한글 별칭 매칭
     for sym, d in TICKER_INFO.items():
         if sym in ['BIL', 'SGOV']:
             continue
@@ -2303,6 +2327,60 @@ def search_ticker():
                 "type": "ETF" if "ETF" in d.get("category", "") else "EQUITY"
             })
             seen.add(sym)
+
+    for alias, (tk, nm) in _US_KR_ALIAS_MAP.items():
+        if q_norm in alias.replace(" ", "").upper() or q_norm in tk:
+            if tk not in seen:
+                seen.add(tk)
+                results.append({
+                    "symbol": tk,
+                    "name": f"{alias} ({nm})",
+                    "category": "US Equity",
+                    "type": "EQUITY"
+                })
+
+    # 1-b. 한국 KRX 마스터 + 네이버 실시간 자동완성(KOSPI .KS / KOSDAQ .KQ)
+    if has_korean or (query.isdigit() and len(query) <= 6) or q_lower.endswith(".ks") or q_lower.endswith(".kq"):
+        ac_map = {}
+        try:
+            from naver_stock import search_naver_autocomplete
+            for ac in search_naver_autocomplete(query, limit=8):
+                ac_map[ac["ticker"]] = ac
+                suffix = ".KQ" if ac["market"] == "KOSDAQ" else ".KS"
+                sym_kr = f"{ac['ticker']}{suffix}"
+                if sym_kr not in seen:
+                    seen.add(sym_kr)
+                    results.append({
+                        "symbol": sym_kr,
+                        "name": f"{ac['name']} ({ac['market']})",
+                        "category": ac["market"],
+                        "type": "EQUITY"
+                    })
+        except Exception:
+            pass
+
+        exact_kr, partial_kr = [], []
+        for row in _load_krx_master_list():
+            nm = str(row.get("name", "")).strip()
+            code = str(row.get("ticker", "")).zfill(6)
+            nm_norm = nm.replace(" ", "").upper()
+            if nm_norm == q_norm or nm_norm.startswith(q_norm) or code == q_norm:
+                exact_kr.append((code, nm, str(row.get("market", "KRX")).upper()))
+            elif q_norm in nm_norm or q_norm in code:
+                partial_kr.append((code, nm, str(row.get("market", "KRX")).upper()))
+        for code, nm, mkt in (exact_kr + partial_kr)[:8]:
+            ac = ac_map.get(code)
+            mkt_lbl = ac["market"] if ac else mkt
+            suffix = ".KQ" if "KOSDAQ" in mkt_lbl else ".KS"
+            sym_kr = f"{code}{suffix}"
+            if sym_kr not in seen:
+                seen.add(sym_kr)
+                results.append({
+                    "symbol": sym_kr,
+                    "name": f"{nm} ({mkt_lbl})",
+                    "category": mkt_lbl,
+                    "type": "EQUITY"
+                })
 
     # 2. Yahoo Finance Search API를 통한 동적 종목/ETF 검색
     try:
@@ -2328,7 +2406,7 @@ def search_ticker():
 
     # 만약 직접 티커를 입력한 경우(예: 직접 알파벳 입력) 결과 최상단 보장
     query_sym = query.upper()
-    if query_sym not in seen and len(query_sym) <= 10:
+    if not (has_korean and results) and query_sym not in seen and len(query_sym) <= 10:
         results.insert(0, {
             "symbol": query_sym,
             "name": f"직접 입력 티커: {query_sym}",
@@ -2512,7 +2590,12 @@ def backtest():
         for a in raw_assets:
             if not isinstance(a, dict):
                 continue
-            t = str(a.get('ticker', '')).strip().upper()
+            raw_t = str(a.get('ticker', '')).strip()
+            try:
+                from naver_stock import resolve_universal_ticker
+                t = resolve_universal_ticker(raw_t).get("ticker", raw_t.upper()) if raw_t else ""
+            except Exception:
+                t = raw_t.upper()
             w = float(a.get('weight', 0))
             if t and w >= 0:
                 parsed_assets.append({'ticker': t, 'weight': w})
@@ -2521,8 +2604,14 @@ def backtest():
         else:
             parsed_assets = None
 
-    etf1 = str(data.get('etf1') or data.get('ticker1') or 'SOXL').strip().upper()
-    etf2 = str(data.get('etf2') or data.get('ticker2') or 'TQQQ').strip().upper()
+    raw_e1 = str(data.get('etf1') or data.get('ticker1') or 'SOXL').strip()
+    raw_e2 = str(data.get('etf2') or data.get('ticker2') or 'TQQQ').strip()
+    try:
+        from naver_stock import resolve_universal_ticker
+        etf1 = resolve_universal_ticker(raw_e1).get("ticker", raw_e1.upper())
+        etf2 = resolve_universal_ticker(raw_e2).get("ticker", raw_e2.upper())
+    except Exception:
+        etf1, etf2 = raw_e1.upper(), raw_e2.upper()
 
     if not parsed_assets:
         _ensure_tickers_loaded([etf1, etf2])

@@ -900,6 +900,9 @@ def _fetch_yfinance_quarterly(ticker: str, target_date_str: str, limit: int = 4)
         if fcf == 0.0 and ocf != 0.0 and capex != 0.0:
             fcf = ocf - abs(capex)
 
+        if rev == 0.0 and op_inc == 0.0 and net_inc == 0.0:
+            continue  # 빈 더미 분기 제외
+
         q_num = (col_dt.month - 1) // 3 + 1
         q_label = f"{col_dt.year} {q_num}Q"
         roe_q = round((net_inc * 4.0 / tot_equity) * 100.0, 2) if tot_equity > 0 and net_inc != 0 else 0.0
@@ -1004,6 +1007,261 @@ def _fetch_naver_financials_fallback(raw_ticker: str, target_date_str: str, limi
         return []
 
 
+
+def _fetch_yfinance_annual(ticker: str, target_date_str: str, years: int = 4) -> List[Dict[str, Any]]:
+    """Yahoo Finance 연간 재무제표(financials, balance_sheet, cashflow) 직접 조회"""
+    candidates = _resolve_yf_ticker_candidates(ticker)
+    target_dt = datetime.strptime(target_date_str, "%Y-%m-%d").date()
+    for cand in candidates:
+        try:
+            tk_obj = yf.Ticker(cand)
+            inc = getattr(tk_obj, "financials", None)
+            if inc is None or inc.empty:
+                inc = getattr(tk_obj, "income_stmt", None)
+            bal = getattr(tk_obj, "balance_sheet", None)
+            cf = getattr(tk_obj, "cashflow", None)
+            cols = []
+            for df_part in (inc, bal, cf):
+                if df_part is not None and not df_part.empty:
+                    cols.extend(list(df_part.columns))
+            if not cols:
+                continue
+            out = []
+            for col in sorted(list(set(cols))):
+                col_dt = col.date() if hasattr(col, "date") else datetime.strptime(str(col)[:10], "%Y-%m-%d").date()
+                if col_dt + timedelta(days=75) > target_dt:
+                    continue
+                rev = _get_val_from_df(inc, ["Total Revenue", "Operating Revenue", "Revenue"], col)
+                op_inc = _get_val_from_df(inc, ["Operating Income", "Operating Profit", "Operating Gain Loss"], col)
+                net_inc = _get_val_from_df(inc, ["Net Income Common Stockholders", "Net Income", "Net Income Continuous Operations"], col)
+                if rev == 0.0 and op_inc == 0.0 and net_inc == 0.0:
+                    continue
+                tot_assets = _get_val_from_df(bal, ["Total Assets"], col)
+                tot_liab = _get_val_from_df(bal, ["Total Liabilities Net Minority Interest", "Total Liabilities"], col)
+                tot_equity = _get_val_from_df(bal, ["Stockholders Equity", "Common Stock Equity", "Total Equity Gross Minority Interest"], col)
+                ocf = _get_val_from_df(cf, ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"], col)
+                capex = _get_val_from_df(cf, ["Capital Expenditure", "Purchase Of PPE"], col)
+                fcf = _get_val_from_df(cf, ["Free Cash Flow"], col)
+                if fcf == 0.0 and ocf != 0.0 and capex != 0.0:
+                    fcf = ocf - abs(capex)
+                yr = str(col_dt.year)
+                out.append({
+                    "year": yr,
+                    "quarter_label": f"{yr} 연간",
+                    "date": col_dt.strftime("%Y-%m-%d"),
+                    "revenue": rev,
+                    "operating_income": op_inc,
+                    "net_income": net_inc,
+                    "op_margin": round((op_inc / rev) * 100, 2) if rev > 0 else 0.0,
+                    "net_margin": round((net_inc / rev) * 100, 2) if rev > 0 else 0.0,
+                    "total_assets": tot_assets,
+                    "total_liabilities": tot_liab,
+                    "total_equity": tot_equity,
+                    "debt_ratio": round((tot_liab / tot_equity) * 100, 1) if tot_equity > 0 else 0.0,
+                    "operating_cash_flow": ocf,
+                    "free_cash_flow": fcf,
+                    "roe": round((net_inc / tot_equity) * 100, 2) if tot_equity > 0 and net_inc != 0 else 0.0,
+                })
+            if out:
+                out.sort(key=lambda x: x["year"])
+                return out[-years:]
+        except Exception:
+            continue
+    return []
+
+
+def _fetch_naver_financials_split(raw_ticker: str, target_date_str: str) -> Dict[str, List[Dict[str, Any]]]:
+    """네이버 금융 주요재무정보 표에서 연간(3~4년)과 분기(6분기+)를 분리 추출"""
+    import re
+    code = re.sub(r"[^0-9]", "", str(raw_ticker or ""))[:6]
+    if len(code) != 6:
+        return {"annual": [], "quarters": []}
+    try:
+        from bs4 import BeautifulSoup
+        url = f"https://finance.naver.com/item/main.naver?code={code}"
+        resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=6)
+        if resp.status_code != 200:
+            return {"annual": [], "quarters": []}
+        soup = BeautifulSoup(resp.text, "html.parser")
+        table = soup.select_one("div.section.cop_analysis table.tb_type1")
+        if not table:
+            return {"annual": [], "quarters": []}
+
+        # 1행에서 연간/분기 colspan 개수 파악 (보통 연간 4열, 분기 6열)
+        annual_count = 4
+        top_ths = table.select("thead tr:nth-of-type(1) th")
+        for th in top_ths:
+            if "주요재무정보" in th.get_text():
+                continue
+            if "연간" in th.get_text():
+                annual_count = int(th.get("colspan") or 4)
+                break
+
+        headers = [th.get_text(strip=True) for th in table.select("thead tr:nth-of-type(2) th")]
+        if not headers:
+            return {"annual": [], "quarters": []}
+
+        row_map = {}
+        for tr in table.select("tbody tr"):
+            th = tr.find("th")
+            if not th:
+                continue
+            label = th.get_text(strip=True)
+            vals = []
+            for td in tr.select("td"):
+                txt = td.get_text(strip=True).replace(",", "")
+                is_amt = any(k in label for k in ("매출액", "영업이익", "당기순이익", "자산총계", "부채총계", "자본총계")) and "률" not in label and "이익률" not in label
+                try:
+                    vals.append(float(txt) * 1e8 if is_amt else float(txt))
+                except Exception:
+                    vals.append(0.0)
+            row_map[label] = vals
+
+        revs = row_map.get("매출액", [])
+        ops = row_map.get("영업이익", [])
+        nets = row_map.get("당기순이익", [])
+        roes = row_map.get("ROE(지배주주)", row_map.get("ROE", []))
+        debts = row_map.get("부채비율", [])
+
+        annual_list = []
+        quarter_list = []
+        target_ym = target_date_str[:7].replace("-", ".")
+        for idx, h in enumerate(headers):
+            if "(E)" in h:
+                continue  # 컨센서스 추정치 제외
+            m = re.search(r"(20\d{2})\.(\d{2})", h)
+            if not m:
+                continue
+            ym = f"{m.group(1)}.{m.group(2)}"
+            if ym > target_ym:
+                continue
+            yr, mo = int(m.group(1)), int(m.group(2))
+            rev = revs[idx] if idx < len(revs) else 0.0
+            op_inc = ops[idx] if idx < len(ops) else 0.0
+            net_inc = nets[idx] if idx < len(nets) else 0.0
+            if rev == 0.0 and op_inc == 0.0 and net_inc == 0.0:
+                continue
+            entry = {
+                "year": str(yr),
+                "date": f"{yr}-{mo:02d}-28",
+                "filing_date": f"{yr}-{mo:02d}-28",
+                "revenue": rev,
+                "operating_income": op_inc,
+                "net_income": net_inc,
+                "op_margin": round((op_inc / rev) * 100, 2) if rev > 0 else 0.0,
+                "net_margin": round((net_inc / rev) * 100, 2) if rev > 0 else 0.0,
+                "total_assets": 0.0,
+                "total_liabilities": 0.0,
+                "total_equity": 0.0,
+                "debt_ratio": debts[idx] if idx < len(debts) else 0.0,
+                "operating_cash_flow": 0.0,
+                "free_cash_flow": 0.0,
+                "roe": roes[idx] if idx < len(roes) else 0.0,
+            }
+            if idx < annual_count:
+                entry["quarter_label"] = f"{yr} 연간"
+                annual_list.append(entry)
+            else:
+                q_num = (mo - 1) // 3 + 1
+                entry["quarter_label"] = f"{yr} {q_num}Q"
+                quarter_list.append(entry)
+        return {"annual": annual_list, "quarters": quarter_list}
+    except Exception:
+        return {"annual": [], "quarters": []}
+
+
+def _merge_quarters(primary: List[Dict[str, Any]], supplement: List[Dict[str, Any]], limit: int = 12) -> List[Dict[str, Any]]:
+    """분기별 데이터 병합 (Yahoo Finance 우선, 부족한 과거 12분기 및 빈 분기는 보충 데이터로 채움)"""
+    merged: Dict[str, Dict[str, Any]] = {}
+    for q in (supplement or []):
+        lbl = q.get("quarter_label")
+        if lbl and ((q.get("revenue") or 0) != 0 or (q.get("operating_income") or 0) != 0):
+            merged[lbl] = dict(q)
+    for q in (primary or []):
+        lbl = q.get("quarter_label")
+        if lbl and ((q.get("revenue") or 0) != 0 or (q.get("operating_income") or 0) != 0):
+            prev = merged.get(lbl, {})
+            item = dict(prev)
+            item.update(q)
+            if not item.get("roe") and prev.get("roe"):
+                item["roe"] = prev["roe"]
+            if not item.get("debt_ratio") and prev.get("debt_ratio"):
+                item["debt_ratio"] = prev["debt_ratio"]
+            merged[lbl] = item
+    res = sorted(merged.values(), key=lambda x: x.get("date", ""))
+    return res[-limit:]
+
+
+def _merge_annual(
+    yf_annual: List[Dict[str, Any]],
+    nv_annual: List[Dict[str, Any]],
+    quarters: List[Dict[str, Any]],
+    years: int = 3,
+) -> List[Dict[str, Any]]:
+    """연간(Yahoo/Naver 직접 연간) + 진행 중인 당해 누적(quarters) 통합"""
+    by_year: Dict[str, Dict[str, Any]] = {}
+    for a in (nv_annual or []):
+        yr = str(a.get("year") or a.get("quarter_label", "")[:4])
+        if yr.isdigit():
+            by_year[yr] = dict(a)
+    for a in (yf_annual or []):
+        yr = str(a.get("year") or a.get("quarter_label", "")[:4])
+        if yr.isdigit():
+            prev = by_year.get(yr, {})
+            item = dict(prev)
+            item.update(a)
+            if not item.get("roe") and prev.get("roe"):
+                item["roe"] = prev["roe"]
+            if not item.get("debt_ratio") and prev.get("debt_ratio"):
+                item["debt_ratio"] = prev["debt_ratio"]
+            by_year[yr] = item
+
+    # 분기 합산으로 미완결 당해 누적 또는 누락 연도 보충
+    q_map: Dict[str, Dict[str, Any]] = {}
+    for q in (quarters or []):
+        yr = str(q.get("quarter_label") or q.get("date") or "")[:4]
+        if not yr.isdigit():
+            continue
+        ent = q_map.setdefault(yr, {
+            "year": yr, "count": 0, "revenue": 0.0, "operating_income": 0.0, "net_income": 0.0,
+            "total_assets": 0.0, "total_liabilities": 0.0, "total_equity": 0.0, "free_cash_flow": 0.0, "date": "",
+        })
+        ent["count"] += 1
+        ent["revenue"] += float(q.get("revenue") or 0.0)
+        ent["operating_income"] += float(q.get("operating_income") or 0.0)
+        ent["net_income"] += float(q.get("net_income") or 0.0)
+        ent["free_cash_flow"] += float(q.get("free_cash_flow") or 0.0)
+        if q.get("total_assets"): ent["total_assets"] = float(q["total_assets"])
+        if q.get("total_liabilities"): ent["total_liabilities"] = float(q["total_liabilities"])
+        if q.get("total_equity"): ent["total_equity"] = float(q["total_equity"])
+        if q.get("date", "") > ent["date"]: ent["date"] = q["date"]
+
+    for yr, e in q_map.items():
+        if yr not in by_year and (e["revenue"] != 0 or e["operating_income"] != 0):
+            rev, op_i, net_i = e["revenue"], e["operating_income"], e["net_income"]
+            eq, liab = e["total_equity"], e["total_liabilities"]
+            by_year[yr] = {
+                "year": yr,
+                "quarter_label": f"{yr} 연간" if e["count"] >= 4 else f"{yr} ({e['count']}Q누적)",
+                "date": e["date"],
+                "revenue": rev,
+                "operating_income": op_i,
+                "net_income": net_i,
+                "op_margin": round((op_i / rev) * 100, 2) if rev > 0 else 0.0,
+                "net_margin": round((net_i / rev) * 100, 2) if rev > 0 else 0.0,
+                "total_assets": e["total_assets"],
+                "total_liabilities": liab,
+                "total_equity": eq,
+                "debt_ratio": round((liab / eq) * 100, 1) if eq > 0 else 0.0,
+                "free_cash_flow": e["free_cash_flow"],
+                "roe": round((net_i / eq) * 100, 2) if eq > 0 and net_i != 0 else 0.0,
+            }
+
+    sorted_yrs = sorted(by_year.keys())
+    keep_count = max(years, 3) + (1 if sorted_yrs and "누적" in str(by_year[sorted_yrs[-1]].get("quarter_label", "")) else 0)
+    return [by_year[y] for y in sorted_yrs[-keep_count:]]
+
+
 @chart_game_bp.route("/financials", methods=["GET", "POST"])
 def get_chart_financials():
     """
@@ -1035,96 +1293,50 @@ def get_chart_financials():
     if not raw_ticker or not target_date:
         return jsonify({"status": "error", "message": "ticker and date are required"}), 400
 
-    cache_key = f"{raw_ticker}_{target_date}_{bool(dart_api_key)}_{limit}_{years}"
+    cache_key = f"v2_{raw_ticker}_{target_date}_{bool(dart_api_key)}_{limit}_{years}"
     if cache_key in _FINANCIALS_RESP_CACHE:
         return jsonify(_FINANCIALS_RESP_CACHE[cache_key])
 
     is_kr = _is_korean_ticker(raw_ticker)
     currency = "KRW" if is_kr else "USD"
-    quarters: Optional[List[Dict[str, Any]]] = None
+    quarters: List[Dict[str, Any]] = []
     val_info: Dict[str, Any] = {}
     source = "Yahoo Finance Financials"
     dart_required = False
 
-    # 1) Yahoo Finance Financials(손익·재무상태·현금흐름) 최우선 조회 (미국·한국 공통)
+    # 1) Yahoo Finance Financials(손익·재무상태·현금흐름) 최우선 조회
     yf_quarters, val_info = _fetch_yfinance_quarterly(raw_ticker, target_date, limit=limit)
-    has_valid_yf = bool(yf_quarters and any((q.get("revenue") or 0) != 0 or (q.get("operating_income") or 0) != 0 for q in yf_quarters))
-    if has_valid_yf:
+    if yf_quarters:
         quarters = yf_quarters
-        source = "Yahoo Finance Financials"
 
-    # 2) 미국 주식 폴백: SEC EDGAR
-    if not quarters and not is_kr:
-        quarters = _fetch_sec_edgar_quarterly(raw_ticker, target_date, limit=limit)
-        if quarters:
-            source = "SEC EDGAR"
+    # 2) 부족한 과거 분기(12분기 미만) 보충 병합
+    nv_split = {"annual": [], "quarters": []}
+    if len(quarters) < limit:
+        if not is_kr:
+            sec_q = _fetch_sec_edgar_quarterly(raw_ticker, target_date, limit=limit)
+            if sec_q:
+                quarters = _merge_quarters(quarters, sec_q, limit=limit)
+                if not yf_quarters:
+                    source = "SEC EDGAR"
+        else:
+            if dart_api_key:
+                dart_q = _fetch_opendart_quarterly(raw_ticker, target_date, dart_api_key, limit=limit)
+                if dart_q:
+                    quarters = _merge_quarters(quarters, dart_q, limit=limit)
+                    if not yf_quarters:
+                        source = "OpenDART"
+            if len(quarters) < limit:
+                nv_split = _fetch_naver_financials_split(raw_ticker, target_date)
+                if nv_split["quarters"]:
+                    quarters = _merge_quarters(quarters, nv_split["quarters"], limit=limit)
+                    if not yf_quarters:
+                        source = "네이버 금융 (폴백)"
 
-    # 3) 한국 중소형주 등 Yahoo Finance 누락 시 폴백: OpenDART(키 보유 시) -> 네이버 금융 재무제표
-    if not quarters and is_kr:
-        if dart_api_key:
-            quarters = _fetch_opendart_quarterly(raw_ticker, target_date, dart_api_key, limit=limit)
-            if quarters:
-                source = "OpenDART"
-        if not quarters:
-            quarters = _fetch_naver_financials_fallback(raw_ticker, target_date, limit=limit)
-            if quarters:
-                source = "네이버 금융 (폴백)"
-            elif not dart_api_key:
-                dart_required = True
-
-    # 최근 N개년 연간 실적 집계 (분기 데이터 합산 및 기말 자산/부채 반영)
-    annual_map = {}
-    for q in (quarters or []):
-        yr = str(q.get("quarter_label") or q.get("date") or "")[:4]
-        if not yr.isdigit():
-            continue
-        if yr not in annual_map:
-            annual_map[yr] = {
-                "year": yr,
-                "count": 0,
-                "revenue": 0.0,
-                "operating_income": 0.0,
-                "net_income": 0.0,
-                "total_assets": 0.0,
-                "total_liabilities": 0.0,
-                "total_equity": 0.0,
-                "date": q.get("date", ""),
-            }
-        entry = annual_map[yr]
-        entry["count"] += 1
-        entry["revenue"] += float(q.get("revenue") or 0.0)
-        entry["operating_income"] += float(q.get("operating_income") or 0.0)
-        entry["net_income"] += float(q.get("net_income") or 0.0)
-        if q.get("total_assets"):
-            entry["total_assets"] = float(q["total_assets"])
-        if q.get("total_liabilities"):
-            entry["total_liabilities"] = float(q["total_liabilities"])
-        if q.get("total_equity"):
-            entry["total_equity"] = float(q["total_equity"])
-        if q.get("date", "") > entry["date"]:
-            entry["date"] = q["date"]
-
-    annual_list = []
-    for yr in sorted(annual_map.keys())[-years:]:
-        e = annual_map[yr]
-        rev = e["revenue"]
-        op_i = e["operating_income"]
-        net_i = e["net_income"]
-        eq = e["total_equity"]
-        liab = e["total_liabilities"]
-        annual_list.append({
-            "quarter_label": f"{yr} 연간" if e["count"] >= 4 else f"{yr} ({e['count']}Q누적)",
-            "date": e["date"],
-            "revenue": rev,
-            "operating_income": op_i,
-            "net_income": net_i,
-            "op_margin": round((op_i / rev) * 100, 2) if rev > 0 else 0.0,
-            "net_margin": round((net_i / rev) * 100, 2) if rev > 0 else 0.0,
-            "total_assets": e["total_assets"],
-            "total_liabilities": liab,
-            "total_equity": eq,
-            "debt_ratio": round((liab / eq) * 100, 1) if eq > 0 else 0.0,
-        })
+    # 3) 연간 3개년 + 당해 누적 직접 수집 & 병합
+    yf_annual = _fetch_yfinance_annual(raw_ticker, target_date, years=max(years, 4))
+    if is_kr and not nv_split["annual"] and len(yf_annual) < 3:
+        nv_split = _fetch_naver_financials_split(raw_ticker, target_date)
+    annual_list = _merge_annual(yf_annual, nv_split.get("annual", []), quarters, years=max(years, 3))
 
     latest_q = quarters[-1] if quarters else {}
     valuation_summary = {

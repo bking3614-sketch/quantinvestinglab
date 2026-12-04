@@ -2889,7 +2889,7 @@
     state.lastFinKey = key;
 
     try {
-      let url = `/api/chart_game/financials?ticker=${encodeURIComponent(ticker)}&date=${encodeURIComponent(curDate)}`;
+      let url = `/api/chart_game/financials?ticker=${encodeURIComponent(ticker)}&date=${encodeURIComponent(curDate)}&years=3&limit=12`;
       if (dartApiKey) {
         url += `&dart_api_key=${encodeURIComponent(dartApiKey)}`;
       }
@@ -2963,8 +2963,13 @@
     if (dom.finChartWrap) dom.finChartWrap.style.display = 'flex';
     if (dom.finTable) dom.finTable.style.display = 'table';
 
-    renderFinancialsSvg(quarters, currency);
-    renderFinancialsTable(quarters, currency);
+    const maskedQuarters = quarters.slice(-12).map((q, idx) => {
+      if (state.gameEnded) return q;
+      const qPart = String(q.quarter_label || '').split(' ').pop() || `${(idx % 4) + 1}Q`;
+      return { ...q, quarter_label: `Q${idx + 1} (${qPart})` };
+    });
+    renderFinancialsSvg(maskedQuarters, currency);
+    renderFinancialsTable(maskedQuarters, currency);
   }
 
   function renderFinancialsSvg(quarters, currency) {

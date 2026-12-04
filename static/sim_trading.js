@@ -949,9 +949,41 @@
   function renderSimFinancialsContent(finPane, d, todayStr) {
     if (!finPane || !d) return;
     simLastFinData = d;
-    const quarters = d.quarters || [];
-    const annual = d.annual || [];
-    const list = simFinViewMode === 'annual' ? annual : quarters;
+    const qList = Array.isArray(d.quarters) ? d.quarters.slice(-12) : [];
+    let aList = Array.isArray(d.annual) ? d.annual : [];
+    if (aList.length < 3 && qList.length > 0) {
+      const byY = {};
+      aList.forEach(a => { const y = String(a.year || a.quarter_label || '').slice(0, 4); if (/^\d{4}$/.test(y)) byY[y] = a; });
+      const qAgg = {};
+      qList.forEach(q => {
+        const y = String(q.quarter_label || q.date || '').slice(0, 4);
+        if (!/^\d{4}$/.test(y) || byY[y]) return;
+        const e = qAgg[y] || (qAgg[y] = { year: y, count: 0, revenue: 0, operating_income: 0, net_income: 0, total_assets: 0, total_liabilities: 0, total_equity: 0, free_cash_flow: 0 });
+        e.count++;
+        e.revenue += Number(q.revenue || 0);
+        e.operating_income += Number(q.operating_income || 0);
+        e.net_income += Number(q.net_income || 0);
+        e.free_cash_flow += Number(q.free_cash_flow || 0);
+        if (q.total_assets) e.total_assets = Number(q.total_assets);
+        if (q.total_liabilities) e.total_liabilities = Number(q.total_liabilities);
+        if (q.total_equity) e.total_equity = Number(q.total_equity);
+      });
+      Object.keys(qAgg).forEach(y => {
+        const e = qAgg[y];
+        byY[y] = {
+          quarter_label: e.count >= 4 ? `${y} 연간` : `${y} (${e.count}Q누적)`,
+          revenue: e.revenue, operating_income: e.operating_income, net_income: e.net_income,
+          op_margin: e.revenue > 0 ? (e.operating_income / e.revenue) * 100 : 0,
+          net_margin: e.revenue > 0 ? (e.net_income / e.revenue) * 100 : 0,
+          total_assets: e.total_assets, total_liabilities: e.total_liabilities, total_equity: e.total_equity,
+          debt_ratio: e.total_equity > 0 ? (e.total_liabilities / e.total_equity) * 100 : 0,
+          free_cash_flow: e.free_cash_flow,
+          roe: e.total_equity > 0 ? (e.net_income / e.total_equity) * 100 : 0,
+        };
+      });
+      aList = Object.keys(byY).sort().map(y => byY[y]).slice(-4);
+    }
+    const list = simFinViewMode === 'annual' ? aList : qList;
     const currency = d.currency || state.currency || 'KRW';
     const isUs = currency === 'USD' || (d.source && d.source.includes('SEC'));
 
