@@ -359,6 +359,8 @@ def parse_seasonal_js() -> Tuple[Dict[str, Dict[int, Dict[str, Any]]], str]:
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=True,
         timeout=10,
     )

@@ -1,9 +1,10 @@
-name: Daily Yahoo Finance Cache Update
+name: Daily Stock Cache & Monthly Seasonal Picks Update
 
 on:
   schedule:
-    - cron: '30 22 * * 1-5' # 월~금 미국 장 마감 후 자동 실행 (한국시간 오전 7:30)
-  workflow_dispatch: # GitHub에서 수동으로 버튼 눌러 실행 가능
+    - cron: '30 22 * * 1-5' # 월~금 미국 장 마감 후 일일 주가 캐시 갱신 (한국시간 다음 날 07:30 KST)
+    - cron: '30 22 1-4 * *' # 매월 1~4일 22:30 UTC (한국시간 07:30 KST) — 주말·연휴 포함 첫 거래일 직후 전월 Open→Close 검증 보장
+  workflow_dispatch: # GitHub Actions 탭에서 수동으로 즉시 실행 가능
 
 permissions:
   contents: write
@@ -31,13 +32,18 @@ jobs:
       - name: 최신 주가 수집 및 data_cache.csv 갱신
         run: python update_data.py
 
-      - name: 계절별 추천종목 검증 및 70%+ 종목 스크리닝 갱신
+      - name: 월간 계절별 추천종목(KR/US) Open→Close 검증 및 70% 편입·탈락 갱신
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '30 22 1-4 * *'
         run: python update_seasonal_picks.py
 
-      - name: 변경된 데이터 자동 저장 (Vercel 자동 재배포 트리거)
+      - name: 변경된 데이터 자동 커밋 및 푸시 (Vercel 자동 재배포 트리거)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data_cache.csv static/seasonal_picks.js quant_cache/seasonal_verify_report.json
-          git diff --staged --quiet || git commit -m "chore: update stock cache & seasonal picks data"
-          git push
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: update stock cache & monthly seasonal picks (70%+ verification)"
+            git push
+          else
+            echo "변경된 데이터 파일이 없어 커밋을 생략합니다."
+          fi

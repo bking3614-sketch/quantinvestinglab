@@ -7483,6 +7483,7 @@ textarea:focus-visible {
 .sp-table-wrap {
   width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .sp-table {
@@ -7871,4 +7872,178 @@ textarea:focus-visible {
   background: rgba(245, 158, 11, 0.16);
   color: #fbbf24;
   border-color: rgba(245, 158, 11, 0.45);
+}
+
+/* ==========================================================================
+   폴더블 · 미니 태블릿 · 노치(Safe-Area) · 모바일 5열 테이블 반응형 최적화
+   ========================================================================== */
+body {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.top-nav,
+.strategy-sub-nav-bar,
+.playground-sub-nav-bar {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+.sp-table-head {
+  gap: 8px;
+}
+
+.sp-table-hint {
+  white-space: normal;
+  word-break: keep-all;
+  line-height: 1.35;
+}
+
+/* 언폴드(펼친 화면) & 미니 태블릿 (갤럭시 폴드8/울트라 펼침, 아이폰 듀오, 아이패드 미니: 680px ~ 1024px) */
+@media (min-width: 680px) and (max-width: 1024px) {
+  .cl-lists-grid,
+  .home-seasonal-dual-grid,
+  .stock-analysis-dual-grid,
+  .sp-tables-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 14px;
+  }
+
+  .sp-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 10px;
+  }
+
+  .sp-month-bar {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+
+  .sp-chart-wrap {
+    height: 230px;
+  }
+
+  .sp-table,
+  .home-sp-table {
+    min-width: 0 !important;
+    width: 100%;
+    font-size: 0.75rem;
+  }
+
+  .sp-table thead th,
+  .sp-table tbody td,
+  .home-sp-table thead th,
+  .home-sp-table tbody td {
+    padding: 8px 5px;
+  }
+
+  .sp-prob-track {
+    min-width: 34px;
+  }
+}
+
+/* 모바일 (640px 이하): 계절별 추천종목 5열 전체 가시성 확보 */
+@media (max-width: 640px) {
+  .sp-container {
+    padding: 14px 10px 32px;
+  }
+
+  .sp-card,
+  .sp-table-card,
+  .cl-card {
+    padding: 14px 10px;
+  }
+
+  .sp-table-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .sp-table-wrap,
+  .cl-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sp-table,
+  .home-sp-table {
+    min-width: 0 !important;
+    width: 100%;
+    font-size: 0.72rem;
+  }
+
+  .sp-table thead th,
+  .sp-table tbody td,
+  .home-sp-table thead th,
+  .home-sp-table tbody td {
+    padding: 7px 4px;
+    white-space: nowrap;
+  }
+
+  .sp-table tbody td:nth-child(2),
+  .home-sp-table tbody td:nth-child(2) {
+    white-space: normal;
+    min-width: 96px;
+  }
+
+  .sp-stock-wrap,
+  .home-sp-stock-cell {
+    gap: 4px;
+  }
+
+  .sp-industry-tag,
+  .home-sp-sector-tag {
+    font-size: 0.64rem;
+    padding: 1px 5px;
+  }
+
+  .sp-prob-wrap {
+    gap: 4px;
+    justify-content: flex-end;
+  }
+
+  .sp-prob-track {
+    min-width: 24px;
+    max-width: 36px;
+    height: 6px;
+  }
+
+  .sp-prob-text {
+    font-size: 0.7rem;
+    min-width: 26px;
+  }
+}
+
+/* 커버 디스플레이 초협소 화면 (340px ~ 412px, 갤럭시 폴드8/울트라 접힌 상태) */
+@media (max-width: 420px) {
+  .top-nav {
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .sp-header-controls {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .sp-table,
+  .home-sp-table {
+    font-size: 0.69rem;
+  }
+
+  .sp-table thead th,
+  .sp-table tbody td,
+  .home-sp-table thead th,
+  .home-sp-table tbody td {
+    padding: 6px 3px;
+  }
+
+  .sp-prob-track {
+    display: none;
+  }
+
+  .home-sp-prob-pill {
+    padding: 2px 6px;
+    font-size: 0.69rem;
+  }
 }

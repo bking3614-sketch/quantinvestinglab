@@ -231,7 +231,7 @@
       <span class="privacy-badge">개인정보 보호법 제30조 준수</span>
       <h1>My Quant Investing Labs 개인정보 처리방침</h1>
       <div class="privacy-meta">
-        <span><strong>시행일:</strong> 2026년 12월 2일</span>
+        <span><strong>시행일:</strong> 2026년 12월 4일</span>
         <span><strong>서비스명:</strong> My Quant Investing Labs</span>
         <span><strong>개인정보 보호책임자:</strong> My Quant Investing Labs 운영자</span>
         <span><strong>이메일:</strong> <a href="mailto:ahnpower@naver.com">ahnpower@naver.com</a></span>
@@ -243,7 +243,8 @@
       <p>My Quant Investing Labs(이하 "서비스")는 「개인정보 보호법」 제30조에 따라 정보주체의 개인정보를 보호하고 이와 관련한 고충을 신속하고 원활하게 처리하기 위하여 다음과 같이 개인정보 처리방침을 수립·공개합니다.</p>
       <ul>
         <li><strong>비로그인 이용 원칙:</strong> 계절성 스위칭, 영구 포트폴리오, 올웨더 포트폴리오, 동적 자산 배분, 마법공식 스크리너 및 일반 차트게임 기능은 별도의 회원가입이나 로그인 없이 이용할 수 있으며, 이 경우 개인을 식별할 수 있는 정보를 수집하지 않습니다.</li>
-        <li><strong>Google OAuth 커리어 모드:</strong> 차트게임의 커리어 기록 저장 및 랭킹 연동을 원하는 이용자에 한하여 Google OAuth 로그인을 제공합니다.</li>
+        <li><strong>Google OAuth 로그인 및 클라우드 동기화:</strong> 포트폴리오·관심종목·모의투자·차트게임 커리어 기록의 클라우드 동기화 및 랭킹 연동을 원하는 이용자에 한하여 Google OAuth 로그인을 제공합니다.</li>
+        <li><strong>실시간 시세 조회 및 PWA 캐시:</strong> Yahoo Finance·네이버 증권 실시간 시세·재무·계절성 데이터 조회는 개인정보를 포함하지 않는 공개 시장 데이터 요청으로 처리되며, PWA(모바일 앱) 빠른 로딩을 위해 정적 리소스를 기기 로컬 캐시에 저장합니다.</li>
         <li><strong>AI API 키(BYOK) 브라우저 격리 저장:</strong> 이용자가 AI 애널리스트 기능 사용을 위해 직접 입력하는 Gemini, OpenAI, Anthropic API 키는 이용자 기기의 브라우저 <code>localStorage</code>에만 저장되며, 서비스 백엔드 서버 데이터베이스에는 일절 저장하지 않습니다.</li>
       </ul>
     </section>
@@ -267,9 +268,14 @@
               <td>Google OAuth 2.0 인증 동의 시 Supabase Auth를 통해 수집</td>
             </tr>
             <tr>
-              <td>차트게임 커리어 기록 (선택)</td>
-              <td>누적 자산, 승률, 평균 수익률, 손익비, 게임 플레이 로그</td>
-              <td>로그인 상태에서 차트게임 진행 시 자동 생성·저장</td>
+              <td>포트폴리오·관심종목·커리어 기록 (선택)</td>
+              <td>저장된 포트폴리오, 관심종목, 모의투자·차트게임 누적 자산·승률·플레이 로그</td>
+              <td>로그인 상태에서 포트폴리오 동기화·차트게임·모의 시뮬레이션 이용 시 자동 생성·저장</td>
+            </tr>
+            <tr>
+              <td>AI 퀀트 어시스턴트 대화 (선택)</td>
+              <td>사용자가 입력한 투자 질문 및 백테스트 컨텍스트(서버 영구 미저장)</td>
+              <td>AI 퀀트 챗봇 질의 시 실시간 응답 생성을 위해 일시 처리</td>
             </tr>
             <tr>
               <td>접속 및 보안 로그 (자동)</td>
@@ -299,7 +305,7 @@
       <ul>
         <li><strong>회원 정보 및 커리어 기록:</strong> 회원 탈퇴 요청 시 지체 없이 복구 불가능한 방법으로 영구 삭제합니다.</li>
         <li><strong>접속 및 보안 로그:</strong> 서비스 보안 및 장애 대응 목적 달성 후 최대 3개월 이내에 자동 삭제합니다.</li>
-        <li><strong>브라우저 저장 정보(localStorage):</strong> AI API 키, 전략 프리셋 등 브라우저에 저장된 데이터는 이용자가 브라우저 설정 또는 앱 내 초기화·삭제를 통해 즉시 파기할 수 있습니다.</li>
+        <li><strong>브라우저 및 PWA 로컬 캐시 저장 정보:</strong> AI API 키, 전략 프리셋, PWA 오프라인·정적 캐시 데이터는 이용자 기기 내(<code>localStorage</code>/Cache Storage)에만 보관되며, 브라우저 설정 또는 앱 데이터 삭제로 즉시 파기할 수 있습니다.</li>
       </ul>
     </section>
 
@@ -383,7 +389,7 @@
 
     <section class="privacy-article">
       <h2>제11조 (개인정보 처리방침의 변경)</h2>
-      <p>본 개인정보 처리방침은 <strong>2026년 12월 2일</strong>부터 시행됩니다. 법령·정책 또는 서비스 변경에 따라 내용이 추가·삭제·수정되는 경우에는 변경 사항 시행일 최소 <strong>7일 전</strong>에 서비스 내 공지사항 또는 본 페이지를 통해 고지합니다.</p>
+      <p>본 개인정보 처리방침은 <strong>2026년 12월 4일</strong>부터 시행됩니다. 법령·정책 또는 서비스 변경에 따라 내용이 추가·삭제·수정되는 경우에는 변경 사항 시행일 최소 <strong>7일 전</strong>에 서비스 내 공지사항 또는 본 페이지를 통해 고지합니다.</p>
     </section>
 
     <footer class="privacy-footer">

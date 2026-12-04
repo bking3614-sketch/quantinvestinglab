@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>My Quant Investing Labs | Quant Alpha Terminal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261204_foldable">
   <link rel="stylesheet" href="custom_quant.css">
   <link rel="stylesheet" href="chart_game.css">
   <link rel="stylesheet" href="ai_chat.css">
@@ -4104,7 +4104,7 @@
           <span class="info-badge">개인정보 보호법 제30조 준수</span>
           <h1>My Quant Investing Labs 개인정보 처리방침</h1>
           <div class="info-meta">
-            <span><strong>시행일:</strong> 2026년 12월 2일</span>
+            <span><strong>시행일:</strong> 2026년 12월 4일</span>
             <span><strong>서비스명:</strong> My Quant Investing Labs</span>
             <span><strong>개인정보 보호책임자:</strong> My Quant Investing Labs 운영자</span>
             <span><strong>이메일:</strong> <a href="mailto:ahnpower@naver.com">ahnpower@naver.com</a></span>
@@ -4256,7 +4256,7 @@
 
         <section class="info-article">
           <h2>제11조 (개인정보 처리방침의 변경)</h2>
-          <p>본 개인정보 처리방침은 <strong>2026년 12월 2일</strong>부터 시행됩니다. 법령·정책 또는 서비스 변경에 따라 내용이 추가·삭제·수정되는 경우에는 변경 사항 시행일 최소 <strong>7일 전</strong>에 서비스 내 공지사항 또는 본 페이지를 통해 고지합니다.</p>
+          <p>본 개인정보 처리방침은 <strong>2026년 12월 4일</strong>부터 시행됩니다. 법령·정책 또는 서비스 변경에 따라 내용이 추가·삭제·수정되는 경우에는 변경 사항 시행일 최소 <strong>7일 전</strong>에 서비스 내 공지사항 또는 본 페이지를 통해 고지합니다.</p>
         </section>
       </div>
     </div>
@@ -4279,51 +4279,61 @@
 
         <div class="info-sitemap-grid">
           <section class="info-article">
-            <h2>메인 &amp; 놀이터</h2>
+            <h2>HOME (대시보드)</h2>
             <ul class="info-sitemap-list">
               <li>
-                <button type="button" class="info-jump-link" data-jump-tab="checklist">HOME (투자 체크리스트 &amp; 종목 분석)</button>
-                <span class="info-sitemap-desc">공포·탐욕 지수, RSI, 매수·매도 시그널 및 국내·미국 개별 종목 분석</span>
-              </li>
-              <li>
-                <button type="button" class="info-jump-link" data-jump-tab="chartgame">차트게임 (Chart Training Center)</button>
-                <span class="info-sitemap-desc">실제 과거 주가 캔들 기반 모의 트레이딩, 재무·뉴스 패널, 커리어 랭킹</span>
-              </li>
-              <li>
-                <button type="button" class="info-jump-link" data-jump-tab="simtrading">모의 시뮬레이션 (HTS 트레이딩)</button>
-                <span class="info-sitemap-desc">국내·미국 실시간 차트 기반 원화 통합 예수금 모의 매매</span>
+                <button type="button" class="info-jump-link" data-jump-tab="checklist">투자 체크리스트 &amp; 시장 지표</button>
+                <span class="info-sitemap-desc">공포·탐욕 지수, RSI, 매수·매도 체크리스트, 이번 달 한국·미국 계절성 상승 확률 상위 종목, 국내·해외 펀더멘털 &amp; 수급 분석</span>
               </li>
             </ul>
           </section>
 
           <section class="info-article">
-            <h2>퀀트 실험실</h2>
+            <h2>놀이터 / AI 도구</h2>
             <ul class="info-sitemap-list">
               <li>
-                <button type="button" class="info-jump-link" data-jump-tab="seasonality">My Quant Investing Labs (계절성 스위칭)</button>
+                <button type="button" class="info-jump-link" data-jump-tab="chartgame">차트게임 (Chart Training Center)</button>
+                <span class="info-sitemap-desc">실제 과거 주가 캔들 기반 모의 트레이딩, 재무·뉴스 패널, 커리어 랭킹</span>
+              </li>
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="simtrading">모의 시뮬레이션 트레이딩</button>
+                <span class="info-sitemap-desc">국내·미국 실시간 차트 기반 원화 통합 예수금 모의 매매</span>
+              </li>
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="checklist">AI 퀀트 챗봇 어시스턴트</button>
+                <span class="info-sitemap-desc">BYOK 기반 실시간 시장·종목·포트폴리오 질의응답 및 전략 브리핑</span>
+              </li>
+            </ul>
+          </section>
+
+          <section class="info-article">
+            <h2>실험실 (Quant Lab)</h2>
+            <ul class="info-sitemap-list">
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="seasonality">퀀트 백테스트 실험실 (계절성 스위칭)</button>
                 <span class="info-sitemap-desc">레버리지 ETF 계절성 스위칭 및 정기 리밸런싱 백테스트</span>
               </li>
               <li>
-                <button type="button" class="info-jump-link" data-jump-tab="permanent">영구 포트폴리오 (Harry Browne)</button>
-                <span class="info-sitemap-desc">SPY · TLT · GLD · BIL 1970년대~현재 장기 위기 방어 검증</span>
-              </li>
-              <li>
-                <button type="button" class="info-jump-link" data-jump-tab="allweather">올웨더 포트폴리오 (Ray Dalio)</button>
-                <span class="info-sitemap-desc">사계절 리스크 패리티 5대 자산 배분 시뮬레이션</span>
+                <button type="button" class="info-jump-link" data-jump-tab="permanent">영구 포트폴리오 · 올웨더 포트폴리오 (Ray Dalio)</button>
+                <span class="info-sitemap-desc">1970년대~현재 장기 위기 방어 검증 및 사계절 리스크 패리티 5대 자산 배분</span>
               </li>
               <li>
                 <button type="button" class="info-jump-link" data-jump-tab="dynamic">동적 자산 배분 (Dynamic)</button>
                 <span class="info-sitemap-desc">BAA · HAA · LAA · RAA · GTAA · GEM 라이브 시그널 및 백테스트</span>
               </li>
               <li>
-                <button type="button" class="info-jump-link" data-jump-tab="customquant">마법공식 (Custom Quant)</button>
+                <button type="button" class="info-jump-link" data-jump-tab="customquant">마법공식 (한국·미국·홍콩·일본) &amp; 사용자 정의 퀀트 (Custom Quant)</button>
                 <span class="info-sitemap-desc">원클릭 추천 프리셋, 다중 팩터 스크리닝, 과최적화 검증 및 백테스트</span>
+              </li>
+              <li>
+                <button type="button" class="info-jump-link" data-jump-tab="seasonalpicks">계절별 추천종목 (한국·미국 1~12월 시즈널리티 &amp; 70%+ 스크리닝)</button>
+                <span class="info-sitemap-desc">코스피·S&amp;P 500 28년 월별 통계 및 월말 Open→Close 기준 70%+ 자동 편입·탈락</span>
               </li>
             </ul>
           </section>
 
           <section class="info-article">
-            <h2>지원 및 정책</h2>
+            <h2>정책 및 안내</h2>
             <ul class="info-sitemap-list">
               <li>
                 <button type="button" class="info-jump-link" data-jump-tab="privacy">개인정보 처리방침</button>
@@ -4429,6 +4439,16 @@
                 <p class="info-ref-desc">펀더멘털 분석과 추세추종 돌파 매매를 결합한 테크노펀더멘털리스트의 리스크 관리 및 손익비 극대화 전략</p>
               </div>
               <a href="https://www.yes24.com/product/goods/145124304" target="_blank" rel="noopener noreferrer" class="info-ref-link-btn book">YES24 도서 정보 보기 ↗</a>
+            </article>
+
+            <article class="info-ref-card">
+              <div>
+                <span class="info-ref-badge">실전 투자 · 매매일지 &amp; 퀀트 전략</span>
+                <h3>투자 고수들의 매매일지, 적자생존 2027</h3>
+                <p class="info-ref-meta">박세익, 조재완 저 · 21세기북스 (2026년 11월 출간)</p>
+                <p class="info-ref-desc">33년 실전 투자 내공을 담은 박세익 대표와 체슬리 퀀트 포트폴리오 매니저 조재완이 함께 정리한 2027년 대비 실전 투자 지침서. '적고, 분석하고, 적응하는 자가 살아남는다'는 철학 아래 종목 선별 기준, 매수·매도 판단 근거의 기록과 복기 시스템을 다룹니다.</p>
+              </div>
+              <a href="http://product.kyobobook.co.kr/detail/S000221806243" target="_blank" rel="noopener noreferrer" class="info-ref-link-btn book">교보문고 도서 상세 보기 ↗</a>
             </article>
           </div>
         </section>
@@ -4710,10 +4730,10 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
   <script src="ai_chat.js"></script>
-  <script src="app.js?v=20261204_home_seasonal"></script>
+  <script src="app.js?v=20261204_foldable"></script>
   <script src="custom_quant.js"></script>
   <script src="chart_game.js"></script>
-  <script src="seasonal_picks.js?v=20261204_home_seasonal"></script>
+  <script src="seasonal_picks.js?v=20261204_foldable"></script>
   <script src="sim_trading.js"></script>
   <!-- 커스텀 컬러 피커 팝오버 (전역 공용) -->
   <div id="cgColorPickerOverlay"></div>
