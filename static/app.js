@@ -3891,6 +3891,74 @@ async function pollStatusUntilReady(maxAttempts = 30) {
   }
 
   const CL_MANUAL_KEY = 'mq_checklist_manual_v1';
+  const CL_TICKER_PREFS_KEY = 'mq_checklist_selected_tickers_v1';
+  const CL_SELECTABLE_POOL = [
+    { value: 'SPY', label: 'SPY' },
+    { value: 'QQQ', label: 'QQQ' },
+    { value: 'SOXX', label: 'SOXX' },
+    { value: '^KS11', label: 'KOSPI (^KS11)' },
+    { value: '^KQ11', label: 'KOSDAQ (^KQ11)' },
+  ];
+  const DEFAULT_CL_TICKER_PREFS = {
+    buyBulk: 'QQQ',
+    sellBulk: 'SOXX',
+    items: {
+      buy_rsi: 'QQQ',
+      buy_soxx_ma20: 'SOXX',
+      buy_200dw: 'QQQ',
+      sell_rsi_cross: 'SOXX',
+      sell_ma20_over: 'SOXX',
+      sell_macd_dc: 'SOXX',
+    },
+  };
+
+  function loadChecklistTickerPrefs() {
+    const validSet = new Set(CL_SELECTABLE_POOL.map(o => o.value));
+    const base = {
+      buyBulk: DEFAULT_CL_TICKER_PREFS.buyBulk,
+      sellBulk: DEFAULT_CL_TICKER_PREFS.sellBulk,
+      items: { ...DEFAULT_CL_TICKER_PREFS.items },
+    };
+    try {
+      const raw = localStorage.getItem(CL_TICKER_PREFS_KEY);
+      if (!raw) return base;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (validSet.has(parsed.buyBulk)) base.buyBulk = parsed.buyBulk;
+        if (validSet.has(parsed.sellBulk)) base.sellBulk = parsed.sellBulk;
+        if (parsed.items && typeof parsed.items === 'object') {
+          Object.keys(base.items).forEach(k => {
+            if (validSet.has(parsed.items[k])) base.items[k] = parsed.items[k];
+          });
+        }
+      }
+    } catch (e) {}
+    return base;
+  }
+
+  function saveChecklistTickerPrefs(prefs) {
+    try {
+      localStorage.setItem(CL_TICKER_PREFS_KEY, JSON.stringify(prefs || DEFAULT_CL_TICKER_PREFS));
+    } catch (e) {}
+  }
+
+  function formatChecklistTickerLabel(tk) {
+    if (tk === '^KS11') return 'KOSPI';
+    if (tk === '^KQ11') return 'KOSDAQ';
+    return tk;
+  }
+
+  function syncChecklistBulkDropdowns(prefs) {
+    const buySel = document.getElementById('clBuyBulkTicker');
+    const sellSel = document.getElementById('clSellBulkTicker');
+    if (buySel && prefs.buyBulk) buySel.value = prefs.buyBulk;
+    if (sellSel && prefs.sellBulk) sellSel.value = prefs.sellBulk;
+  }
+
+  // 페이지 진입 즉시 저장된 선택 종목 복원 (FOUC 방지)
+  document.addEventListener('DOMContentLoaded', () => {
+    syncChecklistBulkDropdowns(loadChecklistTickerPrefs());
+  });
 
   function loadManualChecklistState() {
     try {
@@ -3906,7 +3974,22 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     } catch (e) {}
   }
 
-  function renderChecklistRows(tbody, items, onManualChange) {
+  function applyTickerOverride(item, tickerPrefs, tickerMetrics) {
+    if (!item || !item.selectable || !item.id) return item;
+    const chosenTk = (tickerPrefs.items && tickerPrefs.items[item.id]) || item.default_ticker || 'QQQ';
+    const mData = tickerMetrics && tickerMetrics[chosenTk] && tickerMetrics[chosenTk][item.id];
+    const baseTitle = item.base_title || item.title;
+    return {
+      ...item,
+      selectedTicker: chosenTk,
+      title: `${formatChecklistTickerLabel(chosenTk)} ${baseTitle}`,
+      baseTitle,
+      met: mData ? !!mData.met : !!item.met,
+      current: mData ? mData.current : item.current,
+    };
+  }
+
+  function renderChecklistRows(tbody, items, onManualChange, onTickerChange) {
     if (!tbody) return;
     if (!Array.isArray(items) || items.length === 0) {
       tbody.innerHTML = '<tr><td colspan="4" class="cl-empty-cell">체크리스트 데이터가 없습니다.</td></tr>';
@@ -3930,10 +4013,23 @@ async function pollStatusUntilReady(maxAttempts = 30) {
           </span>
         `;
 
+      let condHtml = item.title;
+      if (item.selectable) {
+        const optsHtml = CL_SELECTABLE_POOL.map(opt =>
+          `<option value="${opt.value}" ${opt.value === item.selectedTicker ? 'selected' : ''}>${opt.label}</option>`
+        ).join('');
+        condHtml = `
+          <span class="cl-cond-wrap">
+            <select class="cl-ticker-select cl-row-ticker-select" data-item-id="${item.id}" aria-label="${item.baseTitle || item.title} 기준 종목">${optsHtml}</select>
+            <span>${item.baseTitle || item.title}</span>
+          </span>
+        `;
+      }
+
       return `
         <tr>
           <td>${lightCell}</td>
-          <td style="font-weight: 600;">${item.title}</td>
+          <td style="font-weight: 600;">${condHtml}</td>
           <td style="color: #94a3b8; font-size: 0.75rem;">${item.rule}</td>
           <td style="font-family: var(--font-mono); font-size: 0.76rem;">${item.current}</td>
         </tr>
@@ -3949,12 +4045,24 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         if (typeof onManualChange === 'function') onManualChange();
       });
     });
+
+    tbody.querySelectorAll('.cl-row-ticker-select').forEach(sel => {
+      sel.addEventListener('change', () => {
+        const itemId = sel.getAttribute('data-item-id');
+        if (itemId && typeof onTickerChange === 'function') {
+          onTickerChange(itemId, sel.value);
+        }
+      });
+    });
   }
 
   function renderChecklistTables(res) {
     const manual = loadManualChecklistState();
+    const tickerPrefs = loadChecklistTickerPrefs();
+    const tickerMetrics = (res && res.ticker_metrics) || {};
+    syncChecklistBulkDropdowns(tickerPrefs);
 
-    const buyBase = (res.buy_checklist || []).slice();
+    const buyBase = (res.buy_checklist || []).map(it => applyTickerOverride(it, tickerPrefs, tickerMetrics));
     const buyManualChecked = !!manual.buy_ants_dry;
     buyBase.push({
       manualKey: 'buy_ants_dry',
@@ -3964,7 +4072,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       current: buyManualChecked ? '체크됨' : '미체크'
     });
 
-    const sellBase = (res.sell_checklist || []).slice();
+    const sellBase = (res.sell_checklist || []).map(it => applyTickerOverride(it, tickerPrefs, tickerMetrics));
     const sellManualChecked = !!manual.sell_this_time_diff;
     sellBase.push({
       manualKey: 'sell_this_time_diff',
@@ -3992,8 +4100,45 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     }
 
     const rerender = () => renderChecklistTables(res);
-    renderChecklistRows(document.getElementById('clBuyTableBody'), buyBase, rerender);
-    renderChecklistRows(document.getElementById('clSellTableBody'), sellBase, rerender);
+    const onRowTickerChange = (itemId, newTk) => {
+      const p = loadChecklistTickerPrefs();
+      p.items[itemId] = newTk;
+      saveChecklistTickerPrefs(p);
+      renderChecklistTables(res);
+    };
+
+    const buyBulkSel = document.getElementById('clBuyBulkTicker');
+    if (buyBulkSel && !buyBulkSel.dataset.bound) {
+      buyBulkSel.dataset.bound = '1';
+      buyBulkSel.addEventListener('change', () => {
+        const val = buyBulkSel.value;
+        const p = loadChecklistTickerPrefs();
+        p.buyBulk = val;
+        p.items.buy_rsi = val;
+        p.items.buy_soxx_ma20 = val;
+        p.items.buy_200dw = val;
+        saveChecklistTickerPrefs(p);
+        renderChecklistTables(res);
+      });
+    }
+
+    const sellBulkSel = document.getElementById('clSellBulkTicker');
+    if (sellBulkSel && !sellBulkSel.dataset.bound) {
+      sellBulkSel.dataset.bound = '1';
+      sellBulkSel.addEventListener('change', () => {
+        const val = sellBulkSel.value;
+        const p = loadChecklistTickerPrefs();
+        p.sellBulk = val;
+        p.items.sell_rsi_cross = val;
+        p.items.sell_ma20_over = val;
+        p.items.sell_macd_dc = val;
+        saveChecklistTickerPrefs(p);
+        renderChecklistTables(res);
+      });
+    }
+
+    renderChecklistRows(document.getElementById('clBuyTableBody'), buyBase, rerender, onRowTickerChange);
+    renderChecklistRows(document.getElementById('clSellTableBody'), sellBase, rerender, onRowTickerChange);
   }
 
   // ════════════════════════════════════════════════════════════

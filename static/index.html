@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-  <link rel="stylesheet" href="style.css?v=20261204_fin_12q">
+  <link rel="stylesheet" href="style.css?v=20261204_checklist_tickers">
   <link rel="stylesheet" href="custom_quant.css">
   <link rel="stylesheet" href="chart_game.css">
   <link rel="stylesheet" href="ai_chat.css">
@@ -3968,9 +3968,18 @@
           <div class="cl-card-header">
             <div class="cl-card-title">
               <i class="fa-solid fa-circle-arrow-down" style="color: #34d399;"></i>
-              <span>매수 체크리스트 (6개 기준)</span>
+              <span>매수 체크리스트</span>
             </div>
-            <span class="cl-signal-badge tier-0" id="clBuyBadge">0/6 대기</span>
+            <div class="cl-header-actions">
+              <select id="clBuyBulkTicker" class="cl-ticker-select cl-bulk-select" aria-label="매수 체크리스트 기준 종목 일괄 선택" title="매수 체크리스트 기준 종목 일괄 변경">
+                <option value="SPY">SPY</option>
+                <option value="QQQ" selected>QQQ</option>
+                <option value="SOXX">SOXX</option>
+                <option value="^KS11">KOSPI (^KS11)</option>
+                <option value="^KQ11">KOSDAQ (^KQ11)</option>
+              </select>
+              <span class="cl-signal-badge tier-0" id="clBuyBadge">0/9 대기</span>
+            </div>
           </div>
           <div class="cl-table-wrap">
             <table class="cl-table cl-checklist-table">
@@ -3993,9 +4002,18 @@
           <div class="cl-card-header">
             <div class="cl-card-title">
               <i class="fa-solid fa-circle-arrow-up" style="color: #f87171;"></i>
-              <span>매도 체크리스트 (5개 기준)</span>
+              <span>매도 체크리스트</span>
             </div>
-            <span class="cl-signal-badge tier-0" id="clSellBadge">0/5 대기</span>
+            <div class="cl-header-actions">
+              <select id="clSellBulkTicker" class="cl-ticker-select cl-bulk-select" aria-label="매도 체크리스트 기준 종목 일괄 선택" title="매도 체크리스트 기준 종목 일괄 변경">
+                <option value="SPY">SPY</option>
+                <option value="QQQ">QQQ</option>
+                <option value="SOXX" selected>SOXX</option>
+                <option value="^KS11">KOSPI (^KS11)</option>
+                <option value="^KQ11">KOSDAQ (^KQ11)</option>
+              </select>
+              <span class="cl-signal-badge tier-0" id="clSellBadge">0/7 대기</span>
+            </div>
           </div>
           <div class="cl-table-wrap">
             <table class="cl-table cl-checklist-table">
@@ -4871,7 +4889,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
   <script src="ai_chat.js"></script>
-  <script src="app.js?v=20261204_seasonality_v2"></script>
+  <script src="app.js?v=20261204_checklist_tickers"></script>
   <script src="custom_quant.js"></script>
   <script src="chart_game.js?v=20261204_fin_12q"></script>
   <script src="seasonal_picks.js?v=20261204_kr_seasonality_fix"></script>

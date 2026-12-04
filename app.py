@@ -2938,18 +2938,127 @@ def _fetch_kr_pbr_metrics() -> tuple[float | None, float | None]:
 
     return kospi_pbr, sec_pbr
 
+def _fetch_naver_index_close_series(naver_symbol: str) -> pd.Series:
+    """네이버 금융 지수 일봉 폴백 (KOSPI / KOSDAQ)"""
+    import requests as _req, xml.etree.ElementTree as ET
+    try:
+        url = f"https://fchart.stock.naver.com/sise.nhn?symbol={naver_symbol}&timeframe=day&count=1500&requestType=0"
+        r = _req.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=7)
+        if r.status_code == 200 and "<item" in r.text:
+            root = ET.fromstring(r.text)
+            pts = {}
+            for it in root.findall(".//item"):
+                p = it.get("data", "").split("|")
+                if len(p) >= 5 and len(p[0].strip()) == 8 and float(p[4] or 0) > 0:
+                    pts[pd.to_datetime(p[0].strip(), format="%Y%m%d")] = float(p[4])
+            if pts:
+                return pd.Series(pts).sort_index()
+    except Exception:
+        pass
+    return pd.Series(dtype=float)
+
+
+def _compute_ticker_checklist_metrics(series: pd.Series, ticker_sym: str) -> dict:
+    """개별 기준 종목(SPY, QQQ, SOXX, ^KS11, ^KQ11)의 매수/매도 기술적 지표 일괄 계산"""
+    is_kr_idx = ticker_sym in ("^KS11", "^KQ11")
+    unit = "pt" if is_kr_idx else "$"
+
+    def _fmt_px(v):
+        if v is None:
+            return "N/A"
+        return f"{v:,.2f}{unit}" if is_kr_idx else f"${v:,.2f}"
+
+    out = {
+        "ticker": ticker_sym,
+        "unit": unit,
+        "curr": None,
+        "buy_rsi": {"met": False, "current": "N/A"},
+        "buy_soxx_ma20": {"met": False, "current": "N/A"},
+        "buy_200dw": {"met": False, "current": "N/A"},
+        "sell_rsi_cross": {"met": False, "current": "N/A"},
+        "sell_ma20_over": {"met": False, "current": "N/A"},
+        "sell_macd_dc": {"met": False, "current": "N/A"},
+    }
+
+    if series is None or len(series) < 30:
+        return out
+
+    s = pd.to_numeric(series, errors="coerce").dropna()
+    if len(s) < 30:
+        return out
+
+    curr = round(float(s.iloc[-1]), 2)
+    out["curr"] = curr
+
+    rsi_s = _calc_rsi_series(s, 14)
+    rsi = round(float(rsi_s.iloc[-1]), 2) if not rsi_s.empty else None
+    rsi_5d_peak = round(float(rsi_s.iloc[-6:-1].max()), 2) if len(rsi_s) >= 6 else None
+
+    sma20 = round(float(s.tail(20).mean()), 2)
+    sma20_disp = round(((curr / sma20) - 1.0) * 100.0, 2) if sma20 > 0 else None
+
+    sma200d = round(float(s.tail(200).mean()), 2) if len(s) >= 200 else round(float(s.mean()), 2)
+    weekly_s = s.resample("W-FRI").last().dropna()
+    if len(weekly_s) >= 200:
+        sma200w = round(float(weekly_s.tail(200).mean()), 2)
+    elif not weekly_s.empty:
+        sma200w = round(float(weekly_s.mean()), 2)
+    else:
+        sma200w = None
+
+    ema12 = s.ewm(span=12, adjust=False).mean()
+    ema26 = s.ewm(span=26, adjust=False).mean()
+    macd_line = ema12 - ema26
+    sig_line = macd_line.ewm(span=9, adjust=False).mean()
+    macd_curr = round(float(macd_line.iloc[-1]), 3)
+    macd_sig_curr = round(float(sig_line.iloc[-1]), 3)
+    macd_dead_cross = bool(
+        len(macd_line) >= 2
+        and (macd_line.iloc[-2] >= sig_line.iloc[-2])
+        and (macd_line.iloc[-1] < sig_line.iloc[-1])
+    )
+
+    out["buy_rsi"] = {
+        "met": bool(rsi is not None and rsi <= 30.0),
+        "current": f"{rsi}" if rsi is not None else "N/A",
+    }
+    out["buy_soxx_ma20"] = {
+        "met": bool(sma20 > 0 and curr <= (sma20 * 0.85)),
+        "current": f"{_fmt_px(curr)} (이격 {sma20_disp:+.2f}%)" if sma20_disp is not None else "N/A",
+    }
+    out["buy_200dw"] = {
+        "met": bool(sma200d is not None and sma200w is not None and curr < sma200d and curr < sma200w),
+        "current": f"{_fmt_px(curr)} (200D {_fmt_px(sma200d)} / 200W {_fmt_px(sma200w)})" if sma200w is not None else "N/A",
+    }
+    out["sell_rsi_cross"] = {
+        "met": bool(rsi is not None and rsi_5d_peak is not None and rsi_5d_peak > 70.0 and rsi <= 70.0),
+        "current": f"현재 {rsi} (5일 최고 {rsi_5d_peak})" if rsi is not None and rsi_5d_peak is not None else "N/A",
+    }
+    out["sell_ma20_over"] = {
+        "met": bool(sma20 > 0 and curr >= (sma20 * 1.15)),
+        "current": f"{_fmt_px(curr)} (이격 {sma20_disp:+.2f}%)" if sma20_disp is not None else "N/A",
+    }
+    out["sell_macd_dc"] = {
+        "met": bool(macd_dead_cross),
+        "current": f"MACD {macd_curr} / Sig {macd_sig_curr}",
+    }
+    return out
+
+
 @app.route('/api/checklist_signals', methods=['GET'])
 def api_checklist_signals():
-    """CNN Fear & Greed + yfinance 기반 매수 6개 / 매도 5개 체크리스트 신호 산출"""
-    target_ticker = str(request.args.get("ticker", "SOXL")).strip().upper()
-    if target_ticker not in {"SOXL", "TQQQ", "QQQ", "SOXX", "^GSPC"}:
-        target_ticker = "SOXL"
+    """CNN Fear & Greed + yfinance/네이버 기반 매수·매도 체크리스트 (5대 기준 종목 SPY/QQQ/SOXX/^KS11/^KQ11 동시 산출)"""
+    target_ticker = str(request.args.get("ticker", "QQQ")).strip().upper()
+    pool = ["SPY", "QQQ", "SOXX", "^KS11", "^KQ11"]
+    if target_ticker not in pool:
+        target_ticker = "QQQ"
 
     fg_data = _fetch_cnn_fear_greed()
     fg_score = fg_data.get("score")
     kospi_pbr, sec_pbr = _fetch_kr_pbr_metrics()
 
-    tickers = ["^VIX", "^GSPC", "SOXX", "SOXL", "TQQQ", "QQQ"]
+    tickers = ["^VIX", "^GSPC"] + pool
+    raw_df = pd.DataFrame()
     try:
         raw_df = yf.download(
             tickers=tickers,
@@ -2960,13 +3069,27 @@ def api_checklist_signals():
             progress=False,
             threads=True
         )
-    except Exception as e:
-        return jsonify({"status": "error", "message": f"Yahoo Finance 데이터 조회 실패: {e}"}), 500
+    except Exception:
+        raw_df = pd.DataFrame()
 
     vix_s = _extract_close_series(raw_df, "^VIX")
     gspc_s = _extract_close_series(raw_df, "^GSPC")
-    soxx_s = _extract_close_series(raw_df, "SOXX")
-    target_s = _extract_close_series(raw_df, target_ticker)
+
+    # 5대 기준 종목 시계열 추출 (^KS11/^KQ11 누락 시 네이버 금융 지수 일봉 폴백)
+    series_map = {}
+    for tk in pool:
+        s_tk = _extract_close_series(raw_df, tk)
+        if (s_tk is None or len(s_tk) < 200) and tk == "^KS11":
+            nv_s = _fetch_naver_index_close_series("KOSPI")
+            if len(nv_s) >= len(s_tk):
+                s_tk = nv_s
+        elif (s_tk is None or len(s_tk) < 200) and tk == "^KQ11":
+            nv_s = _fetch_naver_index_close_series("KOSDAQ")
+            if len(nv_s) >= len(s_tk):
+                s_tk = nv_s
+        series_map[tk] = s_tk
+
+    ticker_metrics = {tk: _compute_ticker_checklist_metrics(series_map[tk], tk) for tk in pool}
 
     vix_90d = []
     vix_curr = None
@@ -2996,60 +3119,8 @@ def api_checklist_signals():
         if gspc_prev > 0:
             gspc_daily_ret = round(((gspc_curr / gspc_prev) - 1.0) * 100.0, 2)
 
-    soxx_curr = None
-    soxx_sma20 = None
-    soxx_disparity = None
-    soxx_cond_met = False
-    if len(soxx_s) >= 20:
-        soxx_curr = round(float(soxx_s.iloc[-1]), 2)
-        soxx_sma20 = round(float(soxx_s.tail(20).mean()), 2)
-        if soxx_sma20 > 0:
-            soxx_disparity = round(((soxx_curr / soxx_sma20) - 1.0) * 100.0, 2)
-            soxx_cond_met = soxx_curr <= (soxx_sma20 * 0.85)
-
-    target_curr = None
-    target_rsi = None
-    target_rsi_5d_peak = None
-    target_sma20 = None
-    target_sma20_disp = None
-    target_sma200d = None
-    target_sma200w = None
-    macd_curr = None
-    macd_sig_curr = None
-    macd_dead_cross = False
-
-    if len(target_s) >= 30:
-        target_curr = round(float(target_s.iloc[-1]), 2)
-        rsi_s = _calc_rsi_series(target_s, 14)
-        target_rsi = round(float(rsi_s.iloc[-1]), 2)
-        if len(rsi_s) >= 6:
-            target_rsi_5d_peak = round(float(rsi_s.iloc[-6:-1].max()), 2)
-
-        target_sma20 = round(float(target_s.tail(20).mean()), 2)
-        if target_sma20 > 0:
-            target_sma20_disp = round(((target_curr / target_sma20) - 1.0) * 100.0, 2)
-
-        if len(target_s) >= 200:
-            target_sma200d = round(float(target_s.tail(200).mean()), 2)
-        else:
-            target_sma200d = round(float(target_s.mean()), 2)
-
-        weekly_s = target_s.resample("W-FRI").last().dropna()
-        if len(weekly_s) >= 200:
-            target_sma200w = round(float(weekly_s.tail(200).mean()), 2)
-        elif not weekly_s.empty:
-            target_sma200w = round(float(weekly_s.mean()), 2)
-
-        ema12 = target_s.ewm(span=12, adjust=False).mean()
-        ema26 = target_s.ewm(span=26, adjust=False).mean()
-        macd_line = ema12 - ema26
-        sig_line = macd_line.ewm(span=9, adjust=False).mean()
-        macd_curr = round(float(macd_line.iloc[-1]), 3)
-        macd_sig_curr = round(float(sig_line.iloc[-1]), 3)
-        if len(macd_line) >= 2:
-            macd_dead_cross = bool(
-                (macd_line.iloc[-2] >= sig_line.iloc[-2]) and (macd_line.iloc[-1] < sig_line.iloc[-1])
-            )
+    m_qqq = ticker_metrics["QQQ"]
+    m_soxx = ticker_metrics["SOXX"]
 
     buy_checklist = [
         {
@@ -3068,10 +3139,13 @@ def api_checklist_signals():
         },
         {
             "id": "buy_rsi",
-            "title": f"{target_ticker} RSI(14) 과매도",
+            "selectable": True,
+            "default_ticker": "QQQ",
+            "base_title": "RSI(14) 과매도",
+            "title": "QQQ RSI(14) 과매도",
             "rule": "RSI(14) ≤ 30",
-            "current": f"{target_rsi}" if target_rsi is not None else "N/A",
-            "met": bool(target_rsi is not None and target_rsi <= 30.0)
+            "current": m_qqq["buy_rsi"]["current"],
+            "met": m_qqq["buy_rsi"]["met"]
         },
         {
             "id": "buy_sp500_mdd",
@@ -3082,20 +3156,23 @@ def api_checklist_signals():
         },
         {
             "id": "buy_soxx_ma20",
+            "selectable": True,
+            "default_ticker": "SOXX",
+            "base_title": "20일 이평선 과도 하회",
             "title": "SOXX 20일 이평선 과도 하회",
             "rule": "종가 ≤ 20일선 × 0.85 (-15%)",
-            "current": f"${soxx_curr} (이격 {soxx_disparity:+.2f}%)" if soxx_curr is not None and soxx_disparity is not None else "N/A",
-            "met": bool(soxx_cond_met)
+            "current": m_soxx["buy_soxx_ma20"]["current"],
+            "met": m_soxx["buy_soxx_ma20"]["met"]
         },
         {
             "id": "buy_200dw",
-            "title": f"{target_ticker} 200일선·200주선 동시 이탈",
+            "selectable": True,
+            "default_ticker": "QQQ",
+            "base_title": "200일선·200주선 동시 이탈",
+            "title": "QQQ 200일선·200주선 동시 이탈",
             "rule": "종가 < 200일선 AND < 200주선",
-            "current": f"${target_curr} (200D ${target_sma200d} / 200W ${target_sma200w})" if target_curr is not None else "N/A",
-            "met": bool(
-                target_curr is not None and target_sma200d is not None and target_sma200w is not None
-                and target_curr < target_sma200d and target_curr < target_sma200w
-            )
+            "current": m_qqq["buy_200dw"]["current"],
+            "met": m_qqq["buy_200dw"]["met"]
         },
         {
             "id": "buy_kospi_pbr",
@@ -3123,31 +3200,35 @@ def api_checklist_signals():
         },
         {
             "id": "sell_rsi_cross",
-            "title": f"{target_ticker} RSI 70 돌파 후 하향 이탈",
+            "selectable": True,
+            "default_ticker": "SOXX",
+            "base_title": "RSI 70 돌파 후 하향 이탈",
+            "title": "SOXX RSI 70 돌파 후 하향 이탈",
             "rule": "최근 5일 > 70 후 현재 ≤ 70",
-            "current": f"현재 {target_rsi} (5일 최고 {target_rsi_5d_peak})" if target_rsi is not None else "N/A",
-            "met": bool(
-                target_rsi is not None and target_rsi_5d_peak is not None
-                and target_rsi_5d_peak > 70.0 and target_rsi <= 70.0
-            )
+            "current": m_soxx["sell_rsi_cross"]["current"],
+            "met": m_soxx["sell_rsi_cross"]["met"]
         },
         {
             "id": "sell_ma20_over",
-            "title": f"{target_ticker} 20일 이평선 과열 이격",
+            "selectable": True,
+            "default_ticker": "SOXX",
+            "base_title": "20일 이평선 과열 이격",
+            "title": "SOXX 20일 이평선 과열 이격",
             "rule": "종가 ≥ 20일선 × 1.15 (+15%)",
-            "current": f"${target_curr} (이격 {target_sma20_disp:+.2f}%)" if target_curr is not None and target_sma20_disp is not None else "N/A",
-            "met": bool(
-                target_curr is not None and target_sma20 is not None and target_curr >= (target_sma20 * 1.15)
-            )
+            "current": m_soxx["sell_ma20_over"]["current"],
+            "met": m_soxx["sell_ma20_over"]["met"]
         },
         {
             "id": "sell_macd_dc",
-            "title": f"{target_ticker} MACD(12,26,9) 데드크로스",
+            "selectable": True,
+            "default_ticker": "SOXX",
+            "base_title": "MACD(12,26,9) 데드크로스",
+            "title": "SOXX MACD(12,26,9) 데드크로스",
             "rule": "MACD < Signal 하향 교차",
-            "current": f"MACD {macd_curr} / Sig {macd_sig_curr}" if macd_curr is not None else "N/A",
-            "met": bool(macd_dead_cross)
+            "current": m_soxx["sell_macd_dc"]["current"],
+            "met": m_soxx["sell_macd_dc"]["met"]
         },
-       {
+        {
             "id": "sell_sp500_drop",
             "title": "S&P 500 일간 급락 경보",
             "rule": "일간 수익률 ≤ -1.5%",
@@ -3166,6 +3247,8 @@ def api_checklist_signals():
     return jsonify({
         "status": "success",
         "target_ticker": target_ticker,
+        "selectable_tickers": pool,
+        "ticker_metrics": ticker_metrics,
         "updated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "fear_and_greed": fg_data,
         "vix": {
