@@ -10311,15 +10311,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 85
         },
         {
-          "ticker": "FERG",
-          "name": "Ferguson Enterprises",
-          "sector": "Industrials",
-          "avgReturn": 4.87,
-          "upYears": 14,
-          "totalYears": 17,
-          "prob": 82
-        },
-        {
           "ticker": "GM",
           "name": "제너럴모터스 (GM)",
           "sector": "자동차",
@@ -10741,6 +10732,15 @@ window.SEASONAL_PICKS_DATA = {
           "upYears": 10,
           "totalYears": 13,
           "prob": 77
+        },
+        {
+          "ticker": "FERG",
+          "name": "Ferguson Enterprises",
+          "sector": "Industrials",
+          "avgReturn": 4.87,
+          "upYears": 13,
+          "totalYears": 17,
+          "prob": 76
         },
         {
           "ticker": "CBOE",
@@ -13217,12 +13217,16 @@ window.SEASONAL_PICKS_DATA = {
         listEl.style.display = 'none';
         return;
       }
-      listEl.innerHTML = arr.map((it) => `
+      listEl.innerHTML = arr.map((it) => {
+        const codeStr = it.code || it.ticker || '';
+        const mktLbl = it.market_label || it.market || '';
+        const subMeta = mktLbl ? `${codeStr} · ${mktLbl}` : codeStr;
+        return `
         <div class="ss-suggest-item" data-tk="${esc(it.ticker)}">
-          <span><strong>${esc(it.name)}</strong></span>
+          <span><strong>${esc(it.name)}</strong> <span style="font-size:0.78rem;color:#94a3b8;">(${esc(subMeta)})</span></span>
           <span class="ss-ticker-pill">${esc(it.ticker)}</span>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
       listEl.style.display = 'block';
       listEl.querySelectorAll('.ss-suggest-item').forEach((row) => {
         row.addEventListener('click', () => {

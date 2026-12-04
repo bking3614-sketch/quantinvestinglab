@@ -142,22 +142,22 @@ def _load_krx_stock_list() -> list[dict]:
     """
     한국거래소(KRX) 공식 상장법인 목록을 로컬에 캐싱해 두고 반환 (외부 검색 API 장애 대비용)
     """
+    bundled_krx = Path(__file__).resolve().parent / "quant_cache" / "krx_listed_stocks.json"
     cache_dir = Path("/tmp/.quant_cache") if os.environ.get("VERCEL") else Path(".quant_cache")
     cache_dir.mkdir(parents=True, exist_ok=True)
     krx_cache = cache_dir / "krx_listed_stocks.json"
 
-    # 캐시가 존재하면 즉시 로드 (7일간 유효)
-    if krx_cache.exists():
-        try:
-            age_days = (time.time() - krx_cache.stat().st_mtime) / 86400
-            if age_days < 7:
+    # 1) 프로젝트 번들 quant_cache/krx_listed_stocks.json 우선 로드 (Vercel/로컬 공통)
+    for cand_path in (krx_cache, bundled_krx):
+        if cand_path.exists():
+            try:
                 import json
-                with krx_cache.open("r", encoding="utf-8") as f:
+                with cand_path.open("r", encoding="utf-8") as f:
                     data = json.load(f)
                     if data:
                         return data
-        except Exception:
-            pass
+            except Exception:
+                pass
 
     # KRX 공식 상장법인 엑셀(HTML 테이블) 다운로드
     try:
@@ -182,6 +182,118 @@ def _load_krx_stock_list() -> list[dict]:
         pass
 
     return []
+
+
+
+def search_naver_autocomplete(query: str, limit: int = 10) -> list[dict]:
+    """네이버 금융 실시간 자동완성 API(ac.stock.naver.com -> searchListJson.nhn)로 종목코드·시장(KOSPI/KOSDAQ) 조회"""
+    q = str(query or "").strip()
+    if not q:
+        return []
+    results = []
+    seen = set()
+
+    # 1) ac.stock.naver.com
+    try:
+        url = f"https://ac.stock.naver.com/ac?q={quote(q)}&target=stock"
+        res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=4)
+        if res.status_code == 200:
+            data = res.json()
+            for it in (data.get("items") or []):
+                code = str(it.get("code") or "").strip()
+                name = str(it.get("name") or "").strip()
+                tcode = str(it.get("typeCode") or it.get("nationCode") or "").upper()
+                if code.isdigit() and len(code) == 6 and code not in seen:
+                    mkt = "KOSDAQ" if "KOSDAQ" in tcode else ("KOSPI" if "KOSPI" in tcode else "KRX")
+                    seen.add(code)
+                    results.append({"ticker": code, "name": name or code, "market": mkt})
+                    if len(results) >= limit:
+                        return results
+    except Exception:
+        pass
+
+    # 2) m.stock.naver.com searchListJson.nhn 폴백
+    try:
+        url2 = f"https://m.stock.naver.com/api/json/search/searchListJson.nhn?keyword={quote(q)}"
+        res2 = requests.get(url2, headers={"User-Agent": "Mozilla/5.0"}, timeout=4)
+        if res2.status_code == 200:
+            d2 = res2.json()
+            for it in ((d2.get("result") or {}).get("d") or []):
+                code = str(it.get("cd") or "").strip()
+                name = str(it.get("nm") or "").strip()
+                mks = str(it.get("mks") or "").upper()
+                if code.isdigit() and len(code) == 6 and code not in seen:
+                    mkt = "KOSDAQ" if "KOSDAQ" in mks else ("KOSPI" if "KOSPI" in mks else "KRX")
+                    seen.add(code)
+                    results.append({"ticker": code, "name": name or code, "market": mkt})
+                    if len(results) >= limit:
+                        return results
+    except Exception:
+        pass
+
+    return results
+
+
+_KR_COMMON_ALIASES = {
+    "현대차": ("005380", "현대자동차", "KOSPI"),
+    "기아차": ("000270", "기아", "KOSPI"),
+    "포스코": ("005490", "POSCO홀딩스", "KOSPI"),
+    "네이버": ("035420", "NAVER", "KOSPI"),
+    "엘지에너지솔루션": ("373220", "LG에너지솔루션", "KOSPI"),
+    "에스케이하이닉스": ("000660", "SK하이닉스", "KOSPI"),
+}
+
+
+def resolve_korean_stock_info(query: str) -> dict | None:
+    """한글 종목명/6자리 코드를 {ticker, name, market, yf_ticker}로 변환"""
+    q = str(query or "").strip()
+    if not q:
+        return None
+    q_norm = q.replace(" ", "").upper()
+    if q_norm in _KR_COMMON_ALIASES:
+        c, nm, mk = _KR_COMMON_ALIASES[q_norm]
+        return {"ticker": c, "name": nm, "market": mk, "yf_ticker": f"{c}.KS"}
+
+    # 1) 로컬 KRX 마스터 정확 일치 -> 부분 일치
+    krx_rows = _load_krx_stock_list()
+    exact_row = None
+    partial_row = None
+    for row in krx_rows:
+        code = str(row.get("ticker", "")).zfill(6)
+        nm = str(row.get("name", "")).strip()
+        if q.isdigit() and len(q) == 6 and code == q:
+            exact_row = row
+            break
+        if nm.replace(" ", "").upper() == q_norm:
+            exact_row = row
+            break
+        if partial_row is None and q_norm in nm.replace(" ", "").upper():
+            partial_row = row
+
+    chosen = exact_row or partial_row
+    # 네이버 자동완성으로 KOSPI/KOSDAQ 구분 보강 (또는 로컬 미발견 시 검색)
+    ac_list = search_naver_autocomplete(chosen["name"] if chosen else q, limit=5)
+    if chosen:
+        code = str(chosen["ticker"]).zfill(6)
+        name = str(chosen["name"]).strip()
+        mkt = str(chosen.get("market") or "KRX").upper()
+        for ac in ac_list:
+            if ac["ticker"] == code and ac["market"] in ("KOSPI", "KOSDAQ"):
+                mkt = ac["market"]
+                break
+        suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
+        return {"ticker": code, "name": name, "market": mkt, "yf_ticker": f"{code}{suffix}"}
+
+    if ac_list:
+        ac_exact = next((a for a in ac_list if a["name"].replace(" ", "").upper() == q_norm or a["ticker"] == q_norm), ac_list[0])
+        suffix = ".KQ" if ac_exact["market"] == "KOSDAQ" else ".KS"
+        return {
+            "ticker": ac_exact["ticker"],
+            "name": ac_exact["name"],
+            "market": ac_exact["market"],
+            "yf_ticker": f"{ac_exact['ticker']}{suffix}",
+        }
+    return None
 
 
 def search_korean_stocks(query: str, limit: int = 10) -> list[dict]:

@@ -4756,6 +4756,29 @@ def _load_krx_master_list():
     return _KRX_STOCKS_CACHE
 
 
+def _search_yahoo_ticker_fallback(query: str):
+    import requests as _req
+    try:
+        url = f"https://query2.finance.yahoo.com/v1/finance/search?q={_req.utils.quote(query)}&quotesCount=6&newsCount=0"
+        r = _req.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
+        if r.status_code == 200:
+            quotes = r.json().get("quotes") or []
+            for qt in quotes:
+                sym = str(qt.get("symbol") or "").strip()
+                if sym:
+                    nm = qt.get("shortname") or qt.get("longname") or sym
+                    is_kr = sym.endswith(".KS") or sym.endswith(".KQ")
+                    return {
+                        "ticker": sym,
+                        "name": nm,
+                        "market": "KR" if is_kr else "US",
+                        "currency": "KRW" if is_kr else "USD",
+                    }
+    except Exception:
+        pass
+    return None
+
+
 def _resolve_stock_seasonality_query(query: str):
     q = str(query or "").strip()
     if not q:
@@ -4764,12 +4787,12 @@ def _resolve_stock_seasonality_query(query: str):
     q_upper = q.upper()
     q_norm = q.replace(" ", "").upper()
 
-    # 1) 미국 인기 한글 별칭 확인
+    # 0) 미국 인기 한글 별칭
     for alias, (tk, nm) in _US_KR_ALIAS_MAP.items():
         if q_norm == alias.replace(" ", "").upper():
             return {"ticker": tk, "name": nm, "market": "US", "currency": "USD"}
 
-    # 2) 이미 .KS / .KQ 접미사가 붙은 경우
+    # 1) 이미 .KS / .KQ 접미사가 붙은 경우
     if q_upper.endswith(".KS") or q_upper.endswith(".KQ"):
         code = q_upper.split(".")[0].zfill(6)
         name = q_upper
@@ -4779,48 +4802,130 @@ def _resolve_stock_seasonality_query(query: str):
                 break
         return {"ticker": q_upper, "name": name, "market": "KR", "currency": "KRW"}
 
-    # 3) 6자리 숫자 코드인 경우 KRX 마스터 조회
-    if q.isdigit() and len(q) == 6:
-        for row in _load_krx_master_list():
-            if str(row.get("ticker", "")).zfill(6) == q:
-                mkt = str(row.get("market", "")).upper()
-                suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
-                return {"ticker": f"{q}{suffix}", "name": row.get("name", q), "market": "KR", "currency": "KRW"}
-        return {"ticker": f"{q}.KS", "name": q, "market": "KR", "currency": "KRW"}
+    has_korean = any("\uac00" <= ch <= "\ud7a3" for ch in q)
+    is_kr_6digit = q.isdigit() and len(q) == 6
 
-    # 4) KRX 마스터에서 종목명 정확/부분 매칭
-    krx_rows = _load_krx_master_list()
-    for row in krx_rows:
-        nm = str(row.get("name", "")).strip()
-        if nm.replace(" ", "").upper() == q_norm:
-            code = str(row.get("ticker", "")).zfill(6)
-            mkt = str(row.get("market", "")).upper()
-            suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
-            return {"ticker": f"{code}{suffix}", "name": nm, "market": "KR", "currency": "KRW"}
-
-    for row in krx_rows:
-        nm = str(row.get("name", "")).strip()
-        if q_norm in nm.replace(" ", "").upper():
-            code = str(row.get("ticker", "")).zfill(6)
-            mkt = str(row.get("market", "")).upper()
-            suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
-            return {"ticker": f"{code}{suffix}", "name": nm, "market": "KR", "currency": "KRW"}
-
-    # 5) 한글 포함 시 naver_stock.resolve_korean_ticker 폴백
-    if any("\uac00" <= ch <= "\ud7a3" for ch in q):
+    # 2) 한글 종목명 또는 6자리 코드: 1단계(로컬 KRX) -> 2단계(네이버 자동완성 API)
+    if has_korean or is_kr_6digit:
         try:
-            from naver_stock import resolve_korean_ticker
-            res = resolve_korean_ticker(q)
-            if res and res.get("ticker"):
-                code = str(res["ticker"]).zfill(6)
-                mkt = str(res.get("market", "")).upper()
-                suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
-                return {"ticker": f"{code}{suffix}", "name": res.get("name", q), "market": "KR", "currency": "KRW"}
+            from naver_stock import resolve_korean_stock_info
+            info = resolve_korean_stock_info(q)
+            if info and info.get("yf_ticker"):
+                return {
+                    "ticker": info["yf_ticker"],
+                    "name": info["name"],
+                    "market": "KR",
+                    "currency": "KRW",
+                }
         except Exception:
             pass
 
-    # 6) 영문 티커/종목명 (US 기본)
+        # 로컬 직접 매칭 폴백
+        krx_rows = _load_krx_master_list()
+        for row in krx_rows:
+            code = str(row.get("ticker", "")).zfill(6)
+            nm = str(row.get("name", "")).strip()
+            if (is_kr_6digit and code == q) or (nm.replace(" ", "").upper() == q_norm):
+                mkt = str(row.get("market", "")).upper()
+                suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
+                return {"ticker": f"{code}{suffix}", "name": nm, "market": "KR", "currency": "KRW"}
+        for row in krx_rows:
+            code = str(row.get("ticker", "")).zfill(6)
+            nm = str(row.get("name", "")).strip()
+            if q_norm in nm.replace(" ", "").upper():
+                mkt = str(row.get("market", "")).upper()
+                suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
+                return {"ticker": f"{code}{suffix}", "name": nm, "market": "KR", "currency": "KRW"}
+
+    # 3) 3단계: Yahoo Finance Search API 폴백 (한글 포함 미발견 또는 영문명 검색)
+    if has_korean or (" " in q):
+        yf_found = _search_yahoo_ticker_fallback(q)
+        if yf_found:
+            return yf_found
+
+    # 4) 영문 티커 (US 기본)
     return {"ticker": q_upper, "name": q_upper, "market": "US", "currency": "USD"}
+
+
+def _fetch_naver_monthly_and_quote(code: str, fallback_name: str):
+    """네이버 금융 fchart 월봉(count=350) + polling 실시간 현재가 조회"""
+    import requests as _req
+    import xml.etree.ElementTree as ET
+
+    hist_df = None
+    quote = {
+        "name": fallback_name,
+        "ticker": f"{code}.KS",
+        "price": None,
+        "change": None,
+        "change_pct": None,
+        "currency": "KRW",
+        "market_name": "KRX",
+        "sector": "",
+    }
+
+    # 1) 네이버 실시간 현재가 API
+    try:
+        rt_url = f"https://polling.finance.naver.com/api/realtime?query=SERVICE_ITEM:{code}"
+        r = _req.get(rt_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
+        if r.status_code == 200:
+            areas = (r.json().get("result") or {}).get("areas") or []
+            datas = (areas[0].get("datas") or []) if areas else []
+            if datas:
+                d = datas[0]
+                if d.get("nm"):
+                    quote["name"] = str(d["nm"]).strip()
+                if d.get("nv") is not None:
+                    quote["price"] = float(d["nv"])
+                if d.get("cv") is not None:
+                    rf = str(d.get("rf") or "")
+                    sign = -1.0 if rf in ("4", "5") else 1.0
+                    quote["change"] = sign * abs(float(d["cv"]))
+                if d.get("cr") is not None:
+                    rf = str(d.get("rf") or "")
+                    sign = -1.0 if rf in ("4", "5") else 1.0
+                    quote["change_pct"] = sign * abs(float(d["cr"]))
+                ms = str(d.get("ms") or "").upper()
+                if "KOSDAQ" in ms or "KQ" in ms:
+                    quote["market_name"] = "KOSDAQ"
+                    quote["ticker"] = f"{code}.KQ"
+                elif "KOSPI" in ms or "KS" in ms:
+                    quote["market_name"] = "KOSPI"
+                    quote["ticker"] = f"{code}.KS"
+    except Exception:
+        pass
+
+    # 2) 네이버 금융 월봉 차트 XML (최대 350개월 ≈ 29년)
+    try:
+        fc_url = f"https://fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=month&count=350&requestType=0"
+        r2 = _req.get(fc_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=7)
+        if r2.status_code == 200 and "<item" in r2.text:
+            root = ET.fromstring(r2.text)
+            rows = []
+            for item in root.findall(".//item"):
+                raw_data = item.get("data", "")
+                parts = raw_data.split("|")
+                if len(parts) >= 5:
+                    dt_str = parts[0].strip()
+                    o_val = float(parts[1] or 0)
+                    c_val = float(parts[4] or 0)
+                    if c_val > 0 and len(dt_str) == 8:
+                        rows.append({
+                            "Date": pd.to_datetime(dt_str, format="%Y%m%d"),
+                            "Open": o_val if o_val > 0 else c_val,
+                            "Close": c_val,
+                        })
+            if rows:
+                hist_df = pd.DataFrame(rows).set_index("Date")
+                if quote["price"] is None:
+                    quote["price"] = float(rows[-1]["Close"])
+                    if len(rows) >= 2 and rows[-2]["Close"] > 0:
+                        quote["change"] = float(rows[-1]["Close"] - rows[-2]["Close"])
+                        quote["change_pct"] = (quote["change"] / float(rows[-2]["Close"])) * 100.0
+    except Exception:
+        pass
+
+    return hist_df, quote
 
 
 def _fetch_monthly_ohlc_and_quote(ticker: str, fallback_name: str, market: str):
@@ -4837,78 +4942,108 @@ def _fetch_monthly_ohlc_and_quote(ticker: str, fallback_name: str, market: str):
         "sector": "",
     }
 
-    # 1) yfinance 우선 시도
-    try:
-        tk_obj = yf.Ticker(ticker)
-        hist_df = tk_obj.history(period="max", interval="1mo", auto_adjust=True)
+    candidates = [ticker]
+    if market == "KR" and (ticker.endswith(".KS") or ticker.endswith(".KQ")):
+        alt = ticker[:-3] + (".KQ" if ticker.endswith(".KS") else ".KS")
+        candidates.append(alt)
+
+    # 1) yfinance 우선 시도 (.KS 실패 시 .KQ 자동 재시도)
+    for cand in candidates:
         try:
-            fi = tk_obj.fast_info
-            lp = getattr(fi, "last_price", None)
-            pc = getattr(fi, "previous_close", None)
-            cur = getattr(fi, "currency", None)
-            if lp is not None and float(lp) > 0:
-                quote["price"] = float(lp)
-            if pc is not None and float(pc) > 0 and quote["price"] is not None:
-                quote["change"] = quote["price"] - float(pc)
-                quote["change_pct"] = (quote["change"] / float(pc)) * 100.0
-            if cur:
-                quote["currency"] = str(cur)
+            tk_obj = yf.Ticker(cand)
+            df_try = tk_obj.history(period="max", interval="1mo", auto_adjust=True)
+            if df_try is not None and not df_try.empty:
+                hist_df = df_try
+                quote["ticker"] = cand
+                try:
+                    fi = tk_obj.fast_info
+                    lp = getattr(fi, "last_price", None)
+                    pc = getattr(fi, "previous_close", None)
+                    cur = getattr(fi, "currency", None)
+                    if lp is not None and float(lp) > 0:
+                        quote["price"] = float(lp)
+                    if pc is not None and float(pc) > 0 and quote["price"] is not None:
+                        quote["change"] = quote["price"] - float(pc)
+                        quote["change_pct"] = (quote["change"] / float(pc)) * 100.0
+                    if cur:
+                        quote["currency"] = str(cur)
+                except Exception:
+                    pass
+                try:
+                    info = tk_obj.info or {}
+                    if info.get("shortName") and (market == "US" or quote["name"] == ticker):
+                        quote["name"] = info.get("shortName")
+                    if info.get("exchange"):
+                        quote["market_name"] = info.get("exchange")
+                    if info.get("sector"):
+                        quote["sector"] = info.get("sector")
+                    if quote["price"] is None and info.get("regularMarketPrice"):
+                        quote["price"] = float(info["regularMarketPrice"])
+                except Exception:
+                    pass
+                break
         except Exception:
             pass
-        try:
-            info = tk_obj.info or {}
-            if info.get("shortName") and (market == "US" or quote["name"] == ticker):
-                quote["name"] = info.get("shortName")
-            if info.get("exchange"):
-                quote["market_name"] = info.get("exchange")
-            if info.get("sector"):
-                quote["sector"] = info.get("sector")
-            if quote["price"] is None and info.get("regularMarketPrice"):
-                quote["price"] = float(info["regularMarketPrice"])
-        except Exception:
-            pass
-    except Exception:
-        hist_df = None
 
     # 2) Yahoo Finance v8 Chart HTTP 폴백
     if hist_df is None or hist_df.empty:
-        try:
-            url = f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?range=max&interval=1mo"
-            r = _req.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=8)
-            if r.status_code == 200:
-                payload = r.json().get("chart", {}).get("result", [])
-                if payload:
-                    res = payload[0]
-                    meta = res.get("meta", {})
-                    if meta.get("regularMarketPrice"):
-                        quote["price"] = float(meta["regularMarketPrice"])
-                    if meta.get("chartPreviousClose") and quote["price"] is not None:
-                        pc = float(meta["chartPreviousClose"])
-                        if pc > 0:
-                            quote["change"] = quote["price"] - pc
-                            quote["change_pct"] = (quote["change"] / pc) * 100.0
-                    if meta.get("currency"):
-                        quote["currency"] = str(meta["currency"])
-                    if meta.get("exchangeName"):
-                        quote["market_name"] = str(meta["exchangeName"])
-                    ts_list = res.get("timestamp") or []
-                    q_ind = (res.get("indicators", {}).get("quote") or [{}])[0]
-                    opens = q_ind.get("open") or []
-                    closes = q_ind.get("close") or []
-                    rows = []
-                    for t_val, o_val, c_val in zip(ts_list, opens, closes):
-                        if o_val is not None and c_val is not None and float(o_val) > 0:
-                            rows.append({
-                                "Date": pd.to_datetime(t_val, unit="s"),
-                                "Open": float(o_val),
-                                "Close": float(c_val),
-                            })
-                    if rows:
-                        hist_df = pd.DataFrame(rows).set_index("Date")
-        except Exception:
-            pass
+        for cand in candidates:
+            try:
+                url = f"https://query1.finance.yahoo.com/v8/finance/chart/{cand}?range=max&interval=1mo"
+                r = _req.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=8)
+                if r.status_code == 200:
+                    payload = r.json().get("chart", {}).get("result", [])
+                    if payload:
+                        res = payload[0]
+                        meta = res.get("meta", {})
+                        ts_list = res.get("timestamp") or []
+                        q_ind = (res.get("indicators", {}).get("quote") or [{}])[0]
+                        opens = q_ind.get("open") or []
+                        closes = q_ind.get("close") or []
+                        rows = []
+                        for t_val, o_val, c_val in zip(ts_list, opens, closes):
+                            if o_val is not None and c_val is not None and float(o_val) > 0:
+                                rows.append({
+                                    "Date": pd.to_datetime(t_val, unit="s"),
+                                    "Open": float(o_val),
+                                    "Close": float(c_val),
+                                })
+                        if rows:
+                            hist_df = pd.DataFrame(rows).set_index("Date")
+                            quote["ticker"] = cand
+                            if meta.get("regularMarketPrice"):
+                                quote["price"] = float(meta["regularMarketPrice"])
+                            if meta.get("chartPreviousClose") and quote["price"] is not None:
+                                pc = float(meta["chartPreviousClose"])
+                                if pc > 0:
+                                    quote["change"] = quote["price"] - pc
+                                    quote["change_pct"] = (quote["change"] / pc) * 100.0
+                            if meta.get("currency"):
+                                quote["currency"] = str(meta["currency"])
+                            if meta.get("exchangeName"):
+                                quote["market_name"] = str(meta["exchangeName"])
+                            break
+            except Exception:
+                pass
 
-    # 3) 로컬 data_cache.csv 폴백 (SPY, QQQ, SOXL, TQQQ 등)
+    # 3) 한국 종목 Yahoo Finance 실패/누락 시 네이버 금융 월봉 + 현재가 자동 폴백
+    if market == "KR" and (hist_df is None or hist_df.empty):
+        code6 = ticker.split(".")[0].zfill(6)
+        nv_df, nv_quote = _fetch_naver_monthly_and_quote(code6, fallback_name)
+        if nv_df is not None and not nv_df.empty:
+            hist_df = nv_df
+            if nv_quote.get("price") is not None:
+                quote["price"] = nv_quote["price"]
+                quote["change"] = nv_quote.get("change")
+                quote["change_pct"] = nv_quote.get("change_pct")
+            if nv_quote.get("name"):
+                quote["name"] = nv_quote["name"]
+            if nv_quote.get("market_name"):
+                quote["market_name"] = nv_quote["market_name"]
+            if nv_quote.get("ticker"):
+                quote["ticker"] = nv_quote["ticker"]
+
+    # 4) 로컬 data_cache.csv 폴백 (SPY, QQQ, SOXL, TQQQ 등)
     if (hist_df is None or hist_df.empty) and os.path.exists("data_cache.csv"):
         try:
             df_cache = pd.read_csv("data_cache.csv", index_col=0, parse_dates=True)
@@ -4934,10 +5069,10 @@ def _build_related_tickers(ticker: str, market: str):
         peers = [
             ("005930.KS", "삼성전자"),
             ("000660.KS", "SK하이닉스"),
+            ("009150.KS", "삼성전기"),
             ("005380.KS", "현대차"),
             ("035420.KS", "NAVER"),
             ("373220.KS", "LG에너지솔루션"),
-            ("196170.KQ", "알테오젠"),
         ]
     else:
         peers = [
@@ -4976,25 +5111,62 @@ def api_stock_seasonality_suggest():
         return jsonify({"suggestions": []})
     q_norm = q.replace(" ", "").upper()
     suggestions = []
-    seen = set()
+    seen_codes = set()
 
+    # 1) 미국 인기 한글 별칭
     for alias, (tk, nm) in _US_KR_ALIAS_MAP.items():
         if q_norm in alias.replace(" ", "").upper() or q_norm in tk or q_norm in nm.upper():
-            if tk not in seen:
-                seen.add(tk)
-                suggestions.append({"ticker": tk, "name": f"{alias} ({nm})", "market": "US"})
+            if tk not in seen_codes:
+                seen_codes.add(tk)
+                suggestions.append({"ticker": tk, "code": tk, "name": f"{alias} ({nm})", "market": "US", "market_label": "US"})
 
-    for row in _load_krx_master_list():
+    # 2) 로컬 KRX 마스터 (정확/접두 일치 우선)
+    krx_rows = _load_krx_master_list()
+    exact_or_prefix = []
+    partial = []
+    for row in krx_rows:
         nm = str(row.get("name", "")).strip()
         code = str(row.get("ticker", "")).zfill(6)
-        mkt = str(row.get("market", "")).upper()
-        suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
-        full_tk = f"{code}{suffix}"
-        if q_norm in nm.replace(" ", "").upper() or q_norm in code:
-            if full_tk not in seen:
-                seen.add(full_tk)
-                suggestions.append({"ticker": full_tk, "name": nm, "market": "KR"})
-        if len(suggestions) >= 12:
+        nm_norm = nm.replace(" ", "").upper()
+        if nm_norm == q_norm or nm_norm.startswith(q_norm) or code == q_norm:
+            exact_or_prefix.append((code, nm, str(row.get("market", "KRX")).upper()))
+        elif q_norm in nm_norm or q_norm in code:
+            partial.append((code, nm, str(row.get("market", "KRX")).upper()))
+
+    # 3) 네이버 실시간 자동완성 API로 KOSPI/KOSDAQ 구분 보강
+    ac_map = {}
+    try:
+        from naver_stock import search_naver_autocomplete
+        for ac in search_naver_autocomplete(q, limit=8):
+            ac_map[ac["ticker"]] = ac
+            if ac["ticker"] not in seen_codes and len(exact_or_prefix) < 5:
+                seen_codes.add(ac["ticker"])
+                suffix = ".KQ" if ac["market"] == "KOSDAQ" else ".KS"
+                suggestions.append({
+                    "ticker": f"{ac['ticker']}{suffix}",
+                    "code": ac["ticker"],
+                    "name": ac["name"],
+                    "market": "KR",
+                    "market_label": ac["market"],
+                })
+    except Exception:
+        pass
+
+    for code, nm, mkt in (exact_or_prefix + partial):
+        if code in seen_codes:
+            continue
+        seen_codes.add(code)
+        ac_info = ac_map.get(code)
+        mkt_label = ac_info["market"] if ac_info else mkt
+        suffix = ".KQ" if "KOSDAQ" in mkt_label else ".KS"
+        suggestions.append({
+            "ticker": f"{code}{suffix}",
+            "code": code,
+            "name": nm,
+            "market": "KR",
+            "market_label": mkt_label,
+        })
+        if len(suggestions) >= 10:
             break
 
     return jsonify({"suggestions": suggestions[:10]})
