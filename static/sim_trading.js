@@ -929,6 +929,7 @@
 
   let simFinChartInst = null;
   let simFinViewMode = 'quarterly'; // 'quarterly' | 'annual'
+  let simFinCatMode = 'all'; // 'all' | 'income' | 'ratio'
   let simLastFinData = null;
 
   function formatSimFinAmount(val, currency) {
@@ -1026,18 +1027,27 @@
         <div class="sim-insight-empty">제공되는 재무제표가 없습니다.</div>
       `;
     } else {
-      const metricRows = [
-        { label: '매출액', fn: q => formatSimFinAmount(q.revenue, currency) },
-        { label: '영업이익', fn: q => formatSimFinAmount(q.operating_income, currency) },
-        { label: '당기순이익', fn: q => formatSimFinAmount(q.net_income, currency) },
-        { label: '영업이익률', fn: q => (q.op_margin !== undefined && q.op_margin !== null) ? `${Number(q.op_margin).toFixed(1)}%` : '-' },
-        { label: '순이익률', fn: q => (q.net_margin !== undefined && q.net_margin !== null) ? `${Number(q.net_margin).toFixed(1)}%` : '-' },
-        { label: 'ROE', fn: q => (q.roe !== undefined && q.roe !== null && Number(q.roe) !== 0) ? `${Number(q.roe).toFixed(1)}%` : '-' },
-        { label: '부채비율', fn: q => (q.debt_ratio !== undefined && q.debt_ratio !== null && Number(q.debt_ratio) !== 0) ? `${Number(q.debt_ratio).toFixed(1)}%` : '-' },
-        { label: '잉여현금흐름(FCF)', fn: q => formatSimFinAmount(q.free_cash_flow, currency) },
-        { label: '자산총계', fn: q => formatSimFinAmount(q.total_assets, currency) },
-        { label: '부채총계', fn: q => formatSimFinAmount(q.total_liabilities, currency) }
+      const allMetricRows = [
+        { cat: 'income', bold: true, label: '매출액', fn: q => formatSimFinAmount(q.revenue, currency) },
+        { cat: 'income', bold: true, label: '영업이익', fn: q => formatSimFinAmount(q.operating_income, currency) },
+        { cat: 'income', bold: true, label: '당기순이익', fn: q => formatSimFinAmount(q.net_income, currency) },
+        { cat: 'income', bold: false, label: '영업이익률', fn: q => (q.op_margin !== undefined && q.op_margin !== null) ? `${Number(q.op_margin).toFixed(1)}%` : '-' },
+        { cat: 'income', bold: false, label: '순이익률', fn: q => (q.net_margin !== undefined && q.net_margin !== null) ? `${Number(q.net_margin).toFixed(1)}%` : '-' },
+        { cat: 'ratio', bold: false, label: 'ROE', fn: q => (q.roe !== undefined && q.roe !== null && Number(q.roe) !== 0) ? `${Number(q.roe).toFixed(1)}%` : '-' },
+        { cat: 'ratio', bold: false, label: '부채비율', fn: q => (q.debt_ratio !== undefined && q.debt_ratio !== null && Number(q.debt_ratio) !== 0) ? `${Number(q.debt_ratio).toFixed(1)}%` : '-' },
+        { cat: 'ratio', bold: false, label: '잉여현금흐름(FCF)', fn: q => formatSimFinAmount(q.free_cash_flow, currency) },
+        { cat: 'ratio', bold: false, label: '자산총계', fn: q => formatSimFinAmount(q.total_assets, currency) },
+        { cat: 'ratio', bold: false, label: '부채총계', fn: q => formatSimFinAmount(q.total_liabilities, currency) }
       ];
+      const metricRows = simFinCatMode === 'all' ? allMetricRows : allMetricRows.filter(r => r.cat === simFinCatMode);
+      const catTabsHtml = `
+        <div class="mts-fin-subtabs">
+          <button type="button" class="mts-fin-cat-btn ${simFinCatMode === 'all' ? 'active' : ''}" data-fcat="all">전체 지표</button>
+          <button type="button" class="mts-fin-cat-btn ${simFinCatMode === 'income' ? 'active' : ''}" data-fcat="income">손익·수익성</button>
+          <button type="button" class="mts-fin-cat-btn ${simFinCatMode === 'ratio' ? 'active' : ''}" data-fcat="ratio">재무·현금흐름</button>
+          <span class="mts-unit-hint">단위: ${currency === 'KRW' ? '조/억원' : '$M/$B'}</span>
+        </div>
+      `;
 
       finPane.innerHTML = `
         <div class="sim-fin-top-badges">
@@ -1046,8 +1056,9 @@
           <span class="sim-fin-date-hint">기준일: ${todayStr}</span>
         </div>
         ${modeToggleHtml}
+        ${catTabsHtml}
         ${dartBanner}
-        <div style="height:230px;margin:10px 0 14px;">
+        <div style="height:220px;margin:10px 0 14px;">
           <canvas id="simFinChartCanvas"></canvas>
         </div>
         <div class="sim-fin-table-scroll">
@@ -1060,7 +1071,7 @@
             </thead>
             <tbody>
               ${metricRows.map(mr => `
-                <tr>
+                <tr class="${mr.bold ? 'mts-key-row' : ''}">
                   <td class="sim-sticky-col"><strong>${mr.label}</strong></td>
                   ${list.map(q => `<td>${mr.fn(q)}</td>`).join('')}
                 </tr>
@@ -1108,6 +1119,12 @@
         renderSimFinancialsContent(finPane, simLastFinData, todayStr);
       });
     });
+    finPane.querySelectorAll('.mts-fin-cat-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        simFinCatMode = btn.getAttribute('data-fcat') || 'all';
+        renderSimFinancialsContent(finPane, simLastFinData, todayStr);
+      });
+    });
 
     const openDartBtn = document.getElementById('simOpenDartPrefBtn');
     if (openDartBtn) {
@@ -1139,10 +1156,16 @@
           : (getSimStorage().getItem('cg_opendart_api_key') || getSimStorage().getItem('opendart_api_key') || '');
         const url = `/api/chart_game/financials?ticker=${encodeURIComponent(sym)}&date=${encodeURIComponent(todayStr)}&years=3&limit=12${dk ? `&dart_api_key=${encodeURIComponent(dk)}` : ''}`;
         const r = await fetch(url);
-        const d = await r.json();
+        const rawTxt = await r.text();
+        const cleanedTxt = rawTxt.replace(/\bNaN\b|\bInfinity\b|-Infinity\b/g, 'null');
+        const d = JSON.parse(cleanedTxt);
+        if (!r.ok || d.status === 'error') {
+          throw new Error(d.message || `HTTP ${r.status}`);
+        }
         renderSimFinancialsContent(finPane, d, todayStr);
       } catch (e) {
-        finPane.innerHTML = '<div class="sim-insight-empty">재무제표를 불러오지 못했습니다.</div>';
+        console.warn('[SimFinancials] load error:', e);
+        finPane.innerHTML = `<div class="sim-insight-empty">재무제표를 불러오지 못했습니다. (${e && e.message ? e.message : '응답 오류'})</div>`;
       }
     }
 
@@ -1182,12 +1205,18 @@
               </div>
               ${bullets.length ? `<ul style="padding-left:18px;margin:0;color:#cbd5e1;font-size:0.79rem;">${bullets.map(b => `<li>${b}</li>`).join('')}</ul>` : ''}
             </div>
-            <div>
-              ${articles.map(a => `
-                <div style="padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.1);">
-                  <a href="${a.link || '#'}" target="_blank" rel="noopener noreferrer" style="color:#e2e8f0;text-decoration:none;font-weight:600;display:block;margin-bottom:2px;">${a.title}</a>
-                  <div style="font-size:0.72rem;color:#64748b;">${a.source || ''} · ${a.date || ''}</div>
-                </div>
+            <div class="mts-news-list">
+              ${articles.map((a, idx) => `
+                <a class="mts-news-card" href="${a.link || '#'}" target="_blank" rel="noopener noreferrer">
+                  <div class="mts-news-top">
+                    ${idx < 3 ? '<span class="mts-ai-pill">✨ AI요약</span>' : ''}
+                    <span class="mts-news-title">${a.title}</span>
+                  </div>
+                  <div class="mts-news-meta">
+                    <span>${a.date || '-'}</span>
+                    <span>${a.source || '뉴스'} <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.65rem;opacity:0.7;"></i></span>
+                  </div>
+                </a>
               `).join('')}
             </div>
           `;
@@ -1199,6 +1228,44 @@
   }
 
   function bindEvents() {
+
+    const simExpBtn = document.getElementById('simInsightExpandBtn');
+    const simInsSec = document.getElementById('simInsightSection');
+    if (simExpBtn && simInsSec && !simExpBtn.dataset.bound) {
+      simExpBtn.dataset.bound = '1';
+      simExpBtn.addEventListener('click', () => {
+        const isFull = simInsSec.classList.toggle('mts-insight-fullscreen');
+        simExpBtn.innerHTML = isFull
+          ? '<i class="fa-solid fa-xmark"></i> <span>닫기</span>'
+          : '<i class="fa-solid fa-up-right-and-down-left-from-center"></i> <span>크게 보기</span>';
+      });
+    }
+    const simQb = document.getElementById('simMobileQuickBar');
+    if (simQb && !simQb.dataset.bound) {
+      simQb.dataset.bound = '1';
+      simQb.querySelectorAll('.mts-qb-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          simQb.querySelectorAll('.mts-qb-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const t = btn.getAttribute('data-target');
+          if (t === 'financials' || t === 'news') {
+            const tabBtn = document.querySelector(`#simInsightTabs .sim-ptab-btn[data-itab="${t}"]`);
+            if (tabBtn) tabBtn.click();
+            if (simInsSec) simInsSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (t === 'balance') {
+            const b = document.getElementById('simBalanceSection');
+            if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (t === 'order') {
+            const o = document.querySelector('#simTradingView .sim-order-panel');
+            if (o) o.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else {
+            const c = document.querySelector('#simTradingView .sim-chart-panel');
+            if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      });
+    }
+
     const searchInput = document.getElementById('simSymbolInput');
     const searchBtn = document.getElementById('simSearchBtn');
     if (searchBtn && searchInput) {

@@ -6138,6 +6138,15 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 71
         },
         {
+          "ticker": "AMCR",
+          "name": "Amcor",
+          "sector": "Materials",
+          "avgReturn": 1.66,
+          "upYears": 10,
+          "totalYears": 14,
+          "prob": 71
+        },
+        {
           "ticker": "MU",
           "name": "마이크론 (MU)",
           "sector": "메모리 반도체",

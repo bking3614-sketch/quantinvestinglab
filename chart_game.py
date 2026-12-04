@@ -1262,6 +1262,30 @@ def _merge_annual(
     return [by_year[y] for y in sorted_yrs[-keep_count:]]
 
 
+
+def _sanitize_fin_json(obj: Any) -> Any:
+    """NaN / Infinity 등 비표준 JSON 수치를 None으로 정제해 브라우저 r.json() 파싱 오류 원천 차단"""
+    import math
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _sanitize_fin_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_fin_json(v) for v in obj]
+    return obj
+
+
+def _safe_round_finite(val: Any, digits: int = 2) -> Optional[float]:
+    import math
+    if val is None:
+        return None
+    try:
+        f = float(val)
+        return round(f, digits) if math.isfinite(f) else None
+    except (ValueError, TypeError):
+        return None
+
+
 @chart_game_bp.route("/financials", methods=["GET", "POST"])
 def get_chart_financials():
     """
@@ -1305,7 +1329,10 @@ def get_chart_financials():
     dart_required = False
 
     # 1) Yahoo Finance Financials(손익·재무상태·현금흐름) 최우선 조회
-    yf_quarters, val_info = _fetch_yfinance_quarterly(raw_ticker, target_date, limit=limit)
+    try:
+        yf_quarters, val_info = _fetch_yfinance_quarterly(raw_ticker, target_date, limit=limit)
+    except Exception:
+        yf_quarters, val_info = [], {}
     if yf_quarters:
         quarters = yf_quarters
 
@@ -1333,16 +1360,19 @@ def get_chart_financials():
                         source = "네이버 금융 (폴백)"
 
     # 3) 연간 3개년 + 당해 누적 직접 수집 & 병합
-    yf_annual = _fetch_yfinance_annual(raw_ticker, target_date, years=max(years, 4))
+    try:
+        yf_annual = _fetch_yfinance_annual(raw_ticker, target_date, years=max(years, 4))
+    except Exception:
+        yf_annual = []
     if is_kr and not nv_split["annual"] and len(yf_annual) < 3:
         nv_split = _fetch_naver_financials_split(raw_ticker, target_date)
     annual_list = _merge_annual(yf_annual, nv_split.get("annual", []), quarters, years=max(years, 3))
 
     latest_q = quarters[-1] if quarters else {}
     valuation_summary = {
-        "per": round(float(val_info["per"]), 2) if val_info.get("per") is not None else None,
-        "pbr": round(float(val_info["pbr"]), 2) if val_info.get("pbr") is not None else None,
-        "roe": round(float(val_info["roe"]), 2) if val_info.get("roe") is not None else latest_q.get("roe"),
+        "per": _safe_round_finite(val_info.get("per"), 2),
+        "pbr": _safe_round_finite(val_info.get("pbr"), 2),
+        "roe": _safe_round_finite(val_info.get("roe"), 2) if _safe_round_finite(val_info.get("roe"), 2) is not None else latest_q.get("roe"),
         "debt_ratio": latest_q.get("debt_ratio"),
         "op_margin": latest_q.get("op_margin"),
         "free_cash_flow": latest_q.get("free_cash_flow"),
@@ -1360,6 +1390,7 @@ def get_chart_financials():
         "annual": annual_list
     }
 
+    resp_data = _sanitize_fin_json(resp_data)
     _FINANCIALS_RESP_CACHE[cache_key] = resp_data
     return jsonify(resp_data)
 

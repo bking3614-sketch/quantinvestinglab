@@ -3893,6 +3893,32 @@
     document.addEventListener('click', (e) => {
       if (e.target !== inp && !drop.contains(e.target)) drop.style.display = 'none';
     });
+  
+  (function bindCgMobileQuickBar() {
+    const qb = document.getElementById('cgMobileQuickBar');
+    if (!qb || qb.dataset.bound) return;
+    qb.dataset.bound = '1';
+    qb.querySelectorAll('.mts-qb-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        qb.querySelectorAll('.mts-qb-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const t = btn.getAttribute('data-target');
+        if (t === 'financials' || t === 'news') {
+          const itab = document.querySelector(`.cg-insight-tab[data-insight-tab="${t}"]`);
+          if (itab) itab.click();
+          const card = document.querySelector('.cg-insight-card');
+          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (t === 'order') {
+          const ord = document.querySelector('.cg-order-card');
+          if (ord) ord.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          const ch = document.querySelector('.cg-chart-area');
+          if (ch) ch.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    });
   })();
+
+})();
 
 })();

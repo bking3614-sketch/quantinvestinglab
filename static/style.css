@@ -8571,3 +8571,173 @@ body {
   border: 1px solid rgba(245, 158, 11, 0.42);
   white-space: nowrap;
 }
+
+/* ==========================================================================
+   키움 MTS(영웅문) 벤치마킹 모바일 재무·뉴스·퀵점프 UX 업그레이드
+   ========================================================================== */
+.mts-mobile-quickbar {
+  display: none;
+}
+
+.mts-expand-btn {
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.mts-fin-subtabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.mts-fin-cat-btn {
+  background: rgba(30, 41, 59, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #94a3b8;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.mts-fin-cat-btn.active {
+  background: rgba(59, 130, 246, 0.25);
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+.mts-unit-hint {
+  margin-left: auto;
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.mts-key-row td {
+  background: rgba(56, 189, 248, 0.06);
+  color: #f8fafc;
+  font-weight: 700;
+}
+
+.mts-news-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mts-news-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.mts-news-card:hover {
+  border-color: rgba(56, 189, 248, 0.5);
+  background: rgba(30, 41, 59, 0.85);
+}
+
+.mts-news-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.mts-ai-pill {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.2);
+  color: #c4b5fd;
+  border: 1px solid rgba(139, 92, 246, 0.45);
+}
+
+.mts-news-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #f1f5f9;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.mts-news-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.mts-insight-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1200 !important;
+  background: #0b1120 !important;
+  overflow-y: auto !important;
+  padding: 16px 14px 40px !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+}
+
+@media (max-width: 768px) {
+  .mts-mobile-quickbar {
+    display: flex;
+    position: sticky;
+    top: 68px;
+    z-index: 90;
+    background: rgba(15, 23, 42, 0.96);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    padding: 7px 10px;
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mts-qb-btn {
+    flex: 1 0 auto;
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    color: #cbd5e1;
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .mts-qb-btn.active {
+    background: #2563eb;
+    border-color: #3b82f6;
+    color: #ffffff;
+  }
+
+  .sim-fin-matrix-table th,
+  .sim-fin-matrix-table td,
+  .cg-fin-table th,
+  .cg-fin-table td {
+    padding: 10px 8px;
+    font-size: 0.8rem;
+  }
+}
