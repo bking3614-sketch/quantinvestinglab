@@ -4133,11 +4133,13 @@ def _build_kr_dart_ai_summary(name: str, ticker: str, disclosures: List[Dict[str
             "정기 분기·사업보고서 및 최근 공시 이력 확인을 권장합니다."
         ]
 
-    cats = {"실적": 0, "정기보고": 0, "자사주": 0, "지분변동": 0, "IR/배당/주총": 0}
+    cats = {"실적": 0, "공급계약": 0, "정기보고": 0, "자사주": 0, "지분변동": 0, "IR/배당/주총": 0}
     for d in disclosures:
         t = str(d.get("title") or "")
         if any(k in t for k in ("잠정", "실적", "매출액또는손익구조", "영업(잠정)")):
             cats["실적"] += 1
+        elif any(k in t for k in ("단일판매", "공급계약", "수주")):
+            cats["공급계약"] += 1
         elif any(k in t for k in ("분기보고서", "반기보고서", "사업보고서")):
             cats["정기보고"] += 1
         elif "자기주식" in t:
@@ -4154,7 +4156,11 @@ def _build_kr_dart_ai_summary(name: str, ticker: str, disclosures: List[Dict[str
         f"최근 3개월 공시 {len(disclosures)}건 확인 ({cat_txt}).",
         f"최신 공시: [{latest.get('date') or '최근'}] '{latest.get('title')}' ({latest.get('submitter') or 'DART'})."
     ]
-    if cats["실적"] > 0 or cats["정기보고"] > 0:
+    if cats["공급계약"] > 0 and cats["실적"] > 0:
+        lines.append("실적 공시와 대규모 단일판매·공급계약 공시가 함께 확인되어 매출 가시성이 돋보입니다.")
+    elif cats["공급계약"] > 0:
+        lines.append("단일판매·공급계약 체결 공시가 포함되어 있어 향후 수주 및 매출 반영 규모를 확인하세요.")
+    elif cats["실적"] > 0 or cats["정기보고"] > 0:
         lines.append("실적·정기보고서 공시가 포함되어 있어 최신 매출 및 영업이익 추이를 바로 점검할 수 있습니다.")
     elif cats["자사주"] > 0 or cats["IR/배당/주총"] > 0:
         lines.append("자사주·배당·IR 등 주주환원 및 소통 관련 공시가 확인됩니다.")
@@ -4344,7 +4350,7 @@ def api_stock_insight():
 
     is_kr = _is_kr_ticker(ticker, country)
     disclosures, dart_status, dart_message = _fetch_recent_dart_disclosures(ticker, country, dart_api_key)
-    sec_ai_summary = _build_sec_ai_summary(name, ticker, disclosures) if not is_kr else []
+    sec_ai_summary = _build_sec_ai_summary(name, ticker, disclosures) if not is_kr else _build_kr_dart_ai_summary(name, ticker, disclosures)
 
     ai_lines = _generate_llm_stock_summary(name, ticker, metrics, disclosures, llm_provider, llm_api_key)
     if ai_lines:

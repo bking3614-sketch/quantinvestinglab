@@ -2235,7 +2235,7 @@
         let html = '';
 
         // 미국/해외 종목: AI 공시 핵심 정리 미니 카드 최상단 배치
-        if (!isKrTicker && Array.isArray(res.sec_ai_summary) && res.sec_ai_summary.length > 0) {
+        if (Array.isArray(res.sec_ai_summary) && res.sec_ai_summary.length > 0) {
           html += `
             <div class="cq-sec-summary-card">
               <div class="cq-sec-summary-title">🤖 AI 공시 핵심 정리</div>
