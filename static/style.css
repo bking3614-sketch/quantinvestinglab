@@ -8741,3 +8741,212 @@ body {
     font-size: 0.8rem;
   }
 }
+
+/* ==========================================================================
+   키움 영웅문S# MTS 모바일 하단 고정 엄지 탭바 · Key-Value 그리드 · 주문 스테퍼
+   ========================================================================== */
+.mts-bottom-nav {
+  display: none;
+}
+
+.mts-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.mts-kv-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.55);
+  font-size: 0.78rem;
+}
+
+.mts-kv-cell span {
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.mts-kv-cell strong {
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.mts-stepper-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+}
+
+.mts-stepper-wrap .sim-order-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+}
+
+.mts-step-btn {
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mts-step-btn:active {
+  background: rgba(56, 189, 248, 0.25);
+}
+
+.mts-news-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mts-news-filters {
+  display: flex;
+  gap: 6px;
+}
+
+.mts-nf-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(30, 41, 59, 0.75);
+  color: #94a3b8;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mts-nf-btn.active {
+  background: #2563eb;
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+.mts-nf-refresh {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(30, 41, 59, 0.85);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  #simTradingView,
+  #cgGameView {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .mts-bottom-nav {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 900;
+    background: rgba(11, 17, 32, 0.97);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(148, 163, 184, 0.22);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    gap: 4px;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  .mts-bottom-nav .mts-qb-btn {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 2px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 0.68rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .mts-bottom-nav .mts-qb-btn i {
+    font-size: 0.98rem;
+  }
+
+  .mts-bottom-nav .mts-qb-btn.active {
+    background: rgba(37, 99, 235, 0.22);
+    color: #60a5fa;
+  }
+
+  /* 모의 시뮬레이션 모바일 뷰 전환 */
+  #simTradingView[data-mobile-view="chart"] .sim-order-panel,
+  #simTradingView[data-mobile-view="chart"] .sim-bottom-grid {
+    display: none !important;
+  }
+
+  #simTradingView[data-mobile-view="order"] .sim-chart-stage,
+  #simTradingView[data-mobile-view="order"] .sim-tf-bar,
+  #simTradingView[data-mobile-view="order"] .sim-bottom-grid {
+    display: none !important;
+  }
+
+  #simTradingView[data-mobile-view="balance"] .sim-layout,
+  #simTradingView[data-mobile-view="balance"] .sim-tf-bar,
+  #simTradingView[data-mobile-view="balance"] #simInsightSection {
+    display: none !important;
+  }
+
+  #simTradingView[data-mobile-view="financials"] .sim-layout,
+  #simTradingView[data-mobile-view="financials"] .sim-tf-bar,
+  #simTradingView[data-mobile-view="financials"] #simBalanceSection,
+  #simTradingView[data-mobile-view="news"] .sim-layout,
+  #simTradingView[data-mobile-view="news"] .sim-tf-bar,
+  #simTradingView[data-mobile-view="news"] #simBalanceSection {
+    display: none !important;
+  }
+
+  #simTradingView[data-mobile-view="financials"] .sim-bottom-grid,
+  #simTradingView[data-mobile-view="news"] .sim-bottom-grid {
+    display: block !important;
+  }
+
+  /* 차트게임 모바일 뷰 전환 */
+  #cgGameView[data-mobile-view="chart"] .cg-right-panel {
+    display: none !important;
+  }
+
+  #cgGameView[data-mobile-view="order"] .cg-chart-panel {
+    display: none !important;
+  }
+  #cgGameView[data-mobile-view="order"] .cg-insight-card {
+    display: none !important;
+  }
+
+  #cgGameView[data-mobile-view="financials"] .cg-chart-panel,
+  #cgGameView[data-mobile-view="financials"] .cg-order-card,
+  #cgGameView[data-mobile-view="financials"] .cg-account-card,
+  #cgGameView[data-mobile-view="news"] .cg-chart-panel,
+  #cgGameView[data-mobile-view="news"] .cg-order-card,
+  #cgGameView[data-mobile-view="news"] .cg-account-card {
+    display: none !important;
+  }
+}

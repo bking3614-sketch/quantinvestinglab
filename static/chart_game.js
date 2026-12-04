@@ -3902,19 +3902,14 @@
       btn.addEventListener('click', () => {
         qb.querySelectorAll('.mts-qb-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
-        const t = btn.getAttribute('data-target');
+        const t = btn.getAttribute('data-target') || 'chart';
+        const gv = document.getElementById('cgGameView');
+        if (gv) gv.setAttribute('data-mobile-view', t);
         if (t === 'financials' || t === 'news') {
           const itab = document.querySelector(`.cg-insight-tab[data-insight-tab="${t}"]`);
           if (itab) itab.click();
-          const card = document.querySelector('.cg-insight-card');
-          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } else if (t === 'order') {
-          const ord = document.querySelector('.cg-order-card');
-          if (ord) ord.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } else {
-          const ch = document.querySelector('.cg-chart-area');
-          if (ch) ch.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     });
   })();

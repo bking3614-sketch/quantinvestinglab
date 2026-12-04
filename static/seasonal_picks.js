@@ -5177,15 +5177,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 72
         },
         {
-          "ticker": "FERG",
-          "name": "Ferguson Enterprises",
-          "sector": "Industrials",
-          "avgReturn": 3.06,
-          "upYears": 12,
-          "totalYears": 17,
-          "prob": 71
-        },
-        {
           "ticker": "DVN",
           "name": "Devon Energy",
           "sector": "Energy",
@@ -6133,15 +6124,6 @@ window.SEASONAL_PICKS_DATA = {
           "name": "팔로알토네트웍스 (PANW)",
           "sector": "사이버보안",
           "avgReturn": 6.79,
-          "upYears": 10,
-          "totalYears": 14,
-          "prob": 71
-        },
-        {
-          "ticker": "AMCR",
-          "name": "Amcor",
-          "sector": "Materials",
-          "avgReturn": 1.66,
           "upYears": 10,
           "totalYears": 14,
           "prob": 71

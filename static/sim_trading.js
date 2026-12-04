@@ -1022,6 +1022,31 @@
           <span class="cg-fin-source-badge ${srcClass}">${srcTxt}</span>
           <span class="sim-fin-date-hint">기준일: ${todayStr}</span>
         </div>
+        ${(() => {
+          const valObj = d.valuation || {};
+          const lq = qList.length ? qList[qList.length - 1] : (aList.length ? aList[aList.length - 1] : {});
+          const fmtRatio = (v, sfx = '') => (v !== null && v !== undefined && !isNaN(Number(v)) && Number(v) !== 0) ? `${Number(v).toFixed(2)}${sfx}` : '-';
+          const perStr = fmtRatio(valObj.per, '배');
+          const pbrStr = fmtRatio(valObj.pbr, '배');
+          const roeVal = valObj.roe !== null && valObj.roe !== undefined ? valObj.roe : lq.roe;
+          const roeStr = fmtRatio(roeVal, '%');
+          const debtVal = valObj.debt_ratio !== null && valObj.debt_ratio !== undefined ? valObj.debt_ratio : lq.debt_ratio;
+          const debtStr = fmtRatio(debtVal, '%');
+          const opmVal = valObj.op_margin !== null && valObj.op_margin !== undefined ? valObj.op_margin : lq.op_margin;
+          const opmStr = fmtRatio(opmVal, '%');
+          const fcfVal = valObj.free_cash_flow !== null && valObj.free_cash_flow !== undefined ? valObj.free_cash_flow : lq.free_cash_flow;
+          const fcfStr = formatSimFinAmount(fcfVal, currency);
+          return `
+            <div class="mts-kv-grid">
+              <div class="mts-kv-cell"><span>PER</span><strong>${perStr}</strong></div>
+              <div class="mts-kv-cell"><span>PBR</span><strong>${pbrStr}</strong></div>
+              <div class="mts-kv-cell"><span>ROE</span><strong>${roeStr}</strong></div>
+              <div class="mts-kv-cell"><span>부채비율</span><strong>${debtStr}</strong></div>
+              <div class="mts-kv-cell"><span>영업이익률</span><strong>${opmStr}</strong></div>
+              <div class="mts-kv-cell"><span>잉여현금(FCF)</span><strong>${fcfStr}</strong></div>
+            </div>
+          `;
+        })()}
         ${modeToggleHtml}
         ${dartBanner}
         <div class="sim-insight-empty">제공되는 재무제표가 없습니다.</div>
@@ -1205,9 +1230,19 @@
               </div>
               ${bullets.length ? `<ul style="padding-left:18px;margin:0;color:#cbd5e1;font-size:0.79rem;">${bullets.map(b => `<li>${b}</li>`).join('')}</ul>` : ''}
             </div>
-            <div class="mts-news-list">
-              ${articles.map((a, idx) => `
-                <a class="mts-news-card" href="${a.link || '#'}" target="_blank" rel="noopener noreferrer">
+            <div class="mts-news-toolbar">
+              <div class="mts-news-filters" id="simNewsFilters">
+                <button type="button" class="mts-nf-btn active" data-nfilter="all">전체</button>
+                <button type="button" class="mts-nf-btn" data-nfilter="news">뉴스</button>
+                <button type="button" class="mts-nf-btn" data-nfilter="notice">공시</button>
+              </div>
+              <button type="button" class="mts-nf-refresh" id="simNewsRefreshBtn" title="뉴스 새로고침"><i class="fa-solid fa-arrows-rotate"></i></button>
+            </div>
+            <div class="mts-news-list" id="simNewsCardsWrap">
+              ${articles.map((a, idx) => {
+                const isNotice = /공시|DART|SEC|보고서|8-K|10-Q|10-K/i.test(String(a.title || '') + String(a.source || ''));
+                return `
+                <a class="mts-news-card" data-ncat="${isNotice ? 'notice' : 'news'}" href="${a.link || '#'}" target="_blank" rel="noopener noreferrer">
                   <div class="mts-news-top">
                     ${idx < 3 ? '<span class="mts-ai-pill">✨ AI요약</span>' : ''}
                     <span class="mts-news-title">${a.title}</span>
@@ -1216,11 +1251,23 @@
                     <span>${a.date || '-'}</span>
                     <span>${a.source || '뉴스'} <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.65rem;opacity:0.7;"></i></span>
                   </div>
-                </a>
-              `).join('')}
+                </a>`;
+              }).join('')}
             </div>
           `;
         }
+        newsPane.querySelectorAll('#simNewsFilters .mts-nf-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            newsPane.querySelectorAll('#simNewsFilters .mts-nf-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const f = btn.getAttribute('data-nfilter') || 'all';
+            newsPane.querySelectorAll('#simNewsCardsWrap .mts-news-card').forEach(card => {
+              card.style.display = (f === 'all' || card.getAttribute('data-ncat') === f) ? 'flex' : 'none';
+            });
+          });
+        });
+        const refBtn = document.getElementById('simNewsRefreshBtn');
+        if (refBtn) refBtn.addEventListener('click', () => loadSimInsights());
       } catch (e) {
         newsPane.innerHTML = '<div class="sim-insight-empty">뉴스를 불러오지 못했습니다.</div>';
       }
@@ -1228,6 +1275,23 @@
   }
 
   function bindEvents() {
+
+    document.querySelectorAll('#simTradingView .mts-step-btn').forEach(sbtn => {
+      if (sbtn.dataset.bound) return;
+      sbtn.dataset.bound = '1';
+      sbtn.addEventListener('click', () => {
+        const targetId = sbtn.getAttribute('data-step-target');
+        const dir = Number(sbtn.getAttribute('data-step') || 1);
+        const inp = targetId ? document.getElementById(targetId) : null;
+        if (!inp || inp.disabled) return;
+        const cur = parseFloat(inp.value || '0') || 0;
+        const delta = targetId === 'simOrderQtyInput' ? 1 : (cur >= 10000 ? 100 : (cur >= 1000 ? 10 : 1));
+        const nextVal = Math.max(0, Number((cur + dir * delta).toFixed(2)));
+        inp.value = String(nextVal);
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
+
 
     const simExpBtn = document.getElementById('simInsightExpandBtn');
     const simInsSec = document.getElementById('simInsightSection');
@@ -1247,21 +1311,14 @@
         btn.addEventListener('click', () => {
           simQb.querySelectorAll('.mts-qb-btn').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
-          const t = btn.getAttribute('data-target');
+          const t = btn.getAttribute('data-target') || 'chart';
+          const rootView = document.getElementById('simTradingView');
+          if (rootView) rootView.setAttribute('data-mobile-view', t);
           if (t === 'financials' || t === 'news') {
             const tabBtn = document.querySelector(`#simInsightTabs .sim-ptab-btn[data-itab="${t}"]`);
             if (tabBtn) tabBtn.click();
-            if (simInsSec) simInsSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          } else if (t === 'balance') {
-            const b = document.getElementById('simBalanceSection');
-            if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          } else if (t === 'order') {
-            const o = document.querySelector('#simTradingView .sim-order-panel');
-            if (o) o.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          } else {
-            const c = document.querySelector('#simTradingView .sim-chart-panel');
-            if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         });
       });
     }
