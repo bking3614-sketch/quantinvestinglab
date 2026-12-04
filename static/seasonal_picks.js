@@ -2429,15 +2429,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 73
         },
         {
-          "ticker": "SW",
-          "name": "Smurfit Westrock",
-          "sector": "Materials",
-          "avgReturn": 4.23,
-          "upYears": 13,
-          "totalYears": 18,
-          "prob": 72
-        },
-        {
           "ticker": "META",
           "name": "메타 (META)",
           "sector": "소셜·AI",

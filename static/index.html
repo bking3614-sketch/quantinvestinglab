@@ -4348,7 +4348,7 @@
           <span class="info-badge">개인정보 보호법 제30조 준수</span>
           <h1>My Quant Investing Labs 개인정보 처리방침</h1>
           <div class="info-meta">
-            <span><strong>시행일:</strong> 2026년 12월 4일</span>
+            <span><strong>시행일:</strong> 2026년 12월 5일</span>
             <span><strong>서비스명:</strong> My Quant Investing Labs</span>
             <span><strong>개인정보 보호책임자:</strong> My Quant Investing Labs 운영자</span>
             <span><strong>이메일:</strong> <a href="mailto:ahnpower@naver.com">ahnpower@naver.com</a></span>
@@ -4359,11 +4359,11 @@
           <h2>제1조 (총칙 및 데이터 처리 구조)</h2>
           <p>My Quant Investing Labs(이하 "서비스")는 「개인정보 보호법」 제30조에 따라 정보주체의 개인정보를 보호하고 이와 관련한 고충을 신속하고 원활하게 처리하기 위하여 다음과 같이 개인정보 처리방침을 수립·공개합니다.</p>
           <ul>
-            <li><strong>비로그인 이용 원칙:</strong> 계절성 스위칭, 영구 포트폴리오, 올웨더 포트폴리오, 동적 자산 배분, 마법공식 스크리너 및 일반 차트게임 기능은 별도의 회원가입이나 로그인 없이 이용할 수 있으며, 이 경우 개인을 식별할 수 있는 정보를 수집하지 않습니다.</li>
+            <li><strong>비로그인 이용 원칙:</strong> 계절성 스위칭, 영구 포트폴리오, 올웨더 포트폴리오, 동적 자산 배분, 마법공식 스크리너, 일반 차트게임 및 <strong>퀀트교육연구소(초등·중등 과정 및 인터랙티브 교구)</strong> 기능은 별도의 회원가입이나 로그인 없이 이용할 수 있으며, 이 경우 개인을 식별할 수 있는 정보를 수집하지 않습니다.</li>
             <li><strong>Google OAuth 커리어 모드:</strong> 차트게임의 커리어 기록 저장 및 랭킹 연동을 원하는 이용자에 한하여 Google OAuth 로그인을 제공합니다.</li>
             <li><strong>AI API 키(BYOK) 및 OpenDART 개인 API 키 브라우저 격리 저장:</strong> 이용자가 AI 애널리스트 및 공시 재무 조회를 위해 직접 입력하는 Gemini, OpenAI, Anthropic API 키 및 금융감독원 <strong>OpenDART 개인 API 키</strong>는 이용자 기기의 브라우저 <code>localStorage</code>에만 저장되며, 서비스 백엔드 서버 데이터베이스에는 일절 영구 보관하지 않습니다.</li>
-            <li><strong>브라우저 로컬 저장소(localStorage) 사용자 설정 저장:</strong> 매수·매도 체크리스트 사용자 선택 기준 종목(<code>SPY</code>, <code>QQQ</code>, <code>SOXX</code>, <code>^KS11</code>, <code>^KQ11</code>) 및 수동 체크 상태, 차트게임·모의 시뮬레이션 가상 계좌·거래 내역·보조지표 설정은 브라우저 로컬 저장소에 저장되어 재접속 시 복원됩니다.</li>
-            <li><strong>외부 시세·재무 데이터 연동 및 투자 면책:</strong> Yahoo Finance(주가·월별 계절성·재무제표), 네이버 금융(국내 주식 시세·차트·종목 검색), 금융감독원 OpenDART 및 미국 SEC EDGAR(기업 공시 재무제표)의 공개 시장·공시 데이터를 연동하여 제공하며, 모든 정보는 투자 참고용으로 최종 투자 판단의 책임은 이용자 본인에게 있습니다.</li>
+            <li><strong>브라우저 로컬 저장소(localStorage) 사용자 설정 저장:</strong> 매수·매도 체크리스트 사용자 선택 기준 종목(<code>SPY</code>, <code>QQQ</code>, <code>SOXX</code>, <code>^KS11</code>, <code>^KQ11</code>) 및 수동 체크 상태, 차트게임·모의 시뮬레이션 가상 계좌·거래 내역·보조지표 설정, 그리고 <strong>[퀀트교육연구소 &gt; 중등] 탐구 일지(수행평가 워크시트) 임시저장 데이터</strong>는 이용자 기기의 브라우저 로컬 저장소에만 저장되어 재접속 시 복원되며 서버에는 전송·보관되지 않습니다.</li>
+            <li><strong>외부 시세·재무·수급 데이터 연동 및 투자 면책:</strong> Yahoo Finance(주가·월별 계절성·재무제표), 네이버 금융(국내 주식 시세·차트·종목 검색·1~20거래일 투자자별 수급 동향), 금융감독원 OpenDART 및 미국 SEC EDGAR(기업 공시 재무제표)의 공개 시장·공시 데이터를 연동하여 제공하며, 모든 정보는 투자·학습 참고용으로 최종 투자 판단의 책임은 이용자 본인에게 있습니다.</li>
           </ul>
         </section>
 
@@ -4386,9 +4386,14 @@
                   <td>Google OAuth 2.0 인증 동의 시 Supabase Auth를 통해 수집</td>
                 </tr>
                 <tr>
-                  <td>차트게임 커리어 기록 (선택)</td>
-                  <td>누적 자산, 승률, 평균 수익률, 손익비, 게임 플레이 로그</td>
-                  <td>로그인 상태에서 차트게임 진행 시 자동 생성·저장</td>
+                  <td>포트폴리오·관심종목·커리어 기록 (선택)</td>
+                  <td>저장된 포트폴리오, 관심종목, 모의투자·차트게임 누적 자산·승률·플레이 로그</td>
+                  <td>로그인 상태에서 포트폴리오 동기화·차트게임·모의 시뮬레이션 이용 시 자동 생성·저장</td>
+                </tr>
+                <tr>
+                  <td>AI 퀀트 어시스턴트 및 AI 튜터 대화 (선택)</td>
+                  <td>사용자가 입력한 투자·학습 질문 및 화면 컨텍스트(서버 영구 미저장)</td>
+                  <td>AI 퀀트 챗봇 및 초·중등 AI 퀀트 튜터 질의 시 실시간 응답 생성을 위해 일시 처리</td>
                 </tr>
                 <tr>
                   <td>접속 및 보안 로그 (자동)</td>
@@ -4418,7 +4423,7 @@
           <ul>
             <li><strong>회원 정보 및 커리어 기록:</strong> 회원 탈퇴 요청 시 지체 없이 복구 불가능한 방법으로 영구 삭제합니다.</li>
             <li><strong>접속 및 보안 로그:</strong> 서비스 보안 및 장애 대응 목적 달성 후 최대 3개월 이내에 자동 삭제합니다.</li>
-            <li><strong>브라우저 로컬 저장소(localStorage) 및 PWA 캐시 저장 정보:</strong> 매수·매도 체크리스트 기준 종목 및 수동 체크 상태, 차트게임·모의 시뮬레이션 가상 계좌·거래 내역·보조지표 설정, AI API 키·OpenDART 개인 API 키, PWA 오프라인·정적 캐시 데이터는 이용자 기기 내(<code>localStorage</code>/Cache Storage)에만 보관되며, 브라우저 설정 또는 앱 데이터 삭제로 즉시 파기할 수 있습니다.</li>
+            <li><strong>브라우저 로컬 저장소(localStorage) 및 PWA 캐시 저장 정보:</strong> 매수·매도 체크리스트 기준 종목 및 수동 체크 상태, 차트게임·모의 시뮬레이션 가상 계좌·거래 내역·보조지표 설정, 중등 퀀트 탐구 일지 임시저장 데이터, AI API 키·OpenDART 개인 API 키, PWA 오프라인·정적 캐시 데이터는 이용자 기기 내(<code>localStorage</code>/Cache Storage)에만 보관되며, 브라우저 설정 또는 앱 데이터 삭제로 즉시 파기할 수 있습니다.</li>
           </ul>
         </section>
 
@@ -4471,8 +4476,8 @@
         </section>
 
         <section class="info-article">
-          <h2>제8조 (만 14세 미만 아동의 개인정보 처리)</h2>
-          <p>본 서비스는 만 14세 미만 아동을 대상으로 하지 않으며, 만 14세 미만 아동의 개인정보를 의도적으로 수집하지 않습니다. 만 14세 미만 아동의 개인정보가 수집된 사실을 인지한 경우 지체 없이 해당 정보를 파기합니다.</p>
+          <h2>제8조 (만 14세 미만 아동의 개인정보 처리 및 교육용 기능 보호)</h2>
+          <p><strong>[퀀트교육연구소(초등·중등 과정)]</strong>을 포함한 모든 교육·백테스트 기능은 회원가입이나 개인정보 수집 없이 누구나 이용할 수 있도록 설계되어 있습니다. 초등 퀴즈 응답 및 중등 탐구 일지 작성 내용은 이용자 기기(브라우저 메모리·<code>localStorage</code>)에만 저장되며 서비스 서버로 전송·수집되지 않습니다. Google OAuth 로그인 기반 커리어·동기화 기능은 만 14세 이상 이용자를 대상으로 하며, 만 14세 미만 아동의 개인정보가 수집된 사실을 인지한 경우 지체 없이 해당 정보를 파기합니다.</p>
         </section>
 
         <section class="info-article">
@@ -4502,7 +4507,7 @@
 
         <section class="info-article">
           <h2>제11조 (개인정보 처리방침의 변경)</h2>
-          <p>본 개인정보 처리방침은 <strong>2026년 12월 4일</strong>부터 시행됩니다. 법령·정책 또는 서비스 변경에 따라 내용이 추가·삭제·수정되는 경우에는 변경 사항 시행일 최소 <strong>7일 전</strong>에 서비스 내 공지사항 또는 본 페이지를 통해 고지합니다.</p>
+          <p>본 개인정보 처리방침은 <strong>2026년 12월 5일</strong>부터 시행됩니다. 법령·정책 또는 서비스 변경에 따라 내용이 추가·삭제·수정되는 경우에는 변경 사항 시행일 최소 <strong>7일 전</strong>에 서비스 내 공지사항 또는 본 페이지를 통해 고지합니다.</p>
         </section>
       </div>
     </div>
@@ -4526,12 +4531,12 @@
                 <span class="info-sitemap-desc">CNN Fear &amp; Greed, VIX, S&amp;P 500 MDD, KOSPI·삼성전자 PBR 실시간 모니터링</span>
               </li>
               <li>
-                <button type="button" class="info-jump-link" data-jump-tab="checklist">매수 체크리스트 &amp; 매도 체크리스트</button>
+                <button type="button" class="info-jump-link" data-jump-tab="checklist">매수/매도 신호등 체크리스트</button>
                 <span class="info-sitemap-desc">기준 종목 자유 선택(SPY, QQQ, SOXX, KOSPI ^KS11, KOSDAQ ^KQ11), [단기] 60일 이격도 130 법칙, 월말 종가 기준 5개월 이평선 이탈 포함</span>
               </li>
               <li>
                 <button type="button" class="info-jump-link" data-jump-tab="checklist">이번 달 계절성 상위 종목 &amp; 펀더멘털·수급 분석</button>
-                <span class="info-sitemap-desc">현재 월 한국·미국 상승 확률 상위 10종목 및 국내·해외 주식 밸류에이션·수급 조회</span>
+                <span class="info-sitemap-desc">현재 월 한국·미국 상승 확률 상위 10종목 및 국내(1·2·3·4·5·20거래일 수급)·해외 주식 펀더멘털 분석</span>
               </li>
             </ul>
           </section>
@@ -4590,12 +4595,12 @@
             <h2>퀀트교육연구소 (Quant Education Lab)</h2>
             <ul class="info-sitemap-list">
               <li>
-                <button type="button" class="info-jump-link" data-jump-tab="eduelementary">초등 과정</button>
-                <span class="info-sitemap-desc">용돈·저축·복리·분산투자 기초 개념을 배우는 초등 경제·퀀트 탐구실</span>
+                <button type="button" class="info-jump-link" data-jump-tab="eduelementary">초등 과정 (초등 퀀트 탐험대)</button>
+                <span class="info-sitemap-desc">2022 개정 교육과정(수학·사회·실과) 5차시 미션형 수업, 복리 눈사람 시뮬레이터, 3D 용어 플립 카드·퀴즈 및 초등 AI 퀀트 튜터</span>
               </li>
               <li>
-                <button type="button" class="info-jump-link" data-jump-tab="edumiddle">중등 과정</button>
-                <span class="info-sitemap-desc">재무제표(PER·PBR), 이동평균선·MDD, 데이터 기반 백테스트 원리를 배우는 중등 퀀트 탐구실</span>
+                <button type="button" class="info-jump-link" data-jump-tab="edumiddle">중등 과정 (중등 퀀트 팩터 연구소)</button>
+                <span class="info-sitemap-desc">2022 개정 교육과정(수학·정보·사회) 5차시 수업, 멀티팩터 가중치 실험기, A4 수행평가 탐구 일지(인쇄/PDF/.txt) 및 중등 AI 퀀트 튜터</span>
               </li>
             </ul>
           </section>
