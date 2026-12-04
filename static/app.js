@@ -161,8 +161,8 @@ document.addEventListener('DOMContentLoaded', () => {
     paneStockSeasonality: document.getElementById('paneStockSeasonality'),
     paneChartGame: document.getElementById('paneChartGame'),
     paneSimTrading: document.getElementById('paneSimTrading'),
-    paneEduElementary: document.getElementById('paneEduElementary'),
-    paneEduMiddle: document.getElementById('paneEduMiddle'),
+    paneEduElementary: document.getElementById('paneQuantEduElem'),
+    paneEduMiddle: document.getElementById('paneQuantEduMiddle'),
     paneChecklist: document.getElementById('paneChecklist'),
     panePrivacy: document.getElementById('panePrivacy'),
     paneSitemap: document.getElementById('paneSitemap'),
@@ -1929,6 +1929,14 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       } else if (tab === 'stockseasonality') {
         if (window.initStockSeasonalityIfNeeded) {
           window.initStockSeasonalityIfNeeded();
+        }
+      } else if (tab === 'eduelementary') {
+        if (window.initQuantEduElemIfNeeded) {
+          window.initQuantEduElemIfNeeded();
+        }
+      } else if (tab === 'edumiddle') {
+        if (window.initQuantEduMiddleIfNeeded) {
+          window.initQuantEduMiddleIfNeeded();
         }
       } else if (tab === 'permanent' && !state.perm.latestResult) {
         runPermanentBacktest();

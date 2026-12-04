@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="custom_quant.css">
   <link rel="stylesheet" href="chart_game.css?v=20261205_mts_thumb">
   <link rel="stylesheet" href="ai_chat.css">
+  <link rel="stylesheet" href="quant_edu.css?v=20261205_edu_complete">
   <!-- PWA 전체화면(Standalone) 앱 설정 -->
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#0b1120">
@@ -367,6 +368,27 @@
           <i class="fa-solid fa-book-open"></i>
           <span>중등</span>
         </button>
+      </div>
+    </div>
+
+    <!-- 🎯 [퀀트교육연구소] 전역 수업 미션 안내 배너 🎯 -->
+    <div class="edu-mission-banner" id="eduMissionBanner" style="display: none;" role="region" aria-label="수업 미션 안내">
+      <div class="edu-mission-banner-inner">
+        <div class="edu-mission-left">
+          <span class="edu-mission-badge"><i class="fa-solid fa-graduation-cap"></i> 2022 개정 퀀트 미션</span>
+          <div class="edu-mission-copy">
+            <strong class="edu-mission-title" id="eduMissionTitle">-</strong>
+            <span class="edu-mission-text" id="eduMissionText">-</span>
+          </div>
+        </div>
+        <div class="edu-mission-actions">
+          <button type="button" class="edu-mission-back-btn" id="eduMissionBackBtn">
+            <i class="fa-solid fa-pen-to-square"></i> 탐구 일지 적으러 돌아가기
+          </button>
+          <button type="button" class="edu-mission-close-btn" id="eduMissionCloseBtn" aria-label="미션 닫기">
+            <i class="fa-solid fa-xmark"></i> 미션 닫기
+          </button>
+        </div>
       </div>
     </div>
 
@@ -4304,63 +4326,17 @@
     </div><!-- /paneChecklist -->
 
     <!-- ════════════════════════════════════════════════════════════
-         [퀀트교육연구소 - 초등] (#paneEduElementary)
+         [퀀트교육연구소 - 초등] (#paneQuantEduElem)
          ════════════════════════════════════════════════════════════ -->
-    <div class="tab-pane info-tab-pane" id="paneEduElementary" style="display: none;">
-      <div class="info-page-container">
-        <header class="info-hero">
-          <span class="info-badge"><i class="fa-solid fa-seedling"></i> 퀀트교육연구소 · 초등 과정</span>
-          <h1>초등 경제·퀀트 기초 탐구실</h1>
-          <p>어린이가 돈의 흐름, 저축과 복리, 분산 투자의 원리를 쉽고 재미있는 시각적 사례로 배우는 공간입니다.</p>
-        </header>
-
-        <div class="info-content-stack">
-          <section class="info-article">
-            <h2>1. 돈과 가격의 원리 이해하기</h2>
-            <p>용돈 기입장을 통해 수입과 지출을 구분하고, 필요한 것(Needs)과 원하는 것(Wants)을 나누어 합리적인 소비 습관을 기릅니다.</p>
-          </section>
-
-          <section class="info-article">
-            <h2>2. 눈덩이처럼 불어나는 복리의 마법</h2>
-            <p>단리와 복리의 차이를 그래프와 숫자로 비교하며, 작은 금액도 꾸준한 시간과 만나면 큰 자산이 되는 원리를 익힙니다.</p>
-          </section>
-
-          <section class="info-article">
-            <h2>3. 계란을 한 바구니에 담지 않는 분산 투자</h2>
-            <p>좋아하는 브랜드(삼성전자, 애플, 디즈니 등)를 중심으로 회사가 하는 일을 살펴보고, 여러 자산에 나누어 투자해 위험을 줄이는 방법을 배웁니다.</p>
-          </section>
-        </div>
-      </div>
+    <div class="tab-pane info-tab-pane" id="paneQuantEduElem" style="display: none;">
+      <div id="quantEduElemRoot"></div>
     </div>
 
     <!-- ════════════════════════════════════════════════════════════
-         [퀀트교육연구소 - 중등] (#paneEduMiddle)
+         [퀀트교육연구소 - 중등] (#paneQuantEduMiddle)
          ════════════════════════════════════════════════════════════ -->
-    <div class="tab-pane info-tab-pane" id="paneEduMiddle" style="display: none;">
-      <div class="info-page-container">
-        <header class="info-hero">
-          <span class="info-badge"><i class="fa-solid fa-book-open"></i> 퀀트교육연구소 · 중등 과정</span>
-          <h1>중등 데이터·퀀트 전략 탐구실</h1>
-          <p>기초 재무제표 해석, 이동평균선·이격도 같은 기술적 지표, 그리고 데이터 기반 백테스트의 핵심 원리를 체계적으로 학습합니다.</p>
-        </header>
-
-        <div class="info-content-stack">
-          <section class="info-article">
-            <h2>1. 기업의 성적표 읽기 (매출·영업이익·PER·PBR)</h2>
-            <p>기업의 매출액과 영업이익이 어떻게 만들어지는지 이해하고, PER과 PBR을 활용해 기업의 가치가 비싼지 싼지 스스로 비교해 봅니다.</p>
-          </section>
-
-          <section class="info-article">
-            <h2>2. 데이터로 시장을 보는 기술적 지표 (이동평균선 · MDD)</h2>
-            <p>60일·200일 이동평균선의 의미와 최대 낙폭(MDD)의 개념을 배우고, 감정에 흔들리지 않는 규칙 기반 매수·매도 원칙을 세워 봅니다.</p>
-          </section>
-
-          <section class="info-article">
-            <h2>3. 가설 검증과 백테스트 실전</h2>
-            <p>계절성 스위칭, 영구 포트폴리오, 마법공식 등 검증된 전략을 과거 데이터에 적용해 보고, 수익률과 위험(변동성·샤프지수)의 균형을 탐구합니다.</p>
-          </section>
-        </div>
-      </div>
+    <div class="tab-pane info-tab-pane" id="paneQuantEduMiddle" style="display: none;">
+      <div id="quantEduMiddleRoot"></div>
     </div>
 
     <!-- ════════════════════════════════════════════════════════════
@@ -5016,7 +4992,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
   <script src="ai_chat.js"></script>
-  <script src="app.js?v=20261205_edu_menu"></script>
+  <script src="app.js?v=20261205_edu_complete"></script>
   <script src="custom_quant.js?v=20261205_kr_ai_card"></script>
   <script src="chart_game.js?v=20261205_mts_thumb"></script>
   <script src="seasonal_picks.js?v=20261204_kr_seasonality_fix"></script>
@@ -5418,5 +5394,6 @@
   <button type="button" class="btn-scroll-top" id="btnScrollTop" aria-label="페이지 맨 위로 이동" title="맨 위로">
     <i class="fa-solid fa-arrow-up"></i>
   </button>
+  <script src="quant_edu.js?v=20261205_edu_complete"></script>
 </body>
 </html>
