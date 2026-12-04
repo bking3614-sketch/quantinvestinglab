@@ -5497,6 +5497,18 @@ textarea:focus-visible {
   white-space: nowrap;
 }
 
+.settings-tabs-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.settings-tabs-4 .settings-tab-btn {
+  font-size: 0.75rem;
+  padding: 8px 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .dart-status-row {
   display: flex;
   align-items: center;
@@ -5549,6 +5561,9 @@ textarea:focus-visible {
 @media (max-width: 480px) {
   .settings-tabs-3 {
     grid-template-columns: 1fr;
+  }
+  .settings-tabs-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

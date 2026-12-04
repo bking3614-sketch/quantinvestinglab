@@ -548,3 +548,83 @@
   font-size: 0.8rem;
   line-height: 1.45;
 }
+
+
+/* ==========================================================================
+   [환경설정 > 언어설정] 4번째 탭 & 토스트 알림 스타일
+   ========================================================================== */
+.lang-radio-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.lang-radio-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.75);
+  color: #cbd5e1;
+  cursor: pointer;
+  text-align: center;
+  font-size: 0.84rem;
+  font-weight: 600;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.lang-radio-card input[type="radio"] {
+  display: none;
+}
+
+.lang-radio-card .lang-flag {
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.lang-radio-card:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #f8fafc;
+}
+
+.lang-radio-card.active {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: rgba(56, 189, 248, 0.75);
+  color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.3);
+}
+
+.i18n-toast {
+  position: fixed;
+  bottom: 26px;
+  right: 24px;
+  z-index: 2000;
+  padding: 11px 18px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+  font-size: 0.85rem;
+  font-weight: 700;
+  box-shadow: 0 10px 28px rgba(2, 6, 23, 0.55);
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.i18n-toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (max-width: 640px) {
+  .lang-radio-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -3752,6 +3752,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
   const checklistState = {
     initialized: false,
     loading: false,
+    lastData: null,
     fgChart: null,
     vixChart: null
   };
@@ -3786,9 +3787,11 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (!resp.ok || res.status === 'error') {
         throw new Error(res.message || `서버 오류 (${resp.status})`);
       }
+      checklistState.lastData = res;
       if (updatedEl) updatedEl.textContent = `실시간 시장·기술적 지표 연동 완료 · 최근 갱신 ${res.updated_at}`;
       renderChecklistCharts(res);
       renderChecklistTables(res);
+      if (window.QuantI18n) window.QuantI18n.applyDomTranslations(document.getElementById('paneChecklist'));
     } catch (err) {
       if (updatedEl) updatedEl.textContent = `조회 실패: ${err.message}`;
     } finally {
@@ -4493,6 +4496,20 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     await fetchDateRange();
     await checkDataStatus();
   }
+
+  window.addEventListener('mq-lang-changed', () => {
+    if (checklistState.lastData) {
+      const updatedEl = document.getElementById('clUpdatedAt');
+      if (updatedEl) {
+        updatedEl.textContent = `실시간 시장·기술적 지표 연동 완료 · 최근 갱신 ${checklistState.lastData.updated_at}`;
+      }
+      renderChecklistCharts(checklistState.lastData);
+      renderChecklistTables(checklistState.lastData);
+    }
+    if (window.QuantI18n) {
+      window.QuantI18n.applyDomTranslations(document.body);
+    }
+  });
 
   init();
 });

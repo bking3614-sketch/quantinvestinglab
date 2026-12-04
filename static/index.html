@@ -10,10 +10,10 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-  <link rel="stylesheet" href="style.css?v=20261205_cl_toolbar_clean">
+  <link rel="stylesheet" href="style.css?v=20261205_i18n_final">
   <link rel="stylesheet" href="custom_quant.css">
   <link rel="stylesheet" href="chart_game.css?v=20261205_mts_thumb">
-  <link rel="stylesheet" href="ai_chat.css">
+  <link rel="stylesheet" href="ai_chat.css?v=20261205_i18n_1">
   <link rel="stylesheet" href="quant_edu.css?v=20261205_edu_complete">
   <!-- PWA 전체화면(Standalone) 앱 설정 -->
   <link rel="manifest" href="/manifest.json">
@@ -29,6 +29,7 @@
       });
     }
   </script>
+  <script src="i18n.js?v=20261205_i18n_final"></script>
 </head>
 <body>
   <!-- 전용 인트로 랜딩 게이트 (비로그인 시 표시) -->
@@ -4996,8 +4997,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
-  <script src="ai_chat.js"></script>
-  <script src="app.js?v=20261205_edu_complete"></script>
+  <script src="ai_chat.js?v=20261205_i18n_final"></script>
+  <script src="app.js?v=20261205_i18n_final"></script>
   <script src="custom_quant.js?v=20261205_kr_ai_card"></script>
   <script src="chart_game.js?v=20261205_mts_thumb"></script>
   <script src="seasonal_picks.js?v=20261204_kr_seasonality_fix"></script>
@@ -5071,16 +5072,17 @@
   <div id="aiSettingsModal" class="ai-settings-overlay" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="aiSettingsTitle">
     <div class="ai-settings-card settings-modal-card">
       <div class="ai-settings-header">
-        <h3 id="aiSettingsTitle"><i class="fa-solid fa-gear text-primary"></i> 환경설정</h3>
+        <h3 id="aiSettingsTitle"><i class="fa-solid fa-gear text-primary"></i> <span data-i18n="settings.title">환경설정</span></h3>
         <button type="button" class="sb-login-close" id="aiBtnCloseSettings" aria-label="닫기" style="position: static;">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
 
-      <div class="settings-tabs settings-tabs-3" id="settingsModalTabs" role="tablist">
-        <button type="button" class="settings-tab-btn active" data-settings-tab="ai" role="tab" aria-selected="true">🤖 AI API 설정</button>
-        <button type="button" class="settings-tab-btn" data-settings-tab="dart" role="tab" aria-selected="false">🔑 OpenDART 설정</button>
-        <button type="button" class="settings-tab-btn" data-settings-tab="cg" role="tab" aria-selected="false">📈 차트게임 지표 설정</button>
+      <div class="settings-tabs settings-tabs-4" id="settingsModalTabs" role="tablist">
+        <button type="button" class="settings-tab-btn active" data-settings-tab="ai" role="tab" aria-selected="true" data-i18n="settings.tab.ai">🤖 AI API 설정</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="dart" role="tab" aria-selected="false" data-i18n="settings.tab.dart">🔑 OpenDART 설정</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="cg" role="tab" aria-selected="false" data-i18n="settings.tab.cg">📈 차트게임 지표 설정</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="lang" role="tab" aria-selected="false" data-i18n="settings.tab.lang">🌐 언어설정</button>
       </div>
 
       <div id="settingsPaneAi" class="settings-pane">
@@ -5286,6 +5288,32 @@
           <button type="button" id="cgPrefSaveBtn" class="ai-settings-save-btn">설정 저장하기</button>
         </div>
       </div>
+
+      <!-- 4) 언어설정 패널 -->
+      <div id="settingsPaneLang" class="settings-pane" style="display: none;">
+        <div class="ai-settings-field">
+          <label data-i18n="settings.lang.heading">화면 표시 언어 선택</label>
+          <p class="ai-settings-hint" style="margin-top: 2px;" data-i18n="settings.lang.desc">선택한 언어가 대시보드 메뉴, 환경설정 및 주요 화면에 즉시 적용됩니다.</p>
+          <div class="lang-radio-grid" id="langRadioGrid">
+            <label class="lang-radio-card active" data-lang-opt="ko">
+              <input type="radio" name="appLangRadio" value="ko" checked>
+              <span class="lang-flag">🇰🇷</span>
+              <span data-i18n="settings.lang.ko">한국어 (Korean)</span>
+            </label>
+            <label class="lang-radio-card" data-lang-opt="en">
+              <input type="radio" name="appLangRadio" value="en">
+              <span class="lang-flag">🇺🇸</span>
+              <span data-i18n="settings.lang.en">영어 (English)</span>
+            </label>
+            <label class="lang-radio-card" data-lang-opt="ja">
+              <input type="radio" name="appLangRadio" value="ja">
+              <span class="lang-flag">🇯🇵</span>
+              <span data-i18n="settings.lang.ja">일본어 (Japanese)</span>
+            </label>
+          </div>
+        </div>
+        <button type="button" id="langSettingsApplyBtn" class="ai-settings-save-btn" data-i18n="settings.lang.apply">적용하기</button>
+      </div>
     </div>
   </div>
 
@@ -5399,6 +5427,6 @@
   <button type="button" class="btn-scroll-top" id="btnScrollTop" aria-label="페이지 맨 위로 이동" title="맨 위로">
     <i class="fa-solid fa-arrow-up"></i>
   </button>
-  <script src="quant_edu.js?v=20261205_edu_complete"></script>
+  <script src="quant_edu.js?v=20261205_i18n_final"></script>
 </body>
 </html>

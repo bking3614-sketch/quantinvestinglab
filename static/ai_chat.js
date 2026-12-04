@@ -570,6 +570,7 @@
     const paneAi = document.getElementById('settingsPaneAi');
     const paneDart = document.getElementById('settingsPaneDart');
     const paneCg = document.getElementById('settingsPaneCg');
+    const paneLang = document.getElementById('settingsPaneLang');
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         const target = btn.getAttribute('data-settings-tab') || 'ai';
@@ -581,8 +582,60 @@
         if (paneAi) paneAi.style.display = target === 'ai' ? 'block' : 'none';
         if (paneDart) paneDart.style.display = target === 'dart' ? 'block' : 'none';
         if (paneCg) paneCg.style.display = target === 'cg' ? 'block' : 'none';
+        if (paneLang) paneLang.style.display = target === 'lang' ? 'block' : 'none';
       });
     });
+
+    function showI18nToast(msg) {
+      let toast = document.getElementById('i18nLangToast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'i18nLangToast';
+        toast.className = 'i18n-toast';
+        document.body.appendChild(toast);
+      }
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    function syncLangCardsUI(langCode) {
+      const cards = document.querySelectorAll('#langRadioGrid .lang-radio-card');
+      cards.forEach(card => {
+        const val = card.getAttribute('data-lang-opt');
+        const radio = card.querySelector('input[type="radio"]');
+        const isSel = val === langCode;
+        card.classList.toggle('active', isSel);
+        if (radio) radio.checked = isSel;
+      });
+    }
+
+    if (window.QuantI18n) {
+      syncLangCardsUI(window.QuantI18n.getLang());
+    }
+
+    document.querySelectorAll('#langRadioGrid .lang-radio-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const chosen = card.getAttribute('data-lang-opt') || 'ko';
+        syncLangCardsUI(chosen);
+        if (window.QuantI18n) {
+          window.QuantI18n.setLang(chosen);
+        }
+      });
+    });
+
+    const langApplyBtn = document.getElementById('langSettingsApplyBtn');
+    if (langApplyBtn) {
+      langApplyBtn.addEventListener('click', () => {
+        const checked = document.querySelector('input[name="appLangRadio"]:checked');
+        const chosen = checked ? checked.value : 'ko';
+        if (window.QuantI18n) {
+          window.QuantI18n.setLang(chosen);
+          showI18nToast(window.QuantI18n.t('settings.lang.toast'));
+        }
+      });
+    }
 
     const dartEyeBtn = document.getElementById('globalDartToggleVisBtn');
     const dartInp = document.getElementById('globalDartApiKeyInput');
@@ -796,7 +849,17 @@
       msgBox.scrollTop = msgBox.scrollHeight;
 
       try {
-        const contextSummary = String(getContextSummary() || '').trim();
+        const appLang = window.QuantI18n ? window.QuantI18n.getLang() : 'ko';
+        const langInstruction =
+          appLang === 'en'
+            ? '[RESPONSE LANGUAGE: ENGLISH] Please respond exclusively in clear, natural English.'
+            : appLang === 'ja'
+              ? '[RESPONSE LANGUAGE: JAPANESE] 必ず自然で分かりやすい日本語のみで回答してください。'
+              : '';
+        const rawContext = String(getContextSummary() || '').trim();
+        const contextSummary = langInstruction
+          ? (rawContext ? `${langInstruction}\n${rawContext}` : langInstruction)
+          : rawContext;
         const resp = await fetch('/api/ai_analyst_chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -805,6 +868,7 @@
             model: cfg.model,
             api_key: cfg.apiKey,
             tab_name: tabName,
+            lang: appLang,
             context_summary: contextSummary,
             messages: histories[tabKey].filter(m => !m.isError).map(m => ({ role: m.role, content: m.content }))
           })

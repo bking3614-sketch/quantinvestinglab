@@ -3917,3 +3917,9 @@
 })();
 
 })();
+
+window.addEventListener('mq-lang-changed', () => {
+  if (window.QuantI18n) {
+    window.QuantI18n.applyDomTranslations(document.getElementById('paneChartGame'));
+  }
+});

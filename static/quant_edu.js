@@ -1431,6 +1431,46 @@
     }
   };
 
+  window.addEventListener("mq-lang-changed", () => {
+    if (eduState.elemInitialized) {
+      if (eduState.snowmanChart) {
+        eduState.snowmanChart.destroy();
+        eduState.snowmanChart = null;
+      }
+      renderElemHub();
+      if (window.QuantI18n) {
+        window.QuantI18n.applyDomTranslations(document.getElementById("paneQuantEduElem"));
+      }
+    }
+    if (eduState.middleInitialized) {
+      const savedJournal = getJournalDataFromForm();
+      const valPct = document.getElementById("qeMfValInput")?.value;
+      const qualPct = document.getElementById("qeMfQualInput")?.value;
+      const momPct = document.getElementById("qeMfMomInput")?.value;
+      renderMiddleHub();
+      if (valPct !== undefined && document.getElementById("qeMfValInput")) {
+        document.getElementById("qeMfValInput").value = valPct;
+        document.getElementById("qeMfValSlider").value = valPct;
+        document.getElementById("qeMfQualInput").value = qualPct;
+        document.getElementById("qeMfQualSlider").value = qualPct;
+        document.getElementById("qeMfMomInput").value = momPct;
+        document.getElementById("qeMfMomSlider").value = momPct;
+        updateMultiFactorLab();
+      }
+      if (savedJournal) {
+        if (document.getElementById("qeMidStudentInfo")) document.getElementById("qeMidStudentInfo").value = savedJournal.student;
+        if (document.getElementById("qeMidTopic")) document.getElementById("qeMidTopic").value = savedJournal.topic;
+        if (document.getElementById("qeMidHypothesis")) document.getElementById("qeMidHypothesis").value = savedJournal.hypothesis;
+        if (document.getElementById("qeMidConditions")) document.getElementById("qeMidConditions").value = savedJournal.conditions;
+        if (document.getElementById("qeMidResults")) document.getElementById("qeMidResults").value = savedJournal.results;
+        if (document.getElementById("qeMidConclusion")) document.getElementById("qeMidConclusion").value = savedJournal.conclusion;
+      }
+      if (window.QuantI18n) {
+        window.QuantI18n.applyDomTranslations(document.getElementById("paneQuantEduMiddle"));
+      }
+    }
+  });
+
   document.addEventListener("DOMContentLoaded", () => {
     const elemPane = document.getElementById("paneQuantEduElem");
     if (elemPane && elemPane.style.display !== "none") {
