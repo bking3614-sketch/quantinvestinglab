@@ -679,6 +679,9 @@ def run_seasonal_picks_update(
             all_m = kr_all_by_month[m]
             if not all_m or m not in kr_data:
                 continue
+            if len(all_m) < 20:
+                report["errors"].append(f"KR {m}월 스크리닝 표본 부족({len(all_m)}종목)으로 기존 데이터 보존")
+                continue
             q70 = [x for x in all_m if x["prob"] >= 70]
             q70.sort(key=lambda x: (x["prob"], x["avgReturn"]), reverse=True)
             low_sorted = sorted(all_m, key=lambda x: (x["prob"], x["avgReturn"]))
@@ -759,6 +762,9 @@ def run_seasonal_picks_update(
             for m in range(1, 13):
                 all_m = us_all_by_month[m]
                 if not all_m:
+                    continue
+                if len(all_m) < 10:
+                    report["errors"].append(f"US {m}월 스크리닝 표본 부족({len(all_m)}종목)으로 기존 데이터 보존")
                     continue
                 q70 = [x for x in all_m if x["prob"] >= 70]
                 q70.sort(key=lambda x: (x["prob"], x["avgReturn"]), reverse=True)

@@ -758,25 +758,72 @@ def _get_val_from_df(df: Optional[pd.DataFrame], possible_keys: List[str], col: 
     return 0.0
 
 
-def _fetch_yfinance_quarterly(ticker: str, target_date_str: str, limit: int = 4) -> List[Dict[str, Any]]:
-    """yfinance를 통한 분기 재무제표 폴백 (Q1~Q3: +42일, Q4: +75일 Look-Ahead Bias 차단)"""
-    global _FINANCIALS_RAW_CACHE
-    if ticker not in _FINANCIALS_RAW_CACHE:
+def _resolve_yf_ticker_candidates(raw_ticker: str) -> List[str]:
+    tk = str(raw_ticker or "").strip().upper()
+    if tk.endswith(".KS") or tk.endswith(".KQ"):
+        return [tk]
+    if tk.isdigit() and len(tk) == 6:
         try:
-            ticker_obj = yf.Ticker(ticker)
-            _FINANCIALS_RAW_CACHE[ticker] = {
-                "income": ticker_obj.quarterly_income_stmt,
-                "balance": ticker_obj.quarterly_balance_sheet,
-                "cashflow": ticker_obj.quarterly_cashflow
-            }
-        except Exception as e:
-            logger.warning(f"yfinance quarterly fetch error for {ticker}: {e}")
-            _FINANCIALS_RAW_CACHE[ticker] = {"income": None, "balance": None, "cashflow": None}
+            krx_path = os.path.join(os.path.dirname(__file__), "quant_cache", "krx_listed_stocks.json")
+            if os.path.exists(krx_path):
+                with open(krx_path, "r", encoding="utf-8") as f:
+                    rows = json.load(f)
+                for row in rows:
+                    if str(row.get("ticker", "")).zfill(6) == tk:
+                        mkt = str(row.get("market", "")).upper()
+                        suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
+                        return [f"{tk}{suffix}", f"{tk}{'.KS' if suffix == '.KQ' else '.KQ'}"]
+        except Exception:
+            pass
+        return [f"{tk}.KS", f"{tk}.KQ"]
+    return [tk]
 
-    raw = _FINANCIALS_RAW_CACHE[ticker]
+
+def _fetch_yfinance_quarterly(ticker: str, target_date_str: str, limit: int = 4) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Yahoo Finance Financials(손익계산서·재무상태표·현금흐름표) 최우선 조회 (Q1~Q3: +42일, Q4: +75일 Look-Ahead Bias 차단)"""
+    global _FINANCIALS_RAW_CACHE
+    candidates = _resolve_yf_ticker_candidates(ticker)
+    used_ticker = candidates[0]
+
+    for cand in candidates:
+        if cand not in _FINANCIALS_RAW_CACHE:
+            try:
+                ticker_obj = yf.Ticker(cand)
+                inc_df = ticker_obj.quarterly_income_stmt
+                bal_df = ticker_obj.quarterly_balance_sheet
+                cf_df = ticker_obj.quarterly_cashflow
+                info_dict = {}
+                try:
+                    info_raw = ticker_obj.info or {}
+                    info_dict = {
+                        "per": info_raw.get("trailingPE") or info_raw.get("forwardPE"),
+                        "pbr": info_raw.get("priceToBook"),
+                        "roe": (float(info_raw["returnOnEquity"]) * 100.0) if info_raw.get("returnOnEquity") is not None else None,
+                    }
+                except Exception:
+                    info_dict = {}
+                _FINANCIALS_RAW_CACHE[cand] = {
+                    "income": inc_df,
+                    "balance": bal_df,
+                    "cashflow": cf_df,
+                    "info": info_dict,
+                }
+            except Exception as e:
+                logger.warning(f"yfinance quarterly fetch error for {cand}: {e}")
+                _FINANCIALS_RAW_CACHE[cand] = {"income": None, "balance": None, "cashflow": None, "info": {}}
+
+        raw_cand = _FINANCIALS_RAW_CACHE[cand]
+        if (raw_cand.get("income") is not None and not raw_cand["income"].empty) or (
+            raw_cand.get("balance") is not None and not raw_cand["balance"].empty
+        ):
+            used_ticker = cand
+            break
+
+    raw = _FINANCIALS_RAW_CACHE.get(used_ticker, {})
     inc = raw.get("income")
     bal = raw.get("balance")
     cf = raw.get("cashflow")
+    val_info = dict(raw.get("info") or {})
 
     cols = []
     if inc is not None and not inc.empty:
@@ -787,7 +834,7 @@ def _fetch_yfinance_quarterly(ticker: str, target_date_str: str, limit: int = 4)
         cols.extend(list(cf.columns))
 
     if not cols:
-        return []
+        return [], val_info
 
     unique_dates = sorted(list(set(cols)))
     target_dt = datetime.strptime(target_date_str, "%Y-%m-%d").date()
@@ -809,9 +856,14 @@ def _fetch_yfinance_quarterly(ticker: str, target_date_str: str, limit: int = 4)
         tot_liab = _get_val_from_df(bal, ["Total Liabilities Net Minority Interest", "Total Liabilities"], col)
         tot_equity = _get_val_from_df(bal, ["Stockholders Equity", "Common Stock Equity", "Total Equity Gross Minority Interest"], col)
         ocf = _get_val_from_df(cf, ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"], col)
+        capex = _get_val_from_df(cf, ["Capital Expenditure", "Purchase Of PPE"], col)
+        fcf = _get_val_from_df(cf, ["Free Cash Flow"], col)
+        if fcf == 0.0 and ocf != 0.0 and capex != 0.0:
+            fcf = ocf - abs(capex)
 
         q_num = (col_dt.month - 1) // 3 + 1
         q_label = f"{col_dt.year} {q_num}Q"
+        roe_q = round((net_inc * 4.0 / tot_equity) * 100.0, 2) if tot_equity > 0 and net_inc != 0 else 0.0
 
         quarters.append({
             "quarter_label": q_label,
@@ -826,11 +878,91 @@ def _fetch_yfinance_quarterly(ticker: str, target_date_str: str, limit: int = 4)
             "total_liabilities": tot_liab,
             "total_equity": tot_equity,
             "debt_ratio": round((tot_liab / tot_equity) * 100, 1) if tot_equity > 0 else 0.0,
-            "operating_cash_flow": ocf
+            "operating_cash_flow": ocf,
+            "free_cash_flow": fcf,
+            "roe": roe_q,
         })
 
     quarters.sort(key=lambda x: x["date"])
-    return quarters[-limit:] if quarters else []
+    return (quarters[-limit:] if quarters else []), val_info
+
+
+def _fetch_naver_financials_fallback(raw_ticker: str, target_date_str: str, limit: int = 8) -> List[Dict[str, Any]]:
+    """Yahoo Finance에 일부 항목이 누락된 국내 중소형주용 네이버 금융 재무제표 폴백"""
+    import re
+    code = re.sub(r"[^0-9]", "", str(raw_ticker or ""))[:6]
+    if len(code) != 6:
+        return []
+    try:
+        from bs4 import BeautifulSoup
+        url = f"https://finance.naver.com/item/main.naver?code={code}"
+        resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=6)
+        if resp.status_code != 200:
+            return []
+        soup = BeautifulSoup(resp.text, "html.parser")
+        table = soup.select_one("div.section.cop_analysis table.tb_type1")
+        if not table:
+            return []
+        headers = [th.get_text(strip=True) for th in table.select("thead tr:nth-of-type(2) th")]
+        if not headers:
+            return []
+        row_map = {}
+        for tr in table.select("tbody tr"):
+            th = tr.find("th")
+            if not th:
+                continue
+            label = th.get_text(strip=True)
+            vals = []
+            for td in tr.select("td"):
+                txt = td.get_text(strip=True).replace(",", "")
+                try:
+                    vals.append(float(txt) * 1e8 if any(k in label for k in ("매출액", "영업이익", "당기순이익")) else float(txt))
+                except Exception:
+                    vals.append(0.0)
+            row_map[label] = vals
+
+        revs = row_map.get("매출액", [])
+        ops = row_map.get("영업이익", [])
+        nets = row_map.get("당기순이익", [])
+        roes = row_map.get("ROE(지배주주)", row_map.get("ROE", []))
+        debts = row_map.get("부채비율", [])
+
+        quarters = []
+        target_ym = target_date_str[:7].replace("-", ".")
+        for idx, h in enumerate(headers):
+            m = re.search(r"(20\d{2})\.(\d{2})", h)
+            if not m:
+                continue
+            ym = f"{m.group(1)}.{m.group(2)}"
+            if ym > target_ym:
+                continue
+            yr, mo = int(m.group(1)), int(m.group(2))
+            q_num = (mo - 1) // 3 + 1
+            rev = revs[idx] if idx < len(revs) else 0.0
+            op_inc = ops[idx] if idx < len(ops) else 0.0
+            net_inc = nets[idx] if idx < len(nets) else 0.0
+            if rev == 0.0 and op_inc == 0.0 and net_inc == 0.0:
+                continue
+            quarters.append({
+                "quarter_label": f"{yr} {q_num}Q",
+                "date": f"{yr}-{mo:02d}-28",
+                "filing_date": f"{yr}-{mo:02d}-28",
+                "revenue": rev,
+                "operating_income": op_inc,
+                "net_income": net_inc,
+                "op_margin": round((op_inc / rev) * 100, 2) if rev > 0 else 0.0,
+                "net_margin": round((net_inc / rev) * 100, 2) if rev > 0 else 0.0,
+                "total_assets": 0.0,
+                "total_liabilities": 0.0,
+                "total_equity": 0.0,
+                "debt_ratio": debts[idx] if idx < len(debts) else 0.0,
+                "operating_cash_flow": 0.0,
+                "free_cash_flow": 0.0,
+                "roe": roes[idx] if idx < len(roes) else 0.0,
+            })
+        return quarters[-limit:]
+    except Exception:
+        return []
 
 
 @chart_game_bp.route("/financials", methods=["GET", "POST"])
@@ -866,29 +998,35 @@ def get_chart_financials():
     is_kr = _is_korean_ticker(raw_ticker)
     currency = "KRW" if is_kr else "USD"
     quarters: Optional[List[Dict[str, Any]]] = None
-    source = "yfinance (추정치)"
+    val_info: Dict[str, Any] = {}
+    source = "Yahoo Finance Financials"
     dart_required = False
 
-    # 1) 미국 주식: SEC EDGAR 우선 조회
-    if not is_kr:
+    # 1) Yahoo Finance Financials(손익·재무상태·현금흐름) 최우선 조회 (미국·한국 공통)
+    yf_quarters, val_info = _fetch_yfinance_quarterly(raw_ticker, target_date, limit=limit)
+    has_valid_yf = bool(yf_quarters and any((q.get("revenue") or 0) != 0 or (q.get("operating_income") or 0) != 0 for q in yf_quarters))
+    if has_valid_yf:
+        quarters = yf_quarters
+        source = "Yahoo Finance Financials"
+
+    # 2) 미국 주식 폴백: SEC EDGAR
+    if not quarters and not is_kr:
         quarters = _fetch_sec_edgar_quarterly(raw_ticker, target_date, limit=limit)
         if quarters:
             source = "SEC EDGAR"
 
-    # 2) 한국 주식: OpenDART API 우선 조회 (키 등록 시)
-    if is_kr:
+    # 3) 한국 중소형주 등 Yahoo Finance 누락 시 폴백: OpenDART(키 보유 시) -> 네이버 금융 재무제표
+    if not quarters and is_kr:
         if dart_api_key:
             quarters = _fetch_opendart_quarterly(raw_ticker, target_date, dart_api_key, limit=limit)
             if quarters:
                 source = "OpenDART"
-        else:
-            dart_required = True
-
-    # 3) 실패 시 yfinance 폴백
-    if not quarters:
-        quarters = _fetch_yfinance_quarterly(raw_ticker, target_date, limit=limit)
-        if is_kr and not dart_api_key:
-            dart_required = True
+        if not quarters:
+            quarters = _fetch_naver_financials_fallback(raw_ticker, target_date, limit=limit)
+            if quarters:
+                source = "네이버 금융 (폴백)"
+            elif not dart_api_key:
+                dart_required = True
 
     # 최근 N개년 연간 실적 집계 (분기 데이터 합산 및 기말 자산/부채 반영)
     annual_map = {}
@@ -944,6 +1082,15 @@ def get_chart_financials():
             "debt_ratio": round((liab / eq) * 100, 1) if eq > 0 else 0.0,
         })
 
+    latest_q = quarters[-1] if quarters else {}
+    valuation_summary = {
+        "per": round(float(val_info["per"]), 2) if val_info.get("per") is not None else None,
+        "pbr": round(float(val_info["pbr"]), 2) if val_info.get("pbr") is not None else None,
+        "roe": round(float(val_info["roe"]), 2) if val_info.get("roe") is not None else latest_q.get("roe"),
+        "debt_ratio": latest_q.get("debt_ratio"),
+        "op_margin": latest_q.get("op_margin"),
+        "free_cash_flow": latest_q.get("free_cash_flow"),
+    }
     resp_data = {
         "status": "success",
         "ticker": raw_ticker,
@@ -952,6 +1099,7 @@ def get_chart_financials():
         "source": source,
         "dart_required": dart_required,
         "latest_quarter": quarters[-1]["quarter_label"] if quarters else None,
+        "valuation": valuation_summary,
         "quarters": quarters or [],
         "annual": annual_list
     }

@@ -146,6 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tabBtnDynamic: document.getElementById('tabBtnDynamic'),
     tabBtnCustomQuant: document.getElementById('tabBtnCustomQuant'),
     tabBtnSeasonalPicks: document.getElementById('tabBtnSeasonalPicks'),
+    tabBtnStockSeasonality: document.getElementById('tabBtnStockSeasonality'),
     tabBtnChartGame: document.getElementById('tabBtnChartGame'),
     tabBtnSimTrading: document.getElementById('tabBtnSimTrading'),
     tabBtnChecklist: document.getElementById('tabBtnChecklist'),
@@ -155,6 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
     paneDynamic: document.getElementById('paneDynamic'),
     paneCustomQuant: document.getElementById('paneCustomQuant'),
     paneSeasonalPicks: document.getElementById('paneSeasonalPicks'),
+    paneStockSeasonality: document.getElementById('paneStockSeasonality'),
     paneChartGame: document.getElementById('paneChartGame'),
     paneSimTrading: document.getElementById('paneSimTrading'),
     paneChecklist: document.getElementById('paneChecklist'),
@@ -1843,18 +1845,23 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (el.tabBtnDynamic) el.tabBtnDynamic.classList.toggle('active', tab === 'dynamic');
       if (el.tabBtnCustomQuant) el.tabBtnCustomQuant.classList.toggle('active', tab === 'customquant');
       if (el.tabBtnSeasonalPicks) el.tabBtnSeasonalPicks.classList.toggle('active', tab === 'seasonalpicks');
+      if (el.tabBtnStockSeasonality) el.tabBtnStockSeasonality.classList.toggle('active', tab === 'stockseasonality');
       if (el.tabBtnChartGame) el.tabBtnChartGame.classList.toggle('active', tab === 'chartgame');
       if (el.tabBtnSimTrading) el.tabBtnSimTrading.classList.toggle('active', tab === 'simtrading');
       if (el.tabBtnChecklist) el.tabBtnChecklist.classList.toggle('active', tab === 'checklist');
 
       if (isInfoTab) {
         const grpStrat = document.getElementById('tabBtnStrategyGroup');
+        const grpSeas = document.getElementById('tabBtnSeasonalityGroup');
         const grpPg = document.getElementById('tabBtnPlaygroundGroup');
         const subBar = document.getElementById('strategySubNavBar');
+        const seasBar = document.getElementById('seasonalitySubNavBar');
         const pgBar = document.getElementById('playgroundSubNavBar');
         if (grpStrat) grpStrat.classList.remove('active');
+        if (grpSeas) grpSeas.classList.remove('active');
         if (grpPg) grpPg.classList.remove('active');
         if (subBar) subBar.style.display = 'none';
+        if (seasBar) seasBar.style.display = 'none';
         if (pgBar) pgBar.style.display = 'none';
       }
 
@@ -1864,6 +1871,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (el.paneDynamic) el.paneDynamic.style.display = tab === 'dynamic' ? 'block' : 'none';
       if (el.paneCustomQuant) el.paneCustomQuant.style.display = tab === 'customquant' ? 'block' : 'none';
       if (el.paneSeasonalPicks) el.paneSeasonalPicks.style.display = tab === 'seasonalpicks' ? 'block' : 'none';
+      if (el.paneStockSeasonality) el.paneStockSeasonality.style.display = tab === 'stockseasonality' ? 'block' : 'none';
       if (el.paneChartGame) el.paneChartGame.style.display = tab === 'chartgame' ? 'block' : 'none';
       if (el.paneSimTrading) el.paneSimTrading.style.display = tab === 'simtrading' ? 'block' : 'none';
       if (el.paneChecklist) el.paneChecklist.style.display = tab === 'checklist' ? 'block' : 'none';
@@ -1906,6 +1914,10 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         if (window.initSeasonalPicksIfNeeded) {
           window.initSeasonalPicksIfNeeded();
         }
+      } else if (tab === 'stockseasonality') {
+        if (window.initStockSeasonalityIfNeeded) {
+          window.initStockSeasonalityIfNeeded();
+        }
       } else if (tab === 'permanent' && !state.perm.latestResult) {
         runPermanentBacktest();
       } else if (tab === 'allweather' && !state.aw.latestResult) {
@@ -1926,6 +1938,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     if (el.tabBtnDynamic) el.tabBtnDynamic.addEventListener('click', () => activateTab('dynamic'));
     if (el.tabBtnCustomQuant) el.tabBtnCustomQuant.addEventListener('click', () => activateTab('customquant'));
     if (el.tabBtnSeasonalPicks) el.tabBtnSeasonalPicks.addEventListener('click', () => activateTab('seasonalpicks'));
+    if (el.tabBtnStockSeasonality) el.tabBtnStockSeasonality.addEventListener('click', () => activateTab('stockseasonality'));
     if (el.tabBtnChartGame) el.tabBtnChartGame.addEventListener('click', () => activateTab('chartgame'));
     if (el.tabBtnSimTrading) el.tabBtnSimTrading.addEventListener('click', () => activateTab('simtrading'));
     if (el.tabBtnChecklist) el.tabBtnChecklist.addEventListener('click', () => activateTab('checklist'));
@@ -4317,13 +4330,17 @@ async function pollStatusUntilReady(maxAttempts = 30) {
 document.addEventListener("DOMContentLoaded", () => {
   const btnHome = document.getElementById("tabBtnChecklist");
   const btnStrategyGroup = document.getElementById("tabBtnStrategyGroup");
+  const btnSeasonalityGroup = document.getElementById("tabBtnSeasonalityGroup");
   const btnPlaygroundGroup = document.getElementById("tabBtnPlaygroundGroup");
   const subNavBar = document.getElementById("strategySubNavBar");
+  const seasSubNavBar = document.getElementById("seasonalitySubNavBar");
   const pgSubNavBar = document.getElementById("playgroundSubNavBar");
   const strategySubBtns = document.querySelectorAll("#strategySubNavBar .strategy-sub-btn");
+  const seasonalitySubBtns = document.querySelectorAll("#seasonalitySubNavBar .seasonality-sub-btn");
   const playgroundSubBtns = document.querySelectorAll("#playgroundSubNavBar .playground-sub-btn");
 
   let lastStrategyBtn = document.getElementById("tabBtnSeasonality");
+  let lastSeasonalityBtn = document.getElementById("tabBtnSeasonalPicks");
   let lastPlaygroundBtn = document.getElementById("tabBtnChartGame");
 
   if (!btnStrategyGroup || !subNavBar) return;
@@ -4331,30 +4348,30 @@ document.addEventListener("DOMContentLoaded", () => {
   function setActiveMainGroup(group) {
     if (btnHome) btnHome.classList.toggle("active", group === "home");
     if (btnStrategyGroup) btnStrategyGroup.classList.toggle("active", group === "strategy");
+    if (btnSeasonalityGroup) btnSeasonalityGroup.classList.toggle("active", group === "seasonality");
     if (btnPlaygroundGroup) btnPlaygroundGroup.classList.toggle("active", group === "playground");
   }
 
   function restoreActiveSubNav() {
-    if (btnStrategyGroup.classList.contains("active")) {
-      subNavBar.style.display = "block";
-      if (pgSubNavBar) pgSubNavBar.style.display = "none";
-    } else if (btnPlaygroundGroup && btnPlaygroundGroup.classList.contains("active")) {
-      subNavBar.style.display = "none";
-      if (pgSubNavBar) pgSubNavBar.style.display = "block";
-    } else {
-      subNavBar.style.display = "none";
-      if (pgSubNavBar) pgSubNavBar.style.display = "none";
-    }
+    subNavBar.style.display = btnStrategyGroup.classList.contains("active") ? "block" : "none";
+    if (seasSubNavBar) seasSubNavBar.style.display = (btnSeasonalityGroup && btnSeasonalityGroup.classList.contains("active")) ? "block" : "none";
+    if (pgSubNavBar) pgSubNavBar.style.display = (btnPlaygroundGroup && btnPlaygroundGroup.classList.contains("active")) ? "block" : "none";
   }
 
-  // 1) [전략 (STRATEGY)] 메인 버튼 클릭 시
   btnStrategyGroup.addEventListener("click", () => {
     setActiveMainGroup("strategy");
     restoreActiveSubNav();
     if (lastStrategyBtn) lastStrategyBtn.click();
   });
 
-  // 2) [놀이터] 메인 버튼 클릭 시
+  if (btnSeasonalityGroup && seasSubNavBar) {
+    btnSeasonalityGroup.addEventListener("click", () => {
+      setActiveMainGroup("seasonality");
+      restoreActiveSubNav();
+      if (lastSeasonalityBtn) lastSeasonalityBtn.click();
+    });
+  }
+
   if (btnPlaygroundGroup && pgSubNavBar) {
     btnPlaygroundGroup.addEventListener("click", () => {
       setActiveMainGroup("playground");
@@ -4363,7 +4380,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // 3) [전략] 하위 5개 버튼 클릭 시
   strategySubBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       lastStrategyBtn = btn;
@@ -4374,7 +4390,16 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // 4) [놀이터] 하위 2개 버튼 클릭 시
+  seasonalitySubBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      lastSeasonalityBtn = btn;
+      setActiveMainGroup("seasonality");
+      restoreActiveSubNav();
+      seasonalitySubBtns.forEach((sb) => sb.classList.remove("active"));
+      btn.classList.add("active");
+    });
+  });
+
   playgroundSubBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       lastPlaygroundBtn = btn;
@@ -4385,7 +4410,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // 5) [HOME] 클릭 시 모든 서브바 닫기
   if (btnHome) {
     btnHome.addEventListener("click", () => {
       setActiveMainGroup("home");
@@ -4393,22 +4417,16 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // 6) PC 화면(> 768px)에서 [전략] 및 [놀이터] 호버 시 각 하위 메뉴 바 표시
   let hoverTimer = null;
-
   function showHoverBar(group) {
     if (window.innerWidth <= 768) return;
     if (hoverTimer) {
       clearTimeout(hoverTimer);
       hoverTimer = null;
     }
-    if (group === "strategy") {
-      subNavBar.style.display = "block";
-      if (pgSubNavBar) pgSubNavBar.style.display = "none";
-    } else if (group === "playground" && pgSubNavBar) {
-      subNavBar.style.display = "none";
-      pgSubNavBar.style.display = "block";
-    }
+    subNavBar.style.display = group === "strategy" ? "block" : "none";
+    if (seasSubNavBar) seasSubNavBar.style.display = group === "seasonality" ? "block" : "none";
+    if (pgSubNavBar) pgSubNavBar.style.display = group === "playground" ? "block" : "none";
   }
 
   function scheduleHoverRestore() {
@@ -4421,6 +4439,13 @@ document.addEventListener("DOMContentLoaded", () => {
   btnStrategyGroup.addEventListener("mouseleave", scheduleHoverRestore);
   subNavBar.addEventListener("mouseenter", () => showHoverBar("strategy"));
   subNavBar.addEventListener("mouseleave", scheduleHoverRestore);
+
+  if (btnSeasonalityGroup && seasSubNavBar) {
+    btnSeasonalityGroup.addEventListener("mouseenter", () => showHoverBar("seasonality"));
+    btnSeasonalityGroup.addEventListener("mouseleave", scheduleHoverRestore);
+    seasSubNavBar.addEventListener("mouseenter", () => showHoverBar("seasonality"));
+    seasSubNavBar.addEventListener("mouseleave", scheduleHoverRestore);
+  }
 
   if (btnPlaygroundGroup && pgSubNavBar) {
     btnPlaygroundGroup.addEventListener("mouseenter", () => showHoverBar("playground"));
@@ -4440,6 +4465,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const closeBtn = document.getElementById("mobileDrawerCloseBtn");
   const strategyGroup = document.getElementById("mobileStrategyGroup");
   const strategyAccBtn = document.getElementById("mobileStrategyAccordionBtn");
+  const seasonalityGroup = document.getElementById("mobileSeasonalityGroup");
+  const seasonalityAccBtn = document.getElementById("mobileSeasonalityAccordionBtn");
   const playgroundGroup = document.getElementById("mobilePlaygroundGroup");
   const playgroundAccBtn = document.getElementById("mobilePlaygroundAccordionBtn");
   const mobileRefreshBtn = document.getElementById("mobileRefreshDataBtn");
@@ -4476,7 +4503,6 @@ document.addEventListener("DOMContentLoaded", () => {
       "tabBtnAllWeather",
       "tabBtnDynamic",
       "tabBtnCustomQuant",
-      "tabBtnSeasonalPicks",
     ].includes(activeTabId);
 
     if (strategyAccBtn) {
@@ -4485,6 +4511,15 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isStrategySub && strategyGroup && !strategyGroup.classList.contains("expanded")) {
       strategyGroup.classList.add("expanded");
       if (strategyAccBtn) strategyAccBtn.setAttribute("aria-expanded", "true");
+    }
+
+    const isSeasonalitySub = ["tabBtnSeasonalPicks", "tabBtnStockSeasonality"].includes(activeTabId);
+    if (seasonalityAccBtn) {
+      seasonalityAccBtn.classList.toggle("active", isSeasonalitySub);
+    }
+    if (isSeasonalitySub && seasonalityGroup && !seasonalityGroup.classList.contains("expanded")) {
+      seasonalityGroup.classList.add("expanded");
+      if (seasonalityAccBtn) seasonalityAccBtn.setAttribute("aria-expanded", "true");
     }
 
     const isPlaygroundSub = ["tabBtnChartGame", "tabBtnSimTrading"].includes(activeTabId);
@@ -4513,6 +4548,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const willExpand = !strategyGroup.classList.contains("expanded");
       strategyGroup.classList.toggle("expanded", willExpand);
       strategyAccBtn.setAttribute("aria-expanded", willExpand ? "true" : "false");
+    });
+  }
+
+  if (seasonalityAccBtn && seasonalityGroup) {
+    seasonalityAccBtn.addEventListener("click", () => {
+      const willExpand = !seasonalityGroup.classList.contains("expanded");
+      seasonalityGroup.classList.toggle("expanded", willExpand);
+      seasonalityAccBtn.setAttribute("aria-expanded", willExpand ? "true" : "false");
     });
   }
 
@@ -4549,6 +4592,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "tabBtnDynamic",
     "tabBtnCustomQuant",
     "tabBtnSeasonalPicks",
+    "tabBtnStockSeasonality",
   ].forEach((tabId) => {
     const el = document.getElementById(tabId);
     if (el) {

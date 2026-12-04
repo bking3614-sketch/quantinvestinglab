@@ -1000,6 +1000,9 @@
         { label: '당기순이익', fn: q => formatSimFinAmount(q.net_income, currency) },
         { label: '영업이익률', fn: q => (q.op_margin !== undefined && q.op_margin !== null) ? `${Number(q.op_margin).toFixed(1)}%` : '-' },
         { label: '순이익률', fn: q => (q.net_margin !== undefined && q.net_margin !== null) ? `${Number(q.net_margin).toFixed(1)}%` : '-' },
+        { label: 'ROE', fn: q => (q.roe !== undefined && q.roe !== null && Number(q.roe) !== 0) ? `${Number(q.roe).toFixed(1)}%` : '-' },
+        { label: '부채비율', fn: q => (q.debt_ratio !== undefined && q.debt_ratio !== null && Number(q.debt_ratio) !== 0) ? `${Number(q.debt_ratio).toFixed(1)}%` : '-' },
+        { label: '잉여현금흐름(FCF)', fn: q => formatSimFinAmount(q.free_cash_flow, currency) },
         { label: '자산총계', fn: q => formatSimFinAmount(q.total_assets, currency) },
         { label: '부채총계', fn: q => formatSimFinAmount(q.total_liabilities, currency) }
       ];

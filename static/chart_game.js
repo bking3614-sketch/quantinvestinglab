@@ -2913,13 +2913,19 @@
       dom.finSourceBadge.classList.remove('sec', 'dart', 'nodart');
       const isUsd = (currency === 'USD') || (data.source && data.source.includes('SEC'));
 
-      if (isUsd) {
+      const srcStr = String(data.source || '');
+      if (srcStr.includes('Yahoo')) {
+        dom.finSourceBadge.classList.add('sec');
+        dom.finSourceBadge.textContent = 'Yahoo Finance Financials';
+        dom.finSourceBadge.title = 'Yahoo Finance 손익계산서·재무상태표·현금흐름표 우선 연동';
+        if (dom.btnDartApiToggle) dom.btnDartApiToggle.style.display = isUsd ? 'none' : 'inline-flex';
+      } else if (isUsd) {
         dom.finSourceBadge.classList.add('sec');
         dom.finSourceBadge.textContent = 'SEC 공시 연동됨';
         dom.finSourceBadge.title = '미국 증권거래위원회(SEC EDGAR) 공식 분기 공시 실적 연동';
         if (dom.btnDartApiToggle) dom.btnDartApiToggle.style.display = 'none';
       } else {
-        // 한국 주식
+        // 한국 주식 폴백
         if (dom.btnDartApiToggle) dom.btnDartApiToggle.style.display = 'inline-flex';
         if (data.dart_required) {
           dom.finSourceBadge.classList.add('nodart');

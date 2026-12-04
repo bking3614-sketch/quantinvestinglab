@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-  <link rel="stylesheet" href="style.css?v=20261204_foldable">
+  <link rel="stylesheet" href="style.css?v=20261204_seasonality_v2">
   <link rel="stylesheet" href="custom_quant.css">
   <link rel="stylesheet" href="chart_game.css">
   <link rel="stylesheet" href="ai_chat.css">
@@ -123,9 +123,28 @@
               <i class="fa-solid fa-wand-magic-sparkles"></i>
               <span>마법공식</span>
             </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mobile-nav-group" id="mobileSeasonalityGroup">
+        <button type="button" class="mobile-nav-item mobile-nav-accordion" id="mobileSeasonalityAccordionBtn" aria-expanded="false" aria-controls="mobileSeasonalitySubmenu">
+          <span class="mobile-nav-left">
+            <i class="fa-solid fa-calendar-days"></i>
+            <span>계절성</span>
+          </span>
+          <i class="fa-solid fa-chevron-right mobile-nav-chevron" aria-hidden="true"></i>
+        </button>
+
+        <div class="mobile-submenu" id="mobileSeasonalitySubmenu">
+          <div class="mobile-submenu-inner">
             <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnSeasonalPicks">
               <i class="fa-solid fa-calendar-days"></i>
               <span>계절별 추천종목</span>
+            </button>
+            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnStockSeasonality">
+              <i class="fa-solid fa-chart-column"></i>
+              <span>종목별 계절성</span>
             </button>
           </div>
         </div>
@@ -193,6 +212,12 @@
         <button type="button" class="tab-btn" id="tabBtnStrategyGroup">
           <i class="fa-solid fa-flask"></i>
           <span>실험실</span>
+          <i class="fa-solid fa-chevron-down" style="font-size: 0.72rem; margin-left: 4px; opacity: 0.8;"></i>
+        </button>
+
+        <button type="button" class="tab-btn" id="tabBtnSeasonalityGroup">
+          <i class="fa-solid fa-calendar-days"></i>
+          <span>계절성</span>
           <i class="fa-solid fa-chevron-down" style="font-size: 0.72rem; margin-left: 4px; opacity: 0.8;"></i>
         </button>
 
@@ -270,9 +295,20 @@
           <i class="fa-solid fa-wand-magic-sparkles"></i>
           <span>마법공식</span>
         </button>
-        <button type="button" class="tab-btn strategy-sub-btn" id="tabBtnSeasonalPicks" data-tab="seasonalpicks">
+      </div>
+    </div>
+
+    <!-- 🌟 [계절성] 하위 2대 시즈널리티 서브 네비게이션 바 🌟 -->
+    <div class="strategy-sub-nav-bar" id="seasonalitySubNavBar" style="display: none;">
+      <div class="strategy-sub-nav-inner">
+        <span class="strategy-sub-label"><i class="fa-solid fa-calendar-days"></i> 계절성 분석:</span>
+        <button type="button" class="tab-btn strategy-sub-btn seasonality-sub-btn active" id="tabBtnSeasonalPicks" data-tab="seasonalpicks">
           <i class="fa-solid fa-calendar-days"></i>
           <span>계절별 추천종목</span>
+        </button>
+        <button type="button" class="tab-btn strategy-sub-btn seasonality-sub-btn" id="tabBtnStockSeasonality" data-tab="stockseasonality">
+          <i class="fa-solid fa-chart-column"></i>
+          <span>종목별 계절성</span>
         </button>
       </div>
     </div>
@@ -2893,6 +2929,111 @@
       </div>
     </div>
 
+    <!-- ════════════════════════════════════════════════════════════
+         [계절성 -> 종목별 계절성] Yahoo Finance Seasonality 동일 UI
+         ════════════════════════════════════════════════════════════ -->
+    <div class="tab-pane" id="paneStockSeasonality" style="display: none;">
+      <div class="ss-container">
+        <!-- 중앙 종목 검색 카드 -->
+        <section class="ss-search-card" id="ssSearchCard">
+          <div class="ss-search-hero">
+            <span class="ss-hero-badge"><i class="fa-solid fa-chart-column"></i> YAHOO FINANCE SEASONALITY ENGINE</span>
+            <h2>종목별 월간 계절성(Seasonality) 분석</h2>
+            <p>종목명(삼성전자, 현대차, 엔비디아) 또는 티커(005930, NVDA, AAPL)를 입력하면 연도·월별 수익률 히트맵과 승률을 즉시 분석합니다.</p>
+          </div>
+          <div class="ss-search-bar-wrap">
+            <div class="ss-input-group">
+              <i class="fa-solid fa-magnifying-glass ss-input-icon"></i>
+              <input type="text" id="ssSearchInput" autocomplete="off" placeholder="종목명(삼성전자, NVIDIA) 또는 티커(005930, NVDA, AAPL)를 입력하세요">
+              <button type="button" id="ssSearchBtn" class="ss-search-submit-btn">
+                <i class="fa-solid fa-magnifying-glass-chart"></i> <span>계절성 조회</span>
+              </button>
+              <div class="ss-suggest-dropdown" id="ssSuggestList" style="display: none;"></div>
+            </div>
+            <div class="ss-popular-chips" id="ssPopularChips">
+              <span class="ss-chips-label">인기 종목:</span>
+              <button type="button" class="ss-chip-btn" data-query="삼성전자">삼성전자</button>
+              <button type="button" class="ss-chip-btn" data-query="SK하이닉스">SK하이닉스</button>
+              <button type="button" class="ss-chip-btn" data-query="NVDA">NVDA</button>
+              <button type="button" class="ss-chip-btn" data-query="AAPL">AAPL</button>
+              <button type="button" class="ss-chip-btn" data-query="TSLA">TSLA</button>
+              <button type="button" class="ss-chip-btn" data-query="SPY">SPY</button>
+            </div>
+          </div>
+          <div id="ssStatusMsg" class="ss-status-msg" style="display: none;"></div>
+        </section>
+
+        <!-- 검색 결과 영역 -->
+        <div id="ssResultArea" style="display: none;">
+          <!-- 종목 헤더 바 + 기간 선택 탭 -->
+          <section class="ss-header-card">
+            <div class="ss-stock-identity">
+              <div class="ss-stock-title-row">
+                <h2 id="ssQuoteName">-</h2>
+                <span class="ss-ticker-pill" id="ssQuoteTicker">-</span>
+                <span class="ss-market-tag" id="ssQuoteMarket">-</span>
+              </div>
+              <div class="ss-quote-price-row">
+                <strong id="ssQuotePrice">-</strong>
+                <span id="ssQuoteChange" class="ss-quote-change">-</span>
+              </div>
+            </div>
+
+            <div class="ss-period-controls">
+              <div class="ss-period-tabs" id="ssPeriodTabs">
+                <button type="button" class="ss-period-btn" data-years="3">3Y</button>
+                <button type="button" class="ss-period-btn" data-years="5">5Y</button>
+                <button type="button" class="ss-period-btn active" data-years="10">10Y</button>
+                <button type="button" class="ss-period-btn" data-years="20">20Y</button>
+                <button type="button" class="ss-period-btn" data-years="all">All</button>
+              </div>
+              <div class="ss-year-range-wrap">
+                <span class="ss-range-text" id="ssRangeLabel">2016 - 2026</span>
+                <div class="ss-sliders-row">
+                  <input type="range" id="ssYearMinSlider" min="1990" max="2026" value="2016" aria-label="시작 연도">
+                  <input type="range" id="ssYearMaxSlider" min="1990" max="2026" value="2026" aria-label="종료 연도">
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Historical Seasonality 월별 평균 수익률 막대그래프 -->
+          <section class="ss-chart-card">
+            <div class="ss-section-head">
+              <h3><i class="fa-solid fa-chart-simple text-primary"></i> Historical Seasonality (월별 평균 수익률)</h3>
+              <span class="ss-section-sub" id="ssChartSubtitle">선택 기간 기준 1월~12월 평균 수익률</span>
+            </div>
+            <div class="ss-chart-wrap">
+              <canvas id="ssBarChart"></canvas>
+            </div>
+          </section>
+
+          <!-- 연도별 × 월별 계절성 히트맵 매트릭스 테이블 -->
+          <section class="ss-matrix-card">
+            <div class="ss-section-head">
+              <h3><i class="fa-solid fa-table-cells text-primary"></i> 월별 계절성 히트맵 매트릭스 (연도 × 월)</h3>
+              <span class="ss-section-sub">Up/Down · Win Rate · Average · Median &amp; 연도별 월간 수익률(%)</span>
+            </div>
+            <div class="ss-matrix-wrap">
+              <table class="ss-matrix-table" id="ssMatrixTable">
+                <thead id="ssMatrixHead"></thead>
+                <tbody id="ssMatrixBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- 하단 Related Tickers 카드 섹션 -->
+          <section class="ss-related-card">
+            <div class="ss-section-head">
+              <h3><i class="fa-solid fa-layer-group text-primary"></i> Related Tickers</h3>
+              <span class="ss-section-sub">클릭 시 해당 종목의 계절성으로 즉시 전환됩니다</span>
+            </div>
+            <div class="ss-related-grid" id="ssRelatedGrid"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
     <div class="tab-pane" id="paneChartGame" style="display: none;">
       <div class="guest-mode-banner" id="cgGuestBanner" style="display: none;">
         <span>⚠️ 게스트 모드 이용 중: 기록 및 설정이 계정에 저장되지 않습니다 (로그인 시 자동 동기화)</span>
@@ -4730,11 +4871,11 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
   <script src="ai_chat.js"></script>
-  <script src="app.js?v=20261204_foldable"></script>
+  <script src="app.js?v=20261204_seasonality_v2"></script>
   <script src="custom_quant.js"></script>
-  <script src="chart_game.js"></script>
-  <script src="seasonal_picks.js?v=20261204_foldable"></script>
-  <script src="sim_trading.js"></script>
+  <script src="chart_game.js?v=20261204_seasonality_v2"></script>
+  <script src="seasonal_picks.js?v=20261204_seasonality_v2"></script>
+  <script src="sim_trading.js?v=20261204_seasonality_v2"></script>
   <!-- 커스텀 컬러 피커 팝오버 (전역 공용) -->
   <div id="cgColorPickerOverlay"></div>
   <div id="cgCustomColorPicker" role="dialog" aria-label="색상 선택">

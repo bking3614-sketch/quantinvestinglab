@@ -4698,6 +4698,375 @@ def api_screener_run():
         "stocks": final_stocks,
     }))
 
+
+# ════════════════════════════════════════════════════════════════════════════
+# [계절성 -> 종목별 계절성] Yahoo Finance Seasonality 동일 엔진 API
+# ════════════════════════════════════════════════════════════════════════════
+_US_KR_ALIAS_MAP = {
+    "엔비디아": ("NVDA", "NVIDIA Corporation"),
+    "애플": ("AAPL", "Apple Inc."),
+    "테슬라": ("TSLA", "Tesla, Inc."),
+    "마이크로소프트": ("MSFT", "Microsoft Corporation"),
+    "아마존": ("AMZN", "Amazon.com, Inc."),
+    "구글": ("GOOGL", "Alphabet Inc."),
+    "알파벳": ("GOOGL", "Alphabet Inc."),
+    "메타": ("META", "Meta Platforms, Inc."),
+    "페이스북": ("META", "Meta Platforms, Inc."),
+    "브로드컴": ("AVGO", "Broadcom Inc."),
+    "넷플릭스": ("NFLX", "Netflix, Inc."),
+    "AMD": ("AMD", "Advanced Micro Devices"),
+    "인텔": ("INTC", "Intel Corporation"),
+    "퀄컴": ("QCOM", "Qualcomm Inc."),
+    "팔란티어": ("PLTR", "Palantir Technologies"),
+    "아이온큐": ("IONQ", "IonQ, Inc."),
+    "마이크론": ("MU", "Micron Technology"),
+    "TSMC": ("TSM", "Taiwan Semiconductor"),
+    "스파이": ("SPY", "SPDR S&P 500 ETF Trust"),
+    "S&P500": ("SPY", "SPDR S&P 500 ETF Trust"),
+    "S&P 500": ("SPY", "SPDR S&P 500 ETF Trust"),
+    "큐큐큐": ("QQQ", "Invesco QQQ Trust"),
+    "나스닥": ("QQQ", "Invesco QQQ Trust"),
+    "나스닥100": ("QQQ", "Invesco QQQ Trust"),
+    "SOXL": ("SOXL", "Direxion Daily Semiconductor Bull 3X"),
+    "TQQQ": ("TQQQ", "ProShares UltraPro QQQ"),
+    "코카콜라": ("KO", "The Coca-Cola Company"),
+    "스타벅스": ("SBUX", "Starbucks Corporation"),
+    "버크셔": ("BRK-B", "Berkshire Hathaway Inc."),
+    "일라이릴리": ("LLY", "Eli Lilly and Company"),
+    "유나이티드헬스": ("UNH", "UnitedHealth Group"),
+    "JP모건": ("JPM", "JPMorgan Chase & Co."),
+}
+
+_KRX_STOCKS_CACHE = None
+
+
+def _load_krx_master_list():
+    global _KRX_STOCKS_CACHE
+    if _KRX_STOCKS_CACHE is not None:
+        return _KRX_STOCKS_CACHE
+    krx_path = os.path.join(os.path.dirname(__file__), "quant_cache", "krx_listed_stocks.json")
+    try:
+        if os.path.exists(krx_path):
+            with open(krx_path, "r", encoding="utf-8") as f:
+                _KRX_STOCKS_CACHE = json.load(f)
+                return _KRX_STOCKS_CACHE
+    except Exception:
+        pass
+    _KRX_STOCKS_CACHE = []
+    return _KRX_STOCKS_CACHE
+
+
+def _resolve_stock_seasonality_query(query: str):
+    q = str(query or "").strip()
+    if not q:
+        return None
+
+    q_upper = q.upper()
+    q_norm = q.replace(" ", "").upper()
+
+    # 1) 미국 인기 한글 별칭 확인
+    for alias, (tk, nm) in _US_KR_ALIAS_MAP.items():
+        if q_norm == alias.replace(" ", "").upper():
+            return {"ticker": tk, "name": nm, "market": "US", "currency": "USD"}
+
+    # 2) 이미 .KS / .KQ 접미사가 붙은 경우
+    if q_upper.endswith(".KS") or q_upper.endswith(".KQ"):
+        code = q_upper.split(".")[0].zfill(6)
+        name = q_upper
+        for row in _load_krx_master_list():
+            if str(row.get("ticker", "")).zfill(6) == code:
+                name = row.get("name") or name
+                break
+        return {"ticker": q_upper, "name": name, "market": "KR", "currency": "KRW"}
+
+    # 3) 6자리 숫자 코드인 경우 KRX 마스터 조회
+    if q.isdigit() and len(q) == 6:
+        for row in _load_krx_master_list():
+            if str(row.get("ticker", "")).zfill(6) == q:
+                mkt = str(row.get("market", "")).upper()
+                suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
+                return {"ticker": f"{q}{suffix}", "name": row.get("name", q), "market": "KR", "currency": "KRW"}
+        return {"ticker": f"{q}.KS", "name": q, "market": "KR", "currency": "KRW"}
+
+    # 4) KRX 마스터에서 종목명 정확/부분 매칭
+    krx_rows = _load_krx_master_list()
+    for row in krx_rows:
+        nm = str(row.get("name", "")).strip()
+        if nm.replace(" ", "").upper() == q_norm:
+            code = str(row.get("ticker", "")).zfill(6)
+            mkt = str(row.get("market", "")).upper()
+            suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
+            return {"ticker": f"{code}{suffix}", "name": nm, "market": "KR", "currency": "KRW"}
+
+    for row in krx_rows:
+        nm = str(row.get("name", "")).strip()
+        if q_norm in nm.replace(" ", "").upper():
+            code = str(row.get("ticker", "")).zfill(6)
+            mkt = str(row.get("market", "")).upper()
+            suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
+            return {"ticker": f"{code}{suffix}", "name": nm, "market": "KR", "currency": "KRW"}
+
+    # 5) 한글 포함 시 naver_stock.resolve_korean_ticker 폴백
+    if any("\uac00" <= ch <= "\ud7a3" for ch in q):
+        try:
+            from naver_stock import resolve_korean_ticker
+            res = resolve_korean_ticker(q)
+            if res and res.get("ticker"):
+                code = str(res["ticker"]).zfill(6)
+                mkt = str(res.get("market", "")).upper()
+                suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
+                return {"ticker": f"{code}{suffix}", "name": res.get("name", q), "market": "KR", "currency": "KRW"}
+        except Exception:
+            pass
+
+    # 6) 영문 티커/종목명 (US 기본)
+    return {"ticker": q_upper, "name": q_upper, "market": "US", "currency": "USD"}
+
+
+def _fetch_monthly_ohlc_and_quote(ticker: str, fallback_name: str, market: str):
+    import requests as _req
+    hist_df = None
+    quote = {
+        "name": fallback_name,
+        "ticker": ticker,
+        "price": None,
+        "change": None,
+        "change_pct": None,
+        "currency": "KRW" if market == "KR" else "USD",
+        "market_name": "KRX" if market == "KR" else "US Market",
+        "sector": "",
+    }
+
+    # 1) yfinance 우선 시도
+    try:
+        tk_obj = yf.Ticker(ticker)
+        hist_df = tk_obj.history(period="max", interval="1mo", auto_adjust=True)
+        try:
+            fi = tk_obj.fast_info
+            lp = getattr(fi, "last_price", None)
+            pc = getattr(fi, "previous_close", None)
+            cur = getattr(fi, "currency", None)
+            if lp is not None and float(lp) > 0:
+                quote["price"] = float(lp)
+            if pc is not None and float(pc) > 0 and quote["price"] is not None:
+                quote["change"] = quote["price"] - float(pc)
+                quote["change_pct"] = (quote["change"] / float(pc)) * 100.0
+            if cur:
+                quote["currency"] = str(cur)
+        except Exception:
+            pass
+        try:
+            info = tk_obj.info or {}
+            if info.get("shortName") and (market == "US" or quote["name"] == ticker):
+                quote["name"] = info.get("shortName")
+            if info.get("exchange"):
+                quote["market_name"] = info.get("exchange")
+            if info.get("sector"):
+                quote["sector"] = info.get("sector")
+            if quote["price"] is None and info.get("regularMarketPrice"):
+                quote["price"] = float(info["regularMarketPrice"])
+        except Exception:
+            pass
+    except Exception:
+        hist_df = None
+
+    # 2) Yahoo Finance v8 Chart HTTP 폴백
+    if hist_df is None or hist_df.empty:
+        try:
+            url = f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?range=max&interval=1mo"
+            r = _req.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=8)
+            if r.status_code == 200:
+                payload = r.json().get("chart", {}).get("result", [])
+                if payload:
+                    res = payload[0]
+                    meta = res.get("meta", {})
+                    if meta.get("regularMarketPrice"):
+                        quote["price"] = float(meta["regularMarketPrice"])
+                    if meta.get("chartPreviousClose") and quote["price"] is not None:
+                        pc = float(meta["chartPreviousClose"])
+                        if pc > 0:
+                            quote["change"] = quote["price"] - pc
+                            quote["change_pct"] = (quote["change"] / pc) * 100.0
+                    if meta.get("currency"):
+                        quote["currency"] = str(meta["currency"])
+                    if meta.get("exchangeName"):
+                        quote["market_name"] = str(meta["exchangeName"])
+                    ts_list = res.get("timestamp") or []
+                    q_ind = (res.get("indicators", {}).get("quote") or [{}])[0]
+                    opens = q_ind.get("open") or []
+                    closes = q_ind.get("close") or []
+                    rows = []
+                    for t_val, o_val, c_val in zip(ts_list, opens, closes):
+                        if o_val is not None and c_val is not None and float(o_val) > 0:
+                            rows.append({
+                                "Date": pd.to_datetime(t_val, unit="s"),
+                                "Open": float(o_val),
+                                "Close": float(c_val),
+                            })
+                    if rows:
+                        hist_df = pd.DataFrame(rows).set_index("Date")
+        except Exception:
+            pass
+
+    # 3) 로컬 data_cache.csv 폴백 (SPY, QQQ, SOXL, TQQQ 등)
+    if (hist_df is None or hist_df.empty) and os.path.exists("data_cache.csv"):
+        try:
+            df_cache = pd.read_csv("data_cache.csv", index_col=0, parse_dates=True)
+            if ticker in df_cache.columns:
+                s = pd.to_numeric(df_cache[ticker], errors="coerce").dropna()
+                if not s.empty:
+                    m_open = s.resample("MS").first()
+                    m_close = s.resample("MS").last()
+                    hist_df = pd.DataFrame({"Open": m_open, "Close": m_close}).dropna()
+                    if quote["price"] is None:
+                        quote["price"] = float(s.iloc[-1])
+                        if len(s) >= 2 and float(s.iloc[-2]) > 0:
+                            quote["change"] = float(s.iloc[-1] - s.iloc[-2])
+                            quote["change_pct"] = (quote["change"] / float(s.iloc[-2])) * 100.0
+        except Exception:
+            pass
+
+    return hist_df, quote
+
+
+def _build_related_tickers(ticker: str, market: str):
+    if market == "KR":
+        peers = [
+            ("005930.KS", "삼성전자"),
+            ("000660.KS", "SK하이닉스"),
+            ("005380.KS", "현대차"),
+            ("035420.KS", "NAVER"),
+            ("373220.KS", "LG에너지솔루션"),
+            ("196170.KQ", "알테오젠"),
+        ]
+    else:
+        peers = [
+            ("NVDA", "NVIDIA"),
+            ("AAPL", "Apple"),
+            ("MSFT", "Microsoft"),
+            ("TSLA", "Tesla"),
+            ("AVGO", "Broadcom"),
+            ("SPY", "S&P 500 ETF"),
+        ]
+    out = []
+    for p_tk, p_nm in peers:
+        if p_tk.upper() == ticker.upper():
+            continue
+        item = {"ticker": p_tk, "name": p_nm, "price": None, "change_pct": None, "currency": "KRW" if market == "KR" else "USD"}
+        try:
+            fi = yf.Ticker(p_tk).fast_info
+            lp = getattr(fi, "last_price", None)
+            pc = getattr(fi, "previous_close", None)
+            if lp is not None and float(lp) > 0:
+                item["price"] = round(float(lp), 2)
+                if pc is not None and float(pc) > 0:
+                    item["change_pct"] = round(((float(lp) - float(pc)) / float(pc)) * 100.0, 2)
+        except Exception:
+            pass
+        out.append(item)
+        if len(out) >= 5:
+            break
+    return out
+
+
+@app.route("/api/stock-seasonality/suggest", methods=["GET"])
+def api_stock_seasonality_suggest():
+    q = (request.args.get("q") or "").strip()
+    if not q:
+        return jsonify({"suggestions": []})
+    q_norm = q.replace(" ", "").upper()
+    suggestions = []
+    seen = set()
+
+    for alias, (tk, nm) in _US_KR_ALIAS_MAP.items():
+        if q_norm in alias.replace(" ", "").upper() or q_norm in tk or q_norm in nm.upper():
+            if tk not in seen:
+                seen.add(tk)
+                suggestions.append({"ticker": tk, "name": f"{alias} ({nm})", "market": "US"})
+
+    for row in _load_krx_master_list():
+        nm = str(row.get("name", "")).strip()
+        code = str(row.get("ticker", "")).zfill(6)
+        mkt = str(row.get("market", "")).upper()
+        suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
+        full_tk = f"{code}{suffix}"
+        if q_norm in nm.replace(" ", "").upper() or q_norm in code:
+            if full_tk not in seen:
+                seen.add(full_tk)
+                suggestions.append({"ticker": full_tk, "name": nm, "market": "KR"})
+        if len(suggestions) >= 12:
+            break
+
+    return jsonify({"suggestions": suggestions[:10]})
+
+
+@app.route("/api/stock-seasonality", methods=["GET"])
+def api_stock_seasonality():
+    raw_q = (request.args.get("q") or request.args.get("ticker") or "").strip()
+    if not raw_q:
+        return jsonify({"status": "error", "message": "종목명 또는 티커를 입력해 주세요."}), 400
+
+    resolved = _resolve_stock_seasonality_query(raw_q)
+    if not resolved:
+        return jsonify({"status": "error", "message": "종목을 찾을 수 없습니다."}), 404
+
+    ticker = resolved["ticker"]
+    hist_df, quote = _fetch_monthly_ohlc_and_quote(ticker, resolved["name"], resolved["market"])
+    if hist_df is None or hist_df.empty:
+        return jsonify({"status": "error", "message": f"'{raw_q}'({ticker})의 월별 주가 데이터를 불러오지 못했습니다."}), 404
+
+    hist_df = hist_df.copy()
+    hist_df.index = pd.to_datetime(hist_df.index)
+    hist_df = hist_df.sort_index()
+
+    year_map = {}
+    prev_close = None
+    for idx_dt, row in hist_df.iterrows():
+        o_val = float(row.get("Open") or 0.0)
+        c_val = float(row.get("Close") or 0.0)
+        if c_val <= 0:
+            continue
+        if o_val > 0:
+            ret_pct = ((c_val - o_val) / o_val) * 100.0
+        elif prev_close and prev_close > 0:
+            ret_pct = ((c_val - prev_close) / prev_close) * 100.0
+        else:
+            prev_close = c_val
+            continue
+        prev_close = c_val
+
+        yr = int(idx_dt.year)
+        mo = int(idx_dt.month)
+        year_map.setdefault(yr, {})[str(mo)] = round(ret_pct, 2)
+
+    years_matrix = []
+    for yr in sorted(year_map.keys(), reverse=True):
+        months_dict = year_map[yr]
+        comp = 1.0
+        for m_str in [str(m) for m in range(1, 13)]:
+            if m_str in months_dict:
+                comp *= (1.0 + months_dict[m_str] / 100.0)
+        yr_ret = round((comp - 1.0) * 100.0, 2) if months_dict else None
+        years_matrix.append({
+            "year": yr,
+            "months": months_dict,
+            "year_return": yr_ret,
+        })
+
+    if not years_matrix:
+        return jsonify({"status": "error", "message": "월별 수익률 데이터를 계산할 수 없습니다."}), 404
+
+    related = _build_related_tickers(ticker, resolved["market"])
+    return jsonify(_sanitize_json({
+        "status": "success",
+        "quote": quote,
+        "min_year": min(year_map.keys()),
+        "max_year": max(year_map.keys()),
+        "years_matrix": years_matrix,
+        "related_tickers": related,
+    }))
+
+
 if __name__ == '__main__':
     loader_thread = threading.Thread(target=_load_or_fetch_data)
     loader_thread.daemon = True

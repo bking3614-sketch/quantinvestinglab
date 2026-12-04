@@ -8047,3 +8047,446 @@ body {
     font-size: 0.69rem;
   }
 }
+
+/* ==========================================================================
+   [계절성 -> 종목별 계절성] Yahoo Finance Seasonality 동일 UI 스타일
+   ========================================================================== */
+.ss-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 20px 18px 48px;
+}
+
+.ss-search-card {
+  background: linear-gradient(135deg, rgba(17, 24, 39, 0.96), rgba(30, 41, 59, 0.88));
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  border-radius: 16px;
+  padding: 28px 24px;
+  margin-bottom: 18px;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(2, 6, 23, 0.45);
+}
+
+.ss-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 10px;
+}
+
+.ss-search-hero h2 {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #f8fafc;
+  margin-bottom: 6px;
+}
+
+.ss-search-hero p {
+  font-size: 0.88rem;
+  color: #94a3b8;
+  margin-bottom: 18px;
+}
+
+.ss-search-bar-wrap {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.ss-input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: rgba(10, 14, 23, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  border-radius: 12px;
+  padding: 5px 6px 5px 14px;
+  gap: 8px;
+}
+
+.ss-input-group:focus-within {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+}
+
+.ss-input-icon {
+  color: #64748b;
+  font-size: 0.95rem;
+}
+
+#ssSearchInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f8fafc;
+  font-size: 0.94rem;
+  padding: 8px 4px;
+}
+
+.ss-search-submit-btn {
+  background: linear-gradient(135deg, #2563eb, #0284c7);
+  color: #ffffff;
+  border: none;
+  border-radius: 9px;
+  padding: 9px 16px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.ss-search-submit-btn:hover {
+  filter: brightness(1.1);
+}
+
+.ss-suggest-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: #0f172a;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+  z-index: 60;
+  max-height: 260px;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.ss-suggest-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 14px;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  font-size: 0.85rem;
+  color: #e2e8f0;
+}
+
+.ss-suggest-item:hover {
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.ss-popular-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  margin-top: 13px;
+}
+
+.ss-chips-label {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.ss-chip-btn {
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ss-chip-btn:hover {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #ffffff;
+}
+
+.ss-status-msg {
+  margin-top: 12px;
+  font-size: 0.84rem;
+  color: #7dd3fc;
+}
+
+.ss-header-card,
+.ss-chart-card,
+.ss-matrix-card,
+.ss-related-card {
+  background: rgba(17, 24, 39, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+.ss-header-card {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.ss-stock-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.ss-stock-title-row h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.ss-ticker-pill {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.ss-market-tag {
+  font-size: 0.74rem;
+  color: #94a3b8;
+  background: rgba(51, 65, 85, 0.6);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.ss-quote-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.ss-quote-price-row strong {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.ss-quote-change.pos { color: #34d399; font-weight: 700; font-size: 0.92rem; }
+.ss-quote-change.neg { color: #f87171; font-weight: 700; font-size: 0.92rem; }
+
+.ss-period-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.ss-period-tabs {
+  display: inline-flex;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.ss-period-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.ss-period-btn.active {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.ss-year-range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ss-range-text {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.ss-sliders-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ss-sliders-row input[type="range"] {
+  width: 92px;
+  accent-color: #38bdf8;
+}
+
+.ss-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ss-section-head h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.ss-section-sub {
+  font-size: 0.76rem;
+  color: #94a3b8;
+}
+
+.ss-chart-wrap {
+  position: relative;
+  height: 270px;
+  width: 100%;
+}
+
+.ss-matrix-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ss-matrix-table {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: collapse;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ss-matrix-table th,
+.ss-matrix-table td {
+  padding: 7px 6px;
+  text-align: center;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  border-right: 1px solid rgba(148, 163, 184, 0.06);
+}
+
+.ss-matrix-table thead th {
+  background: rgba(15, 23, 42, 0.95);
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.ss-matrix-table .ss-sticky-col {
+  position: sticky;
+  left: 0;
+  background: #0f172a;
+  z-index: 2;
+  text-align: left;
+  padding-left: 10px;
+  font-weight: 700;
+  color: #f1f5f9;
+  min-width: 82px;
+}
+
+.ss-summary-row td {
+  background: rgba(30, 41, 59, 0.55);
+  font-weight: 700;
+}
+
+.ss-summary-divider td {
+  border-bottom: 2px solid rgba(56, 189, 248, 0.35);
+}
+
+.ss-up-txt { color: #34d399; }
+.ss-dn-txt { color: #f87171; }
+
+.ss-related-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.ss-related-item {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+  padding: 11px 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ss-related-item:hover {
+  border-color: rgba(56, 189, 248, 0.6);
+  transform: translateY(-2px);
+}
+
+.ss-rel-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.ss-rel-ticker {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 0.82rem;
+  color: #7dd3fc;
+}
+
+.ss-rel-name {
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ss-rel-price {
+  margin-top: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+@media (max-width: 640px) {
+  .ss-container {
+    padding: 12px 10px 32px;
+  }
+  .ss-search-card {
+    padding: 18px 12px;
+  }
+  .ss-period-controls {
+    align-items: flex-start;
+    width: 100%;
+  }
+  .ss-chart-wrap {
+    height: 220px;
+  }
+}
