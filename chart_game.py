@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 import email.utils
 import re
 from datetime import datetime, timedelta
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -130,9 +130,10 @@ def _get_ticker_candidates(raw_ticker: str) -> Tuple[List[str], str]:
     """사용자 입력 티커/한글 종목명을 바탕으로 시도할 후보 티커 목록 및 종목명 생성"""
     t = str(raw_ticker or "").strip().upper()
     if not t or t == "RANDOM":
-        all_pool = KR_PRESET_STOCKS + US_PRESET_STOCKS
-        chosen = random.choice(all_pool)
-        return [chosen["ticker"]], chosen.get("name", chosen["ticker"])
+        all_pool = list(KR_PRESET_STOCKS + US_PRESET_STOCKS)
+        random.shuffle(all_pool)
+        picks = all_pool[:4]
+        return [p["ticker"] for p in picks], picks[0].get("name", picks[0]["ticker"])
 
     try:
         from naver_stock import resolve_universal_ticker

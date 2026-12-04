@@ -1,3 +1,4 @@
+from __future__ import annotations
 import ast
 from io import StringIO
 import time
