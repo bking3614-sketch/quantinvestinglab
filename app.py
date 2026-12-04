@@ -3691,12 +3691,15 @@ def api_stock_analysis_kr():
 
                     supply_flows = [
                         _agg_json(1, "최근 1거래일 (주)"),
+                        _agg_json(2, "최근 2거래일 (주)"),
+                        _agg_json(3, "최근 3거래일 (주)"),
+                        _agg_json(4, "최근 4거래일 (주)"),
                         _agg_json(5, "최근 5거래일 (주)"),
                         _agg_json(20, "최근 20거래일 (주)")
                     ]
 
-                    f_5d = supply_flows[1]["foreign"]
-                    i_5d = supply_flows[1]["institution"]
+                    f_5d = supply_flows[4]["foreign"]
+                    i_5d = supply_flows[4]["institution"]
                     if f_5d > 0 and i_5d > 0:
                         supply_grade = {"label": "외인·기관 쌍끌이 매수", "tier": "tier-2"}
                     elif f_5d > 0 or i_5d > 0:
@@ -3708,9 +3711,12 @@ def api_stock_analysis_kr():
 
         if not supply_flows:
             supply_flows = [
-                {"period": "최근 1거래일", "foreign": 0, "institution": 0, "retail": 0},
-                {"period": "최근 5거래일", "foreign": 0, "institution": 0, "retail": 0},
-                {"period": "최근 20거래일", "foreign": 0, "institution": 0, "retail": 0},
+                {"period": "최근 1거래일 (주)", "foreign": 0, "institution": 0, "retail": 0},
+                {"period": "최근 2거래일 (주)", "foreign": 0, "institution": 0, "retail": 0},
+                {"period": "최근 3거래일 (주)", "foreign": 0, "institution": 0, "retail": 0},
+                {"period": "최근 4거래일 (주)", "foreign": 0, "institution": 0, "retail": 0},
+                {"period": "최근 5거래일 (주)", "foreign": 0, "institution": 0, "retail": 0},
+                {"period": "최근 20거래일 (주)", "foreign": 0, "institution": 0, "retail": 0},
             ]
             supply_grade = {"label": "수급 데이터 없음", "tier": "tier-0"}
 
