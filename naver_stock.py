@@ -803,3 +803,96 @@ def fetch_screener_detail_and_flows(code: str, curr_price: float | None = None) 
         pass
 
     return out
+
+
+_UNIVERSAL_US_KR_ALIASES = {
+    "엔비디아": ("NVDA", "NVIDIA Corporation"),
+    "애플": ("AAPL", "Apple Inc."),
+    "테슬라": ("TSLA", "Tesla, Inc."),
+    "마이크로소프트": ("MSFT", "Microsoft Corporation"),
+    "아마존": ("AMZN", "Amazon.com, Inc."),
+    "구글": ("GOOGL", "Alphabet Inc."),
+    "알파벳": ("GOOGL", "Alphabet Inc."),
+    "메타": ("META", "Meta Platforms, Inc."),
+    "페이스북": ("META", "Meta Platforms, Inc."),
+    "브로드컴": ("AVGO", "Broadcom Inc."),
+    "넷플릭스": ("NFLX", "Netflix, Inc."),
+    "팔란티어": ("PLTR", "Palantir Technologies"),
+    "아이온큐": ("IONQ", "IonQ, Inc."),
+    "마이크론": ("MU", "Micron Technology"),
+    "스파이": ("SPY", "SPDR S&P 500 ETF Trust"),
+    "큐큐큐": ("QQQ", "Invesco QQQ Trust"),
+    "코카콜라": ("KO", "The Coca-Cola Company"),
+    "스타벅스": ("SBUX", "Starbucks Corporation"),
+    "일라이릴리": ("LLY", "Eli Lilly and Company"),
+    "유나이티드헬스": ("UNH", "UnitedHealth Group"),
+}
+
+
+def resolve_universal_ticker(query: str, preset_map: dict | None = None) -> dict:
+    """
+    한글 종목명('삼성전자', '삼성전기', '엔비디아'), 6자리 코드('005930'), 영문 티커('NVDA')를
+    {ticker, candidates, name, market, currency}로 통합 변환
+    """
+    q = str(query or "").strip()
+    q_upper = q.upper()
+    q_norm = q.replace(" ", "").upper()
+
+    # 1) 미국 인기 한글 별칭
+    for alias, (tk, nm) in _UNIVERSAL_US_KR_ALIASES.items():
+        if q_norm == alias.replace(" ", "").upper():
+            return {"ticker": tk, "candidates": [tk], "name": nm, "market": "US", "currency": "USD"}
+
+    # 2) PRESET_MAP 정확 일치 (티커 또는 종목명)
+    if preset_map:
+        if q_upper in preset_map:
+            it = preset_map[q_upper]
+            tk = str(it.get("ticker") or q_upper).upper()
+            is_kr = tk.endswith(".KS") or tk.endswith(".KQ")
+            return {"ticker": tk, "candidates": [tk], "name": it.get("name", tk), "market": "KR" if is_kr else "US", "currency": "KRW" if is_kr else "USD"}
+        for tk, it in preset_map.items():
+            if str(it.get("name", "")).replace(" ", "").upper() == q_norm:
+                is_kr = tk.endswith(".KS") or tk.endswith(".KQ")
+                return {"ticker": tk, "candidates": [tk], "name": it.get("name", tk), "market": "KR" if is_kr else "US", "currency": "KRW" if is_kr else "USD"}
+
+    # 3) 이미 .KS/.KQ 접미사가 붙은 경우
+    if q_upper.endswith(".KS") or q_upper.endswith(".KQ"):
+        alt = q_upper[:-3] + (".KQ" if q_upper.endswith(".KS") else ".KS")
+        return {"ticker": q_upper, "candidates": [q_upper, alt], "name": q_upper, "market": "KR", "currency": "KRW"}
+
+    has_korean = any("\uac00" <= ch <= "\ud7a3" for ch in q)
+    is_6digit = q.isdigit() and len(q) == 6
+
+    # 4) KRX 마스터 + 네이버 자동완성
+    if has_korean or is_6digit:
+        info = resolve_korean_stock_info(q)
+        if info and info.get("yf_ticker"):
+            yf_tk = info["yf_ticker"]
+            alt = yf_tk[:-3] + (".KQ" if yf_tk.endswith(".KS") else ".KS")
+            return {
+                "ticker": yf_tk,
+                "candidates": [yf_tk, alt],
+                "name": info.get("name") or yf_tk,
+                "market": "KR",
+                "currency": "KRW",
+            }
+        if is_6digit:
+            return {"ticker": f"{q}.KS", "candidates": [f"{q}.KS", f"{q}.KQ"], "name": q, "market": "KR", "currency": "KRW"}
+
+    # 5) Yahoo Finance Search 폴백
+    if has_korean or (" " in q):
+        try:
+            url = f"https://query2.finance.yahoo.com/v1/finance/search?q={quote(q)}&quotesCount=5&newsCount=0"
+            r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
+            if r.status_code == 200:
+                quotes = r.json().get("quotes") or []
+                for qt in quotes:
+                    sym = str(qt.get("symbol") or "").strip().upper()
+                    if sym:
+                        is_kr = sym.endswith(".KS") or sym.endswith(".KQ")
+                        nm = qt.get("shortname") or qt.get("longname") or sym
+                        return {"ticker": sym, "candidates": [sym], "name": nm, "market": "KR" if is_kr else "US", "currency": "KRW" if is_kr else "USD"}
+        except Exception:
+            pass
+
+    return {"ticker": q_upper, "candidates": [q_upper], "name": q_upper, "market": "US", "currency": "USD"}

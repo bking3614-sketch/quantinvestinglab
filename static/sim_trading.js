@@ -1176,9 +1176,54 @@
       searchInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
+          const drop = document.getElementById('simSuggestDropdown');
+          if (drop) drop.style.display = 'none';
           if (searchInput.value.trim()) fetchSimChart(searchInput.value.trim(), state.timeframe);
         }
       });
+
+      const simParent = searchInput.parentElement;
+      if (simParent) {
+        if (getComputedStyle(simParent).position === 'static') simParent.style.position = 'relative';
+        const simDrop = document.createElement('div');
+        simDrop.id = 'simSuggestDropdown';
+        simDrop.className = 'ss-suggest-dropdown';
+        simDrop.style.display = 'none';
+        simParent.appendChild(simDrop);
+        let simSuggestTimer = null;
+        searchInput.addEventListener('input', () => {
+          if (simSuggestTimer) clearTimeout(simSuggestTimer);
+          const q = (searchInput.value || '').trim();
+          if (!q) { simDrop.style.display = 'none'; return; }
+          simSuggestTimer = setTimeout(async () => {
+            try {
+              const r = await fetch(`/api/stock-seasonality/suggest?q=${encodeURIComponent(q)}`);
+              const d = await r.json();
+              const arr = d.suggestions || [];
+              if (!arr.length) { simDrop.style.display = 'none'; return; }
+              simDrop.innerHTML = arr.map((it) => {
+                const c = it.code || it.ticker || '';
+                const m = it.market_label || it.market || '';
+                return `<div class="ss-suggest-item" data-tk="${it.ticker}"><span><strong>${it.name}</strong> <span style="font-size:0.76rem;color:#94a3b8;">(${c}${m ? ' · ' + m : ''})</span></span><span class="ss-ticker-pill">${it.ticker}</span></div>`;
+              }).join('');
+              simDrop.style.display = 'block';
+              simDrop.querySelectorAll('.ss-suggest-item').forEach((row) => {
+                row.addEventListener('click', () => {
+                  const tk = row.getAttribute('data-tk') || '';
+                  searchInput.value = tk;
+                  simDrop.style.display = 'none';
+                  if (tk) fetchSimChart(tk, state.timeframe);
+                });
+              });
+            } catch (err) {
+              simDrop.style.display = 'none';
+            }
+          }, 180);
+        });
+        document.addEventListener('click', (e) => {
+          if (e.target !== searchInput && !simDrop.contains(e.target)) simDrop.style.display = 'none';
+        });
+      }
     }
 
     // 말머리 스타일 분봉 드롭다운 + 일/주/월봉

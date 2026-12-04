@@ -1497,7 +1497,7 @@
     showLoading(tickerVal);
 
     try {
-      const res = await fetch('/api/chart_game/new_game', {
+      let res = await fetch('/api/chart_game/new_game', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1506,6 +1506,14 @@
           initial_capital: reqInitCap
         })
       });
+      if (res.status === 405 || res.status === 403) {
+        const qs = new URLSearchParams({
+          ticker: tickerVal,
+          max_turns: String(turnsVal),
+          initial_capital: String(reqInitCap)
+        });
+        res = await fetch(`/api/chart_game/new_game?${qs.toString()}`, { method: 'GET' });
+      }
 
       const data = await res.json().catch(() => ({}));
 
@@ -3832,4 +3840,54 @@
     init();
     initColorSystem();
   }
+
+  // [차트게임] 상단 종목 검색창 실시간 자동완성 드롭다운
+  (function bindCgSuggestAutocomplete() {
+    const inp = document.getElementById('cgTickerInput');
+    if (!inp || inp.dataset.cgSuggestBound) return;
+    inp.dataset.cgSuggestBound = '1';
+    const parent = inp.parentElement;
+    if (parent && getComputedStyle(parent).position === 'static') {
+      parent.style.position = 'relative';
+    }
+    const drop = document.createElement('div');
+    drop.id = 'cgSuggestDropdown';
+    drop.className = 'ss-suggest-dropdown';
+    drop.style.display = 'none';
+    if (parent) parent.appendChild(drop);
+
+    let timer = null;
+    inp.addEventListener('input', () => {
+      if (timer) clearTimeout(timer);
+      const q = (inp.value || '').trim();
+      if (!q) { drop.style.display = 'none'; return; }
+      timer = setTimeout(async () => {
+        try {
+          const r = await fetch(`/api/stock-seasonality/suggest?q=${encodeURIComponent(q)}`);
+          const d = await r.json();
+          const arr = d.suggestions || [];
+          if (!arr.length) { drop.style.display = 'none'; return; }
+          drop.innerHTML = arr.map((it) => {
+            const c = it.code || it.ticker || '';
+            const m = it.market_label || it.market || '';
+            return `<div class="ss-suggest-item" data-tk="${it.ticker}"><span><strong>${it.name}</strong> <span style="font-size:0.76rem;color:#94a3b8;">(${c}${m ? ' · ' + m : ''})</span></span><span class="ss-ticker-pill">${it.ticker}</span></div>`;
+          }).join('');
+          drop.style.display = 'block';
+          drop.querySelectorAll('.ss-suggest-item').forEach((row) => {
+            row.addEventListener('click', () => {
+              inp.value = row.getAttribute('data-tk') || '';
+              drop.style.display = 'none';
+              if (dom.btnApplyTicker) dom.btnApplyTicker.click();
+            });
+          });
+        } catch (e) {
+          drop.style.display = 'none';
+        }
+      }, 180);
+    });
+    document.addEventListener('click', (e) => {
+      if (e.target !== inp && !drop.contains(e.target)) drop.style.display = 'none';
+    });
+  })();
+
 })();

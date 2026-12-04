@@ -126,34 +126,65 @@ def _is_korean_ticker(ticker: str) -> bool:
     return t.endswith(".KS") or t.endswith(".KQ") or (len(t) == 6 and t.isdigit())
 
 
-def _get_ticker_candidates(raw_ticker: str) -> List[str]:
-    """사용자 입력 티커를 바탕으로 시도할 후보 티커 목록 생성"""
-    t = raw_ticker.strip().upper()
+def _get_ticker_candidates(raw_ticker: str) -> Tuple[List[str], str]:
+    """사용자 입력 티커/한글 종목명을 바탕으로 시도할 후보 티커 목록 및 종목명 생성"""
+    t = str(raw_ticker or "").strip().upper()
     if not t or t == "RANDOM":
         all_pool = KR_PRESET_STOCKS + US_PRESET_STOCKS
         chosen = random.choice(all_pool)
-        return [chosen["ticker"]]
+        return [chosen["ticker"]], chosen.get("name", chosen["ticker"])
 
-    # 6자리 숫자인 경우 프리셋 우선 확인 후 .KS, .KQ 시도
-    if len(t) == 6 and t.isdigit():
-        if f"{t}.KQ" in PRESET_MAP:
-            return [f"{t}.KQ", f"{t}.KS"]
-        elif f"{t}.KS" in PRESET_MAP:
-            return [f"{t}.KS", f"{t}.KQ"]
-        return [f"{t}.KS", f"{t}.KQ"]
+    try:
+        from naver_stock import resolve_universal_ticker
+        resolved = resolve_universal_ticker(raw_ticker, PRESET_MAP)
+        return resolved.get("candidates") or [t], resolved.get("name") or t
+    except Exception:
+        if len(t) == 6 and t.isdigit():
+            return [f"{t}.KS", f"{t}.KQ"], t
+        return [t], t
 
-    # 만약 소문자나 공백이 섞여있거나 대문자 티커인 경우
-    # 예: "005930.ks" -> "005930.KS"
-    return [t]
+
+def _fetch_naver_daily_candles_df(code6: str) -> pd.DataFrame:
+    """네이버 금융 fchart 일봉 차트 API(timeframe=day, count=3000) 폴백"""
+    import xml.etree.ElementTree as ET
+    try:
+        url = f"https://fchart.stock.naver.com/sise.nhn?symbol={code6}&timeframe=day&count=3000&requestType=0"
+        res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=8)
+        if res.status_code != 200 or "<item" not in res.text:
+            return pd.DataFrame()
+        root = ET.fromstring(res.text)
+        rows = []
+        for item in root.findall(".//item"):
+            parts = item.get("data", "").split("|")
+            if len(parts) >= 6:
+                dt_s = parts[0].strip()
+                o_v = float(parts[1] or 0)
+                h_v = float(parts[2] or 0)
+                l_v = float(parts[3] or 0)
+                c_v = float(parts[4] or 0)
+                v_v = float(parts[5] or 0)
+                if len(dt_s) == 8 and c_v > 0:
+                    rows.append({
+                        "Date": pd.to_datetime(dt_s, format="%Y%m%d"),
+                        "Open": o_v if o_v > 0 else c_v,
+                        "High": h_v if h_v > 0 else c_v,
+                        "Low": l_v if l_v > 0 else c_v,
+                        "Close": c_v,
+                        "Volume": v_v,
+                    })
+        if rows:
+            return pd.DataFrame(rows).set_index("Date").sort_index()
+    except Exception as e:
+        logger.warning(f"Naver daily candle fallback error for {code6}: {e}")
+    return pd.DataFrame()
 
 
 def fetch_historical_candles(raw_ticker: str) -> tuple:
     """
-    yfinance로부터 최대 기간 수정주가 반영 일봉 데이터를 조회.
-    후보 티커(.KS, .KQ 등)를 순차 시도하여 최초 유효 데이터 반환.
+    yfinance 우선 조회 + 한국 종목 차단/누락 시 네이버 증권 일봉(count=3000) 자동 폴백.
     반환: (df, resolved_ticker, stock_name, currency)
     """
-    candidates = _get_ticker_candidates(raw_ticker)
+    candidates, resolved_name = _get_ticker_candidates(raw_ticker)
 
     for cand in candidates:
         try:
@@ -202,6 +233,8 @@ def fetch_historical_candles(raw_ticker: str) -> tuple:
         lookup = PRESET_MAP.get(cand.upper())
         if lookup:
             stock_name = lookup["name"]
+        elif resolved_name and resolved_name != cand:
+            stock_name = resolved_name
         else:
             stock_name = cand
             try:
@@ -212,6 +245,16 @@ def fetch_historical_candles(raw_ticker: str) -> tuple:
 
         currency = "KRW" if _is_korean_ticker(cand) else "USD"
         return df, cand, stock_name, currency
+
+    # 한국 종목 yfinance 실패 시 네이버 증권 일봉 폴백
+    for cand in candidates:
+        if _is_korean_ticker(cand):
+            code6 = cand.split(".")[0].zfill(6)
+            nv_df = _fetch_naver_daily_candles_df(code6)
+            if nv_df is not None and len(nv_df) >= 170:
+                lookup = PRESET_MAP.get(cand.upper())
+                stock_name = lookup["name"] if lookup else (resolved_name or cand)
+                return nv_df, cand, stock_name, "KRW"
 
     return pd.DataFrame(), "", "", "KRW"
 
@@ -230,30 +273,25 @@ def get_tickers():
     })
 
 
-@chart_game_bp.route("/new_game", methods=["POST", "OPTIONS"])
+@chart_game_bp.route("/new_game", methods=["GET", "POST", "OPTIONS"])
 def new_game():
     """
-    새로운 차트 게임 생성:
-    - 티커 결정 (지정 티커 또는 랜덤)
-    - 일봉 다운로드 및 검증
-    - 무작위 시작 인덱스 (start_idx >= 150) 결정
-    - 캔들 및 종료 후 공개용 메타데이터 반환
+    새로운 차트 게임 생성 (GET / POST / OPTIONS 모두 지원 -> 405 원천 차단)
     """
     if request.method == "OPTIONS":
         return jsonify({"status": "ok"}), 200
 
-    data = request.get_json(force=True, silent=True) or {}
+    data = (request.get_json(force=True, silent=True) or {}) if request.method == "POST" else {}
 
-    raw_ticker = str(data.get("ticker", "")).strip()
+    raw_ticker = str(data.get("ticker") or request.args.get("ticker") or "").strip()
     try:
-        max_turns = int(data.get("max_turns", 50))
+        max_turns = int(data.get("max_turns") or request.args.get("max_turns") or 50)
     except (ValueError, TypeError):
         max_turns = 50
-    # 최소 20, 최대 2000 클램핑
     max_turns = max(20, min(2000, max_turns))
 
     try:
-        initial_capital = float(data.get("initial_capital", 10000000))
+        initial_capital = float(data.get("initial_capital") or request.args.get("initial_capital") or 10000000)
     except (ValueError, TypeError):
         initial_capital = 10000000.0
 
@@ -974,7 +1012,12 @@ def get_chart_financials():
     - 한국 주식: OpenDART API 직접 연동 (인증키 등록 시) -> yfinance 폴백 (dart_required: true)
     """
     req_data = request.get_json(silent=True) or {} if request.method == "POST" else {}
-    raw_ticker = str(req_data.get("ticker") or request.args.get("ticker", "")).strip().upper()
+    raw_ticker_input = str(req_data.get("ticker") or request.args.get("ticker", "")).strip()
+    try:
+        from naver_stock import resolve_universal_ticker
+        raw_ticker = resolve_universal_ticker(raw_ticker_input, PRESET_MAP).get("ticker", raw_ticker_input.upper())
+    except Exception:
+        raw_ticker = raw_ticker_input.upper()
     target_date = str(req_data.get("date") or request.args.get("date", "")).strip()
     dart_api_key = str(req_data.get("dart_api_key") or request.args.get("dart_api_key") or os.environ.get("OPENDART_API_KEY", "")).strip()
     try:
