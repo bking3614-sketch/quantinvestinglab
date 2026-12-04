@@ -833,14 +833,14 @@ def _fetch_yfinance_quarterly(ticker: str, target_date_str: str, limit: int = 4)
                 cf_df = ticker_obj.quarterly_cashflow
                 info_dict = {}
                 try:
-                    info_raw = ticker_obj.info or {}
-                    info_dict = {
-                        "per": info_raw.get("trailingPE") or info_raw.get("forwardPE"),
-                        "pbr": info_raw.get("priceToBook"),
-                        "roe": (float(info_raw["returnOnEquity"]) * 100.0) if info_raw.get("returnOnEquity") is not None else None,
+                    # annual_income/balance/cashflow도 같은 Ticker 세션에서 캐시
+                    _FINANCIALS_RAW_CACHE[f"{cand}_ann"] = {
+                        "income": getattr(ticker_obj, "financials", None),
+                        "balance": getattr(ticker_obj, "balance_sheet", None),
+                        "cashflow": getattr(ticker_obj, "cashflow", None),
                     }
                 except Exception:
-                    info_dict = {}
+                    pass
                 _FINANCIALS_RAW_CACHE[cand] = {
                     "income": inc_df,
                     "balance": bal_df,
@@ -1014,12 +1014,18 @@ def _fetch_yfinance_annual(ticker: str, target_date_str: str, years: int = 4) ->
     target_dt = datetime.strptime(target_date_str, "%Y-%m-%d").date()
     for cand in candidates:
         try:
-            tk_obj = yf.Ticker(cand)
-            inc = getattr(tk_obj, "financials", None)
-            if inc is None or inc.empty:
-                inc = getattr(tk_obj, "income_stmt", None)
-            bal = getattr(tk_obj, "balance_sheet", None)
-            cf = getattr(tk_obj, "cashflow", None)
+            cached_ann = _FINANCIALS_RAW_CACHE.get(f"{cand}_ann")
+            if cached_ann:
+                inc = cached_ann.get("income")
+                bal = cached_ann.get("balance")
+                cf = cached_ann.get("cashflow")
+            else:
+                tk_obj = yf.Ticker(cand)
+                inc = getattr(tk_obj, "financials", None)
+                if inc is None or inc.empty:
+                    inc = getattr(tk_obj, "income_stmt", None)
+                bal = getattr(tk_obj, "balance_sheet", None)
+                cf = getattr(tk_obj, "cashflow", None)
             cols = []
             for df_part in (inc, bal, cf):
                 if df_part is not None and not df_part.empty:
@@ -1328,44 +1334,61 @@ def get_chart_financials():
     source = "Yahoo Finance Financials"
     dart_required = False
 
-    # 1) Yahoo Finance Financials(손익·재무상태·현금흐름) 최우선 조회
-    try:
-        yf_quarters, val_info = _fetch_yfinance_quarterly(raw_ticker, target_date, limit=limit)
-    except Exception:
-        yf_quarters, val_info = [], {}
+    # 1) 병렬 고속 수집 (Vercel 10초 제한 내 응답 보장: 6.5초 타임아웃)
+    from concurrent.futures import ThreadPoolExecutor
+    yf_quarters, val_info = [], {}
+    sec_q = []
+    dart_q = []
+    nv_split = {"annual": [], "quarters": []}
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        f_yf = pool.submit(_fetch_yfinance_quarterly, raw_ticker, target_date, limit)
+        f_supp = pool.submit(_fetch_sec_edgar_quarterly, raw_ticker, target_date, limit) if not is_kr else pool.submit(_fetch_naver_financials_split, raw_ticker, target_date)
+        f_dart = pool.submit(_fetch_opendart_quarterly, raw_ticker, target_date, dart_api_key, limit) if (is_kr and dart_api_key) else None
+
+        try:
+            yf_quarters, val_info = f_yf.result(timeout=6.0)
+        except Exception:
+            yf_quarters, val_info = [], {}
+
+        try:
+            supp_res = f_supp.result(timeout=5.5)
+            if not is_kr:
+                sec_q = supp_res or []
+            else:
+                nv_split = supp_res or {"annual": [], "quarters": []}
+        except Exception:
+            pass
+
+        if f_dart is not None:
+            try:
+                dart_q = f_dart.result(timeout=5.5) or []
+            except Exception:
+                dart_q = []
+
     if yf_quarters:
         quarters = yf_quarters
+        source = "Yahoo Finance Financials"
 
-    # 2) 부족한 과거 분기(12분기 미만) 보충 병합
-    nv_split = {"annual": [], "quarters": []}
     if len(quarters) < limit:
-        if not is_kr:
-            sec_q = _fetch_sec_edgar_quarterly(raw_ticker, target_date, limit=limit)
-            if sec_q:
-                quarters = _merge_quarters(quarters, sec_q, limit=limit)
+        if not is_kr and sec_q:
+            quarters = _merge_quarters(quarters, sec_q, limit=limit)
+            if not yf_quarters:
+                source = "SEC EDGAR"
+        elif is_kr:
+            if dart_q:
+                quarters = _merge_quarters(quarters, dart_q, limit=limit)
                 if not yf_quarters:
-                    source = "SEC EDGAR"
-        else:
-            if dart_api_key:
-                dart_q = _fetch_opendart_quarterly(raw_ticker, target_date, dart_api_key, limit=limit)
-                if dart_q:
-                    quarters = _merge_quarters(quarters, dart_q, limit=limit)
-                    if not yf_quarters:
-                        source = "OpenDART"
-            if len(quarters) < limit:
-                nv_split = _fetch_naver_financials_split(raw_ticker, target_date)
-                if nv_split["quarters"]:
-                    quarters = _merge_quarters(quarters, nv_split["quarters"], limit=limit)
-                    if not yf_quarters:
-                        source = "네이버 금융 (폴백)"
+                    source = "OpenDART"
+            if len(quarters) < limit and nv_split.get("quarters"):
+                quarters = _merge_quarters(quarters, nv_split["quarters"], limit=limit)
+                if not yf_quarters:
+                    source = "네이버 금융 (폴백)"
 
-    # 3) 연간 3개년 + 당해 누적 직접 수집 & 병합
     try:
         yf_annual = _fetch_yfinance_annual(raw_ticker, target_date, years=max(years, 4))
     except Exception:
         yf_annual = []
-    if is_kr and not nv_split["annual"] and len(yf_annual) < 3:
-        nv_split = _fetch_naver_financials_split(raw_ticker, target_date)
     annual_list = _merge_annual(yf_annual, nv_split.get("annual", []), quarters, years=max(years, 3))
 
     latest_q = quarters[-1] if quarters else {}

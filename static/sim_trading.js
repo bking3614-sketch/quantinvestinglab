@@ -1182,6 +1182,9 @@
         const url = `/api/chart_game/financials?ticker=${encodeURIComponent(sym)}&date=${encodeURIComponent(todayStr)}&years=3&limit=12${dk ? `&dart_api_key=${encodeURIComponent(dk)}` : ''}`;
         const r = await fetch(url);
         const rawTxt = await r.text();
+        if (rawTxt.trim().startsWith('<')) {
+          throw new Error(`서버 응답 지연(HTTP ${r.status})`);
+        }
         const cleanedTxt = rawTxt.replace(/\bNaN\b|\bInfinity\b|-Infinity\b/g, 'null');
         const d = JSON.parse(cleanedTxt);
         if (!r.ok || d.status === 'error') {
@@ -1190,7 +1193,9 @@
         renderSimFinancialsContent(finPane, d, todayStr);
       } catch (e) {
         console.warn('[SimFinancials] load error:', e);
-        finPane.innerHTML = `<div class="sim-insight-empty">재무제표를 불러오지 못했습니다. (${e && e.message ? e.message : '응답 오류'})</div>`;
+        finPane.innerHTML = `<div class="sim-insight-empty">재무제표를 불러오지 못했습니다. (${e && e.message ? e.message : '응답 오류'}) <button type="button" id="simRetryFinBtn" class="sim-dart-pref-btn" style="margin-left:8px;">↻ 다시 시도</button></div>`;
+        const retryBtn = document.getElementById('simRetryFinBtn');
+        if (retryBtn) retryBtn.addEventListener('click', () => loadSimInsights());
       }
     }
 
