@@ -4505,9 +4505,10 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       }
       renderChecklistCharts(checklistState.lastData);
       renderChecklistTables(checklistState.lastData);
-    }
-    if (window.QuantI18n) {
-      window.QuantI18n.applyDomTranslations(document.body);
+      const paneCl = document.getElementById('paneChecklist');
+      if (window.QuantI18n && paneCl && paneCl.style.display !== 'none') {
+        window.QuantI18n.applyDomTranslations(paneCl);
+      }
     }
   });
 

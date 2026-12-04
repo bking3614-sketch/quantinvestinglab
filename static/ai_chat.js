@@ -619,9 +619,6 @@
       card.addEventListener('click', () => {
         const chosen = card.getAttribute('data-lang-opt') || 'ko';
         syncLangCardsUI(chosen);
-        if (window.QuantI18n) {
-          window.QuantI18n.setLang(chosen);
-        }
       });
     });
 

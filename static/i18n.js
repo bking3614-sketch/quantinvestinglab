@@ -1,12 +1,12 @@
 /* ==========================================================================
    My Quant Investing Labs — 다국어(i18n) 코어 엔진 (static/i18n.js)
+   최적화: Single-pass TreeWalker · 비활성 탭 스킵 · MutationObserver Batching
    지원 언어: 한국어('ko', 기본값) / 영어('en') / 일본어('ja')
    ========================================================================== */
 (function () {
   const STORAGE_KEY = "mq_app_lang";
   const SUPPORTED_LANGS = ["ko", "en", "ja"];
 
-  // 키 기반 번역 사전 (window.QuantI18n.t(key, vars))
   const KEY_DICT = {
     ko: {
       "settings.title": "환경설정",
@@ -52,7 +52,6 @@
     },
   };
 
-  // 한국어 원문 -> 영어 매핑 사전 (DOM 텍스트 / placeholder / title 자동 치환)
   const KO_TO_EN = {
     // 상단 내비게이션 & 모바일 드로어 & 서브 메뉴
     "HOME": "HOME",
@@ -180,20 +179,6 @@
     "재무제표": "Financials",
     "뉴스 및 시황": "News & Market",
 
-    // 푸터
-    "개인정보 처리방침": "Privacy Policy",
-    "문의하기": "Contact Us",
-    "사이트맵": "Sitemap",
-    "참고도서 및 참고사이트": "References",
-
-    // 퀀트교육연구소
-    "초등 퀀트 탐험대: 숫자와 규칙으로 배우는 슬기로운 경제·데이터 탐험": "Elementary Quant Explorers: Learning Economics & Data with Numbers and Rules",
-    "중등 퀀트 팩터 연구소: 데이터 분석과 알고리즘으로 검증하는 투자 원리": "Middle School Quant Factor Lab: Verifying Investing Principles with Data & Algorithms",
-    "지금 웹앱에서 실습하기": "Practice in Web App Now",
-    "탐구 일지 적으러 돌아가기": "Back to Research Journal",
-    "초등 퀀트 탐험대로 돌아가기": "Back to Elementary Quant Explorers",
-    "미션 닫기": "Close Mission",
-
     // 놀이터 (차트게임 & 모의 시뮬레이션)
     "전량매도": "Sell All",
     "전량 매도": "Sell All",
@@ -230,7 +215,19 @@
     "분봉": "Min",
     "초기화": "Reset",
 
-    // 퀀트교육연구소 (초등 & 중등)
+    // 푸터
+    "개인정보 처리방침": "Privacy Policy",
+    "문의하기": "Contact Us",
+    "사이트맵": "Sitemap",
+    "참고도서 및 참고사이트": "References",
+
+    // 퀀트교육연구소
+    "초등 퀀트 탐험대: 숫자와 규칙으로 배우는 슬기로운 경제·데이터 탐험": "Elementary Quant Explorers: Learning Economics & Data with Numbers and Rules",
+    "중등 퀀트 팩터 연구소: 데이터 분석과 알고리즘으로 검증하는 투자 원리": "Middle School Quant Factor Lab: Verifying Investing Principles with Data & Algorithms",
+    "지금 웹앱에서 실습하기": "Practice in Web App Now",
+    "탐구 일지 적으러 돌아가기": "Back to Research Journal",
+    "초등 퀀트 탐험대로 돌아가기": "Back to Elementary Quant Explorers",
+    "미션 닫기": "Close Mission",
     "2022 개정 교육과정 5차시 수업 로드맵": "2022 Curriculum 5-Lesson Roadmap",
     "⛄ 복리 눈사람 시뮬레이터": "⛄ Compound Snowman Simulator",
     "매달 모으는 용돈": "Monthly Allowance Saved",
@@ -281,7 +278,6 @@
     "답변 복사": "Copy",
   };
 
-  // 한국어 원문 -> 일본어 매핑 사전
   const KO_TO_JA = {
     // 상단 내비게이션 & 모바일 드로어 & 서브 메뉴
     "HOME": "ホーム",
@@ -409,20 +405,6 @@
     "재무제표": "財務諸表",
     "뉴스 및 시황": "ニュース・市況",
 
-    // 푸터
-    "개인정보 처리방침": "プライバシーポリシー",
-    "문의하기": "お問い合わせ",
-    "사이트맵": "サイトマップ",
-    "참고도서 및 참고사이트": "参考書籍・参考サイト",
-
-    // 퀀트교육연구소
-    "초등 퀀트 탐험대: 숫자와 규칙으로 배우는 슬기로운 경제·데이터 탐험": "初等クオンツ探検隊：数字とルールで学ぶ経済・データ探検",
-    "중등 퀀트 팩터 연구소: 데이터 분석과 알고리즘으로 검증하는 투자 원리": "中等クオンツファクター研究所：データ分析とアルゴリズムで検証する投資原理",
-    "지금 웹앱에서 실습하기": "ウェブアプリで実習する",
-    "탐구 일지 적으러 돌아가기": "探究日誌を書きに戻る",
-    "초등 퀀트 탐험대로 돌아가기": "初等クオンツ探検隊に戻る",
-    "미션 닫기": "ミッションを閉じる",
-
     // 놀이터 (차트게임 & 모의 시뮬레이션)
     "전량매도": "全売却",
     "전량 매도": "全売却",
@@ -459,7 +441,19 @@
     "분봉": "分足",
     "초기화": "リセット",
 
-    // 퀀트교육연구소 (초등 & 중등)
+    // 푸터
+    "개인정보 처리방침": "プライバシーポリシー",
+    "문의하기": "お問い合わせ",
+    "사이트맵": "サイトマップ",
+    "참고도서 및 참고사이트": "参考書籍・参考サイト",
+
+    // 퀀트교육연구소
+    "초등 퀀트 탐험대: 숫자와 규칙으로 배우는 슬기로운 경제·데이터 탐험": "初等クオンツ探検隊：数字とルールで学ぶ経済・データ探検",
+    "중등 퀀트 팩터 연구소: 데이터 분석과 알고리즘으로 검증하는 투자 원리": "中等クオンツファクター研究所：データ分析とアルゴリズムで検証する投資原理",
+    "지금 웹앱에서 실습하기": "ウェブアプリで実習する",
+    "탐구 일지 적으러 돌아가기": "探究日誌を書きに戻る",
+    "초등 퀀트 탐험대로 돌아가기": "初等クオンツ探検隊に戻る",
+    "미션 닫기": "ミッションを閉じる",
     "2022 개정 교육과정 5차시 수업 로드맵": "2022改訂教育課程 5時限ロードマップ",
     "⛄ 복리 눈사람 시뮬레이터": "⛄ 複利雪だるまシミュレーター",
     "매달 모으는 용돈": "毎月の積立額",
@@ -511,8 +505,14 @@
   };
 
   const origTextMap = new WeakMap();
+  const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "CODE", "PRE", "TEXTAREA", "CANVAS", "SVG"]);
+
+  let hasEverTranslated = false;
   let isApplying = false;
   let observer = null;
+  let observerCooldownTimer = null;
+  let batchTimer = null;
+  const pendingRoots = new Set();
 
   function normalizeLang(lang) {
     const code = String(lang || "ko").toLowerCase().trim();
@@ -545,6 +545,7 @@
     if (!trimmed) return orig;
     const dict = lang === "en" ? KO_TO_EN : (lang === "ja" ? KO_TO_JA : null);
     if (!dict) return orig;
+
     let translated = dict[trimmed];
     if (!translated) {
       if (trimmed.startsWith("실시간 시장·기술적 지표 연동 완료 · 최근 갱신 ")) {
@@ -556,6 +557,7 @@
         return orig;
       }
     }
+
     const leadMatch = orig.match(/^\s*/);
     const trailMatch = orig.match(/\s*$/);
     const lead = leadMatch ? leadMatch[0] : "";
@@ -563,21 +565,24 @@
     return `${lead}${translated}${trail}`;
   }
 
-  const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "CODE", "PRE", "TEXTAREA", "CANVAS", "SVG"]);
-
-  function shouldSkipElement(el) {
+  function shouldSkipNode(el) {
     if (!el || el.nodeType !== 1) return false;
     if (SKIP_TAGS.has(el.tagName)) return true;
     if (el.hasAttribute && el.hasAttribute("data-i18n-skip")) return true;
+    // 비활성 숨김 탭 패널(.tab-pane { display: none })은 순회 스킵하여 메인 스레드 부하 차단
+    if (el.classList && el.classList.contains("tab-pane") && el.style && el.style.display === "none") {
+      return true;
+    }
     return false;
   }
 
-  function applyAttributes(el, lang) {
-    if (!el || el.nodeType !== 1 || shouldSkipElement(el)) return;
+  function applyElementAttributes(el, lang) {
+    if (!el || el.nodeType !== 1) return;
 
     const i18nKey = el.getAttribute("data-i18n");
     if (i18nKey) {
-      el.textContent = t(i18nKey);
+      const val = t(i18nKey);
+      if (el.textContent !== val) el.textContent = val;
     }
 
     const phKey = el.getAttribute("data-i18n-placeholder");
@@ -614,54 +619,115 @@
     }
   }
 
+  // 단일 패스(Single-pass) TreeWalker: SHOW_ELEMENT | SHOW_TEXT 동시 처리
   function applyDomTranslations(root) {
+    const lang = getLang();
+    if (lang === "ko" && !hasEverTranslated) return;
+
     const targetRoot = root || document.body || document.documentElement;
     if (!targetRoot) return;
-    const lang = getLang();
+    if (lang !== "ko") hasEverTranslated = true;
 
     isApplying = true;
     try {
       if (targetRoot.nodeType === 1) {
-        applyAttributes(targetRoot, lang);
-        const allEls = targetRoot.querySelectorAll("*");
-        for (let i = 0; i < allEls.length; i++) {
-          applyAttributes(allEls[i], lang);
-        }
+        if (shouldSkipNode(targetRoot)) return;
+        applyElementAttributes(targetRoot, lang);
       }
 
       const walker = document.createTreeWalker(
         targetRoot,
-        NodeFilter.SHOW_TEXT,
+        NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
         {
           acceptNode(node) {
-            const parent = node.parentElement;
-            if (!parent) return NodeFilter.FILTER_REJECT;
-            let curr = parent;
-            while (curr) {
-              if (shouldSkipElement(curr)) return NodeFilter.FILTER_REJECT;
-              if (curr.hasAttribute && curr.hasAttribute("data-i18n")) return NodeFilter.FILTER_REJECT;
-              curr = curr.parentElement;
+            if (node.nodeType === 1) {
+              if (shouldSkipNode(node)) return NodeFilter.FILTER_REJECT;
+              return NodeFilter.FILTER_ACCEPT;
             }
-            if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
-            return NodeFilter.FILTER_ACCEPT;
+            if (node.nodeType === 3) {
+              if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_SKIP;
+              const p = node.parentElement;
+              if (!p || SKIP_TAGS.has(p.tagName) || p.hasAttribute("data-i18n")) {
+                return NodeFilter.FILTER_SKIP;
+              }
+              return NodeFilter.FILTER_ACCEPT;
+            }
+            return NodeFilter.FILTER_SKIP;
           },
         }
       );
 
-      let textNode;
-      while ((textNode = walker.nextNode())) {
-        if (!origTextMap.has(textNode)) {
-          origTextMap.set(textNode, textNode.nodeValue);
-        }
-        const orig = origTextMap.get(textNode);
-        const nextVal = lang === "ko" ? orig : translateTextString(orig, lang);
-        if (textNode.nodeValue !== nextVal) {
-          textNode.nodeValue = nextVal;
+      let curr;
+      while ((curr = walker.nextNode())) {
+        if (curr.nodeType === 1) {
+          applyElementAttributes(curr, lang);
+        } else {
+          if (!origTextMap.has(curr)) {
+            origTextMap.set(curr, curr.nodeValue);
+          }
+          const orig = origTextMap.get(curr);
+          const nextVal = lang === "ko" ? orig : translateTextString(orig, lang);
+          if (curr.nodeValue !== nextVal) {
+            curr.nodeValue = nextVal;
+          }
         }
       }
     } finally {
       isApplying = false;
     }
+  }
+
+  function flushPendingBatch() {
+    batchTimer = null;
+    if (pendingRoots.size === 0) return;
+    const lang = getLang();
+    if (lang === "ko" && !hasEverTranslated) {
+      pendingRoots.clear();
+      return;
+    }
+    const items = Array.from(pendingRoots);
+    pendingRoots.clear();
+    for (let i = 0; i < items.length; i++) {
+      if (document.contains(items[i])) {
+        applyDomTranslations(items[i]);
+      }
+    }
+  }
+
+  function startObserver() {
+    if (!document.body || typeof MutationObserver === "undefined") return;
+    if (!observer) {
+      observer = new MutationObserver((mutations) => {
+        if (isApplying) return;
+        const lang = getLang();
+        if (lang === "ko" && !hasEverTranslated) return;
+
+        for (let i = 0; i < mutations.length; i++) {
+          const m = mutations[i];
+          if (m.type === "childList" && m.addedNodes) {
+            for (let j = 0; j < m.addedNodes.length; j++) {
+              const n = m.addedNodes[j];
+              const el = n.nodeType === 1 ? n : n.parentElement;
+              if (el && !shouldSkipNode(el)) {
+                pendingRoots.add(el);
+              }
+            }
+          }
+        }
+
+        if (pendingRoots.size > 0 && !batchTimer) {
+          const schedule = typeof requestAnimationFrame === "function"
+            ? (fn) => requestAnimationFrame(fn)
+            : (fn) => setTimeout(fn, 60);
+          batchTimer = schedule(flushPendingBatch);
+        }
+      });
+    }
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
   }
 
   function setLang(lang) {
@@ -674,6 +740,15 @@
       document.documentElement.setAttribute("lang", nextLang);
     }
 
+    // setLang 실행 직후 250ms 동안 observer 감지를 일시 중지해 연쇄 재호출 차단
+    if (observer) observer.disconnect();
+    if (observerCooldownTimer) clearTimeout(observerCooldownTimer);
+    pendingRoots.clear();
+
+    if (nextLang !== "ko") {
+      hasEverTranslated = true;
+    }
+
     applyDomTranslations(document.body || document.documentElement);
 
     window.dispatchEvent(
@@ -681,32 +756,12 @@
         detail: { lang: nextLang },
       })
     );
+
+    observerCooldownTimer = setTimeout(() => {
+      startObserver();
+    }, 250);
+
     return nextLang;
-  }
-
-  function startObserver() {
-    if (observer || !document.body || typeof MutationObserver === "undefined") return;
-    observer = new MutationObserver((mutations) => {
-      if (isApplying) return;
-      const lang = getLang();
-      if (lang === "ko") return;
-
-      for (let i = 0; i < mutations.length; i++) {
-        const m = mutations[i];
-        if (m.type === "childList" && m.addedNodes) {
-          m.addedNodes.forEach((n) => {
-            if (n.nodeType === 1 || n.nodeType === 3) {
-              applyDomTranslations(n.nodeType === 1 ? n : n.parentElement);
-            }
-          });
-        }
-      }
-    });
-
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-    });
   }
 
   window.QuantI18n = {
@@ -717,14 +772,32 @@
     SUPPORTED_LANGS,
   };
 
-  // 초기 로드 시 <html lang> 동기화 및 DOM 번역
   const initLang = getLang();
   if (document.documentElement) {
     document.documentElement.setAttribute("lang", initLang);
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    applyDomTranslations(document.body);
+    if (initLang !== "ko") {
+      hasEverTranslated = true;
+      applyDomTranslations(document.body);
+    }
     startObserver();
+
+    // 비활성 탭 클릭 전환 시 해당 패널이 보이게 된 직후 가볍게 번역 적용
+    document.addEventListener("click", (e) => {
+      if (getLang() === "ko") return;
+      const trigger = e.target && e.target.closest
+        ? e.target.closest(".tab-btn, .mobile-submenu-item, [data-jump-tab], [data-footer-tab]")
+        : null;
+      if (!trigger) return;
+      setTimeout(() => {
+        document.querySelectorAll(".tab-pane").forEach((pane) => {
+          if (pane.style.display !== "none") {
+            applyDomTranslations(pane);
+          }
+        });
+      }, 60);
+    });
   });
 })();

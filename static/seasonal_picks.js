@@ -10311,6 +10311,15 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 85
         },
         {
+          "ticker": "FERG",
+          "name": "Ferguson Enterprises",
+          "sector": "Industrials",
+          "avgReturn": 4.87,
+          "upYears": 14,
+          "totalYears": 17,
+          "prob": 82
+        },
+        {
           "ticker": "GM",
           "name": "제너럴모터스 (GM)",
           "sector": "자동차",
@@ -10732,15 +10741,6 @@ window.SEASONAL_PICKS_DATA = {
           "upYears": 10,
           "totalYears": 13,
           "prob": 77
-        },
-        {
-          "ticker": "FERG",
-          "name": "Ferguson Enterprises",
-          "sector": "Industrials",
-          "avgReturn": 4.87,
-          "upYears": 13,
-          "totalYears": 17,
-          "prob": 76
         },
         {
           "ticker": "CBOE",

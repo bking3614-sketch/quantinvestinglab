@@ -4635,7 +4635,7 @@ textarea:focus-visible {
 
 /* HTS 스타일 환경설정 지표 서브탭 & 컬러 피커 */
 .settings-modal-card {
-  max-width: 560px;
+  max-width: 650px;
 }
 
 .cg-pref-chips-3col {
@@ -5498,15 +5498,13 @@ textarea:focus-visible {
 }
 
 .settings-tabs-4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: auto auto auto auto;
 }
 
 .settings-tabs-4 .settings-tab-btn {
-  font-size: 0.75rem;
-  padding: 8px 5px;
+  font-size: 0.76rem;
+  padding: 8px 9px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .dart-status-row {
