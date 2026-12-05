@@ -3731,7 +3731,7 @@ def _parse_nl_strategy_llm(query: str, provider: str, api_key: str) -> Optional[
                     "temperature": 0.1,
                     "response_format": {"type": "json_object"}
                 },
-                timeout=12
+                timeout=5
             )
             resp.raise_for_status()
             data = resp.json()
@@ -3781,7 +3781,7 @@ def api_nl_to_strategy():
 _CQ_DART_CORP_CACHE: Optional[Dict[str, str]] = None
 
 
-def _cq_get_dart_corp_code(stock_code: str, dart_api_key: str) -> Optional[str]:
+def _cq_get_dart_corp_code(stock_code: str, dart_api_key: str, allow_download: bool = False) -> Optional[str]:
     """6자리 종목코드 -> 8자리 OpenDART 고유번호(corp_code) 매핑"""
     global _CQ_DART_CORP_CACHE
     clean_code = re.sub(r"\D", "", str(stock_code or "")).zfill(6)
@@ -3809,7 +3809,7 @@ def _cq_get_dart_corp_code(stock_code: str, dart_api_key: str) -> Optional[str]:
             except Exception:
                 pass
 
-    if not dart_api_key:
+    if not dart_api_key or not allow_download:
         return None
 
     try:
@@ -4049,7 +4049,7 @@ def _fetch_naver_kr_disclosures(base_code: str) -> List[Dict[str, Any]]:
     # 1순위: 네이버 금융 모바일 공시 JSON API
     try:
         m_url = f"https://m.stock.naver.com/api/stock/{code}/disclosure?page=1&pageSize=20"
-        resp = requests.get(m_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=7)
+        resp = requests.get(m_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=4)
         if resp.status_code == 200:
             raw = resp.json()
             rows = raw if isinstance(raw, list) else (raw.get("items") or raw.get("list") or raw.get("result") or [])
@@ -4194,7 +4194,7 @@ def _fetch_recent_dart_disclosures(ticker: str, country: str, dart_api_key: str)
                         "page_no": 1,
                         "page_count": 15
                     },
-                    timeout=10
+                    timeout=4
                 )
                 resp.raise_for_status()
                 payload = resp.json()
@@ -4301,7 +4301,7 @@ def _generate_llm_stock_summary(
                     "contents": [{"parts": [{"text": prompt}]}],
                     "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}
                 },
-                timeout=12
+                timeout=5
             )
             resp.raise_for_status()
             text_out = resp.json()["candidates"][0]["content"]["parts"][0]["text"]

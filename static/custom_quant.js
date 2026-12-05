@@ -2189,10 +2189,15 @@
       ? window.QuantAiChat.getOpenDartKey()
       : (localStorage.getItem('cg_opendart_api_key') || localStorage.getItem('opendart_api_key') || localStorage.getItem('mq_opendart_api_key') || '');
 
+    const reqSeq = (state.insightReqSeq = (state.insightReqSeq || 0) + 1);
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
+
     try {
       const resp = await fetch('/api/custom_quant/stock_insight', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller ? controller.signal : undefined,
         body: JSON.stringify({
           ticker,
           name,
@@ -2203,9 +2208,18 @@
           llm_api_key: apiSettings.llmApiKey || ''
         })
       });
-      const res = await resp.json();
-      if (!resp.ok || res.status === 'error') {
-        throw new Error(res.message || `서버 오류 (${resp.status})`);
+      if (timeoutId) clearTimeout(timeoutId);
+      if (reqSeq !== state.insightReqSeq) return;
+
+      const rawText = await resp.text();
+      let res = null;
+      try {
+        res = JSON.parse(rawText);
+      } catch (_) {
+        throw new Error(`서버 응답 지연 또는 형식 오류 (HTTP ${resp.status})`);
+      }
+      if (!resp.ok || !res || res.status === 'error') {
+        throw new Error((res && res.message) || `서버 오류 (${resp.status})`);
       }
 
       if (dom.insightAiBadge) {
@@ -2362,10 +2376,20 @@
         });
       }
     } catch (err) {
+      if (timeoutId) clearTimeout(timeoutId);
+      if (reqSeq !== state.insightReqSeq) return;
+      const isAbort = err && err.name === 'AbortError';
+      const errMsg = isAbort
+        ? '요청 시간이 초과되었습니다(15초). 모바일 네트워크 상태를 확인 후 다시 시도해 주세요.'
+        : (err && err.message ? err.message : '알 수 없는 오류');
       if (dom.insightAiList) {
-        dom.insightAiList.innerHTML = `<li style="color:#fca5a5;">인사이트 조회 실패: ${err.message}</li>`;
+        dom.insightAiList.innerHTML = `<li style="color:#fca5a5;">인사이트 조회 실패: ${errMsg}</li>`;
       }
-      if (dom.insightDartMsg) dom.insightDartMsg.textContent = '';
+      if (dom.insightDartMsg) {
+        dom.insightDartMsg.innerHTML = `공시 정보를 불러오지 못했습니다. <button type="button" id="cqInsightRetryBtn" style="margin-left:8px; padding:4px 10px; border-radius:6px; border:1px solid rgba(56,189,248,0.5); background:rgba(56,189,248,0.15); color:#7dd3fc; font-size:0.75rem; font-weight:700; cursor:pointer;">다시 조회</button>`;
+        const retryBtn = document.getElementById('cqInsightRetryBtn');
+        if (retryBtn) retryBtn.addEventListener('click', () => openStockInsightDrawer(stock));
+      }
     }
   }
 

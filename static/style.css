@@ -8963,3 +8963,33 @@ body {
     display: none !important;
   }
 }
+
+
+/* ==========================================================================
+   갤럭시 폴드7 · 폴드8 울트라 반응형 최적화 (커버 <= 430px / 펼침 600~1024px)
+   ========================================================================== */
+@media (max-width: 430px) {
+  .app-container {
+    overflow-x: hidden;
+  }
+  .top-nav {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .cl-toolbar {
+    gap: 10px;
+  }
+  .cl-table th,
+  .cl-table td {
+    padding: 8px 6px;
+    font-size: 0.78rem;
+  }
+}
+
+@media (min-width: 680px) and (max-width: 1024px) {
+  .cl-charts-grid,
+  .stock-analysis-dual-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+}

@@ -2119,3 +2119,47 @@
   padding: 10px 12px 12px;
   border-top: 1px solid rgba(148, 163, 184, 0.15);
 }
+
+
+/* ==========================================================================
+   갤럭시 폴드7 · 폴드8 울트라 (커버 화면 & 펼친 대화면) 최적화
+   ========================================================================== */
+@supports (height: 100dvh) {
+  .cq-insight-drawer {
+    height: 100dvh;
+  }
+}
+
+@media (max-width: 480px) {
+  .cq-insight-drawer {
+    width: 100vw;
+    max-width: 100vw;
+    border-left: none;
+  }
+  .cq-insight-drawer-header {
+    padding: 14px 16px;
+  }
+  .cq-insight-drawer-body {
+    padding: 14px 16px calc(22px + env(safe-area-inset-bottom));
+  }
+  .cq-insight-close-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 390px) {
+  .cq-insight-metrics-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 600px) and (max-width: 1024px) {
+  .cq-insight-drawer {
+    width: 480px;
+    max-width: 82vw;
+  }
+  .cq-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

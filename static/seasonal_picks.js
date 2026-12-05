@@ -4844,15 +4844,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 80
         },
         {
-          "ticker": "CRH",
-          "name": "CRH plc",
-          "sector": "Materials",
-          "avgReturn": 4.43,
-          "upYears": 16,
-          "totalYears": 20,
-          "prob": 80
-        },
-        {
           "ticker": "BKNG",
           "name": "부킹홀딩스 (BKNG)",
           "sector": "여행·플랫폼",
@@ -5021,6 +5012,15 @@ window.SEASONAL_PICKS_DATA = {
           "avgReturn": 4.58,
           "upYears": 9,
           "totalYears": 12,
+          "prob": 75
+        },
+        {
+          "ticker": "CRH",
+          "name": "CRH plc",
+          "sector": "Materials",
+          "avgReturn": 4.43,
+          "upYears": 15,
+          "totalYears": 20,
           "prob": 75
         },
         {
@@ -10311,15 +10311,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 85
         },
         {
-          "ticker": "FERG",
-          "name": "Ferguson Enterprises",
-          "sector": "Industrials",
-          "avgReturn": 4.87,
-          "upYears": 14,
-          "totalYears": 17,
-          "prob": 82
-        },
-        {
           "ticker": "GM",
           "name": "제너럴모터스 (GM)",
           "sector": "자동차",
@@ -10741,6 +10732,15 @@ window.SEASONAL_PICKS_DATA = {
           "upYears": 10,
           "totalYears": 13,
           "prob": 77
+        },
+        {
+          "ticker": "FERG",
+          "name": "Ferguson Enterprises",
+          "sector": "Industrials",
+          "avgReturn": 4.87,
+          "upYears": 13,
+          "totalYears": 17,
+          "prob": 76
         },
         {
           "ticker": "CBOE",
