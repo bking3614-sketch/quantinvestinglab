@@ -1,4 +1,4 @@
-const CACHE_NAME = "smart-assistant-v2-20261205_dock_unified_tabs";
+const CACHE_NAME = "smart-assistant-v2-20261205_dock_fix_vol";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();

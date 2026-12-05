@@ -3921,31 +3921,13 @@
       if (e.target !== inp && !drop.contains(e.target)) drop.style.display = 'none';
     });
   
-  (function bindCgMobileQuickBar() {
-    const qb = document.getElementById('cgMobileQuickBar');
-    if (!qb || qb.dataset.bound) return;
-    qb.dataset.bound = '1';
-    qb.querySelectorAll('.mts-qb-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        qb.querySelectorAll('.mts-qb-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        const t = btn.getAttribute('data-target') || 'chart';
-        const gv = document.getElementById('cgGameView');
-        if (gv) gv.setAttribute('data-mobile-view', t);
-        if (t === 'financials' || t === 'news') {
-          const itab = document.querySelector(`.cg-insight-tab[data-insight-tab="${t}"]`);
-          if (itab) itab.click();
-        }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      });
-    });
-
-    // 모바일 도크 좌측 퀵 액션 (새 게임 / 차트 / 재무제표 / 뉴스 및 시황 / 내 계좌 자산 현황)
+  (function bindCgMobileDockActions() {
     const mobileDockBtns = document.querySelectorAll('#cgOrderModeTabs [data-cg-dock-action]');
     mobileDockBtns.forEach((actBtn) => {
       if (actBtn.dataset.bound) return;
       actBtn.dataset.bound = '1';
-      actBtn.addEventListener('click', () => {
+      actBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const action = actBtn.getAttribute('data-cg-dock-action');
         mobileDockBtns.forEach((b) => b.classList.remove('active'));
         if (action !== 'newgame') {
@@ -3955,7 +3937,7 @@
           const newBtn = document.getElementById('cgBtnNewGame');
           if (newBtn) newBtn.click();
           const chartPanel = document.querySelector('#paneChartGame .cg-chart-panel');
-          if (chartPanel) setTimeout(() => chartPanel.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+          if (chartPanel) setTimeout(() => chartPanel.scrollIntoView({ behavior: 'smooth', block: 'start' }), 140);
         } else if (action === 'chart') {
           const chartPanel = document.querySelector('#paneChartGame .cg-chart-panel');
           if (chartPanel) chartPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -3963,12 +3945,12 @@
           const tab = document.getElementById('cgTabFinancials');
           if (tab) tab.click();
           const panel = document.getElementById('cgBottomInsightPanel');
-          if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          if (panel) setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
         } else if (action === 'news') {
           const tab = document.getElementById('cgTabNews');
           if (tab) tab.click();
           const panel = document.getElementById('cgBottomInsightPanel');
-          if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          if (panel) setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
         } else if (action === 'asset') {
           const assetCard = document.querySelector('#paneChartGame .cg-asset-card');
           if (assetCard) assetCard.scrollIntoView({ behavior: 'smooth', block: 'start' });

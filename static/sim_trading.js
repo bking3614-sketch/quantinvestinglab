@@ -322,7 +322,12 @@
       grid: { vertLines: { color: 'rgba(148,163,184,0.08)' }, horzLines: { color: 'rgba(148,163,184,0.08)' } },
       crosshair: { mode: LightweightCharts.CrosshairMode?.Normal ?? 0 },
       timeScale: { borderColor: 'rgba(148,163,184,0.2)', timeVisible: true, secondsVisible: false },
-      rightPriceScale: { autoScale: true },
+      rightPriceScale: {
+        autoScale: true,
+        minimumWidth: isMobile ? 36 : 60,
+        borderColor: 'rgba(148,163,184,0.2)',
+        alignLabels: true
+      },
       handleScale: isMobile
         ? {
             axisPressedMouseMove: { time: false, price: false },

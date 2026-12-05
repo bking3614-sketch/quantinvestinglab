@@ -3188,13 +3188,27 @@
     max-height: 360px !important;
   }
 
+  #paneSimTrading #simVolumePane,
+  #paneSimTrading #simRsiPane {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 96px !important;
+    min-height: 96px !important;
+    max-height: 96px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+  }
+
   #paneSimTrading #simVolumeChart,
   #paneSimTrading #simRsiChart {
     width: 100% !important;
     max-width: 100% !important;
-    height: 88px !important;
-    min-height: 88px !important;
-    max-height: 88px !important;
+    height: 96px !important;
+    min-height: 96px !important;
+    max-height: 96px !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
 
   /* 모바일 도크 좌측 메뉴 노출: 일반 매수 / R:R 자동 매수 탭과 100% 동일한 색상·톤·활성 스타일 */
