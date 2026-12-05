@@ -12,9 +12,10 @@
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <link rel="stylesheet" href="style.css?v=20261205_i18n_v5">
   <link rel="stylesheet" href="custom_quant.css?v=20261205_fold_dart_fix">
-  <link rel="stylesheet" href="chart_game.css?v=20261205_cg_mobile_views">
+  <link rel="stylesheet" href="chart_game.css?v=20261205_hide_top_newgame">
   <link rel="stylesheet" href="ai_chat.css?v=20261205_i18n_fast">
   <link rel="stylesheet" href="quant_edu.css?v=20261205_edu_complete">
+  <link rel="stylesheet" href="larry_williams.css?v=20261205_lw_final">
   <!-- PWA 전체화면(Standalone) 앱 설정 -->
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#0b1120">
@@ -29,7 +30,7 @@
       });
     }
   </script>
-  <script src="i18n.js?v=20261205_i18n_v5"></script>
+  <script src="i18n.js?v=20261205_lw_1"></script>
 </head>
 <body>
   <!-- 전용 인트로 랜딩 게이트 (비로그인 시 표시) -->
@@ -147,6 +148,10 @@
             <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnStockSeasonality">
               <i class="fa-solid fa-chart-column"></i>
               <span>종목별 계절성</span>
+            </button>
+            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnLarryWilliams">
+              <i class="fa-solid fa-bolt"></i>
+              <span>래리 윌리엄즈 퀀트 시그널</span>
             </button>
           </div>
         </div>
@@ -340,6 +345,10 @@
         <button type="button" class="tab-btn strategy-sub-btn seasonality-sub-btn" id="tabBtnStockSeasonality" data-tab="stockseasonality">
           <i class="fa-solid fa-chart-column"></i>
           <span>종목별 계절성</span>
+        </button>
+        <button type="button" class="tab-btn strategy-sub-btn seasonality-sub-btn" id="tabBtnLarryWilliams" data-tab="larry-williams">
+          <i class="fa-solid fa-bolt"></i>
+          <span>래리 윌리엄즈 퀀트 시그널</span>
         </button>
       </div>
     </div>
@@ -3101,6 +3110,11 @@
       </div>
     </div>
 
+    <!-- [계절성] 래리 윌리엄즈 퀀트 시그널 대시보드 (#tab-larry-williams) -->
+    <div class="tab-pane" id="tab-larry-williams" style="display: none;">
+      <div id="larryWilliamsRoot"></div>
+    </div>
+
     <div class="tab-pane" id="paneChartGame" style="display: none;">
       <div class="guest-mode-banner" id="cgGuestBanner" style="display: none;">
         <span>⚠️ 게스트 모드 이용 중: 기록 및 설정이 계정에 저장되지 않습니다 (로그인 시 자동 동기화)</span>
@@ -3317,9 +3331,6 @@
       <!-- 상단 게임 설정 컨트롤 바 -->
       <div class="cg-top-bar">
         <div class="cg-control-group">
-          <button type="button" class="cg-btn-lobby-back" id="cgBtnBackToLobby">
-            <i class="fa-solid fa-arrow-left"></i> 로비로 돌아가기
-          </button>
           <span class="cg-game-mode-badge" id="cgGameModeBadge">연습 모드</span>
         </div>
 
@@ -5004,7 +5015,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
   <script src="ai_chat.js?v=20261205_settings_lang_close"></script>
-  <script src="app.js?v=20261205_i18n_fast"></script>
+  <script src="app.js?v=20261205_lw_1"></script>
   <script src="custom_quant.js?v=20261205_fold_dart_fix"></script>
   <script src="chart_game.js?v=20261205_cg_mobile_views"></script>
   <script src="seasonal_picks.js?v=20261204_kr_seasonality_fix"></script>
@@ -5435,5 +5446,6 @@
     <i class="fa-solid fa-arrow-up"></i>
   </button>
   <script src="quant_edu.js?v=20261205_i18n_final"></script>
+  <script src="larry_williams.js?v=20261205_lw_final"></script>
 </body>
 </html>

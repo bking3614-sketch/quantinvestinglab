@@ -5482,6 +5482,42 @@ def api_stock_seasonality():
     }))
 
 
+@app.route('/api/larry-williams/analyze', methods=['GET', 'POST'])
+def api_larry_williams_analyze():
+    try:
+        from larry_williams import analyze_larry_williams
+        if request.method == 'POST':
+            payload = request.get_json(force=True, silent=True) or {}
+        else:
+            payload = request.args or {}
+
+        ticker = str(payload.get('ticker') or '069500').strip()
+        k_mode = str(payload.get('k_mode') or 'dynamic').strip()
+        manual_k = float(payload.get('manual_k') or 0.5)
+        nr_period = int(payload.get('nr_period') or 7)
+        max_gap_pct = float(payload.get('max_gap_pct') or 2.5)
+        account_balance = float(payload.get('account_balance') or 10000000)
+        risk_pct = float(payload.get('risk_pct') or 1.0)
+        fee_pct = float(payload.get('fee_pct') or 0.12)
+        force_refresh = str(payload.get('force_refresh') or '').lower() in ('1', 'true', 'yes')
+
+        result = analyze_larry_williams(
+            ticker=ticker,
+            k_mode=k_mode,
+            manual_k=manual_k,
+            nr_period=nr_period,
+            max_gap_pct=max_gap_pct,
+            account_balance=account_balance,
+            risk_pct=risk_pct,
+            fee_pct=fee_pct,
+            force_refresh=force_refresh,
+        )
+        code = 200 if result.get('status') == 'success' else 400
+        return jsonify(result), code
+    except Exception as e:
+        return jsonify({"status": "error", "message": f"래리 윌리엄즈 분석 오류: {e}"}), 500
+
+
 if __name__ == '__main__':
     loader_thread = threading.Thread(target=_load_or_fetch_data)
     loader_thread.daemon = True

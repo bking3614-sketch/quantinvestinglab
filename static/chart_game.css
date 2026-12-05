@@ -3328,3 +3328,10 @@
     display: block !important;
   }
 }
+
+
+@media (max-width: 768px) {
+  #paneChartGame .cg-top-bar #cgBtnNewGame {
+    display: none !important;
+  }
+}

@@ -221,6 +221,24 @@
     "사이트맵": "Sitemap",
     "참고도서 및 참고사이트": "References",
 
+    // 래리 윌리엄즈 퀀트 시그널
+    "래리 윌리엄즈 퀀트 시그널": "Larry Williams Quant Signal",
+    "래리 윌리엄즈 퀀트 시그널 (변동성 돌파 · 웁스 · WVF)": "Larry Williams Quant Signal (VB · Oops! · WVF)",
+    "분석 실행": "Run Analysis",
+    "① 오늘의 조합 자물쇠 상태": "① Setup Lock Status",
+    "② 금일 목표가 & 웁스 기준가": "② VB Target & Oops! Level",
+    "③ 자금관리 권장 매수 수량": "③ Position Sizing",
+    "④ 최근 3년 백테스트 성과": "④ 3Y Backtest Performance",
+    "최근 시그널 발생 내역 (First Profitable Open 청산)": "Recent Signals (First Profitable Open)",
+    "발생일": "Entry Date",
+    "청산일": "Exit Date",
+    "전략 유형": "Strategy",
+    "진입가": "Entry",
+    "청산가": "Exit",
+    "순수익률(%)": "Net Return (%)",
+    "보유일": "Days",
+    "청산 사유": "Exit Reason",
+
     // 퀀트교육연구소
     "초등 퀀트 탐험대: 숫자와 규칙으로 배우는 슬기로운 경제·데이터 탐험": "Elementary Quant Explorers: Learning Economics & Data with Numbers and Rules",
     "중등 퀀트 팩터 연구소: 데이터 분석과 알고리즘으로 검증하는 투자 원리": "Middle School Quant Factor Lab: Verifying Investing Principles with Data & Algorithms",
@@ -785,6 +803,24 @@
     "문의하기": "お問い合わせ",
     "사이트맵": "サイトマップ",
     "참고도서 및 참고사이트": "参考書籍・参考サイト",
+
+    // 래리 윌리엄즈 퀀트 시그널
+    "래리 윌리엄즈 퀀트 시그널": "ラリー・ウィリアムズ シグナル",
+    "래리 윌리엄즈 퀀트 시그널 (변동성 돌파 · 웁스 · WVF)": "ラリー・ウィリアムズ クオンツシグナル (VB・Oops!・WVF)",
+    "분석 실행": "分析実行",
+    "① 오늘의 조합 자물쇠 상태": "① 本日のセットアップ条件",
+    "② 금일 목표가 & 웁스 기준가": "② ブレイク目標値 & Oops!基準",
+    "③ 자금관리 권장 매수 수량": "③ 資金管理 推奨数量",
+    "④ 최근 3년 백테스트 성과": "④ 直近3年バックテスト成果",
+    "최근 시그널 발생 내역 (First Profitable Open 청산)": "直近シグナル履歴 (First Profitable Open)",
+    "발생일": "エントリー日",
+    "청산일": "決済日",
+    "전략 유형": "戦略タイプ",
+    "진입가": "エントリー値",
+    "청산가": "決済値",
+    "순수익률(%)": "純収益率 (%)",
+    "보유일": "保有日数",
+    "청산 사유": "決済理由",
 
     // 퀀트교육연구소
     "초등 퀀트 탐험대: 숫자와 규칙으로 배우는 슬기로운 경제·데이터 탐험": "初等クオンツ探検隊：数字とルールで学ぶ経済・データ探検",
