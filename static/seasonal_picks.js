@@ -2429,15 +2429,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 73
         },
         {
-          "ticker": "SW",
-          "name": "Smurfit Westrock",
-          "sector": "Materials",
-          "avgReturn": 4.23,
-          "upYears": 13,
-          "totalYears": 18,
-          "prob": 72
-        },
-        {
           "ticker": "META",
           "name": "메타 (META)",
           "sector": "소셜·AI",
@@ -4853,15 +4844,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 80
         },
         {
-          "ticker": "CRH",
-          "name": "CRH plc",
-          "sector": "Materials",
-          "avgReturn": 4.43,
-          "upYears": 16,
-          "totalYears": 20,
-          "prob": 80
-        },
-        {
           "ticker": "BKNG",
           "name": "부킹홀딩스 (BKNG)",
           "sector": "여행·플랫폼",
@@ -5030,6 +5012,15 @@ window.SEASONAL_PICKS_DATA = {
           "avgReturn": 4.58,
           "upYears": 9,
           "totalYears": 12,
+          "prob": 75
+        },
+        {
+          "ticker": "CRH",
+          "name": "CRH plc",
+          "sector": "Materials",
+          "avgReturn": 4.43,
+          "upYears": 15,
+          "totalYears": 20,
           "prob": 75
         },
         {
