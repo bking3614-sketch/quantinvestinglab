@@ -3940,15 +3940,25 @@
       });
     });
 
-    // 모바일 도크 좌측 퀵 액션 (새 게임 / 재무제표 / 뉴스 및 시황 / 내 계좌 자산 현황)
-    document.querySelectorAll('#cgOrderModeTabs [data-cg-dock-action]').forEach((actBtn) => {
+    // 모바일 도크 좌측 퀵 액션 (새 게임 / 차트 / 재무제표 / 뉴스 및 시황 / 내 계좌 자산 현황)
+    const mobileDockBtns = document.querySelectorAll('#cgOrderModeTabs [data-cg-dock-action]');
+    mobileDockBtns.forEach((actBtn) => {
       if (actBtn.dataset.bound) return;
       actBtn.dataset.bound = '1';
       actBtn.addEventListener('click', () => {
         const action = actBtn.getAttribute('data-cg-dock-action');
+        mobileDockBtns.forEach((b) => b.classList.remove('active'));
+        if (action !== 'newgame') {
+          actBtn.classList.add('active');
+        }
         if (action === 'newgame') {
           const newBtn = document.getElementById('cgBtnNewGame');
           if (newBtn) newBtn.click();
+          const chartPanel = document.querySelector('#paneChartGame .cg-chart-panel');
+          if (chartPanel) setTimeout(() => chartPanel.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+        } else if (action === 'chart') {
+          const chartPanel = document.querySelector('#paneChartGame .cg-chart-panel');
+          if (chartPanel) chartPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } else if (action === 'financials') {
           const tab = document.getElementById('cgTabFinancials');
           if (tab) tab.click();

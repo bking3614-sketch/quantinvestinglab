@@ -3197,7 +3197,7 @@
     max-height: 88px !important;
   }
 
-  /* 모바일 도크 좌측 메뉴 노출 + 해당 줄만 가로 스와이프 가능 */
+  /* 모바일 도크 좌측 메뉴 노출: 일반 매수 / R:R 자동 매수 탭과 100% 동일한 색상·톤·활성 스타일 */
   .cg-mobile-only-tab {
     display: inline-flex !important;
     align-items: center;
@@ -3205,13 +3205,23 @@
     flex: 0 0 auto !important;
     white-space: nowrap !important;
     min-height: 40px;
-    padding: 6px 12px !important;
+    padding: 8px 11px !important;
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 2px solid transparent !important;
+    border-radius: 0 !important;
+    color: #64748b !important;
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+    transition: color 0.15s ease, border-color 0.15s ease;
   }
 
-  .cg-mobile-only-tab.cg-mobile-action-tab {
-    background: rgba(59, 130, 246, 0.2) !important;
-    border: 1px solid rgba(59, 130, 246, 0.48) !important;
-    color: #93c5fd !important;
+  .cg-mobile-only-tab.active {
+    color: #f8fafc !important;
+    border-bottom-color: #6366f1 !important;
+    font-weight: 700 !important;
+    background: transparent !important;
   }
 
   .cg-mobile-swipe-hint {
