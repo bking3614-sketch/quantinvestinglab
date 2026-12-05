@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-  <link rel="stylesheet" href="style.css?v=20261205_fold_dart_fix">
+  <link rel="stylesheet" href="style.css?v=20261205_settings_tabs_fit">
   <link rel="stylesheet" href="custom_quant.css?v=20261205_fold_dart_fix">
   <link rel="stylesheet" href="chart_game.css?v=20261205_mts_thumb">
   <link rel="stylesheet" href="ai_chat.css?v=20261205_i18n_fast">
@@ -29,7 +29,7 @@
       });
     }
   </script>
-  <script src="i18n.js?v=20261205_i18n_fast"></script>
+  <script src="i18n.js?v=20261205_ja_label"></script>
 </head>
 <body>
   <!-- 전용 인트로 랜딩 게이트 (비로그인 시 표시) -->
@@ -5079,10 +5079,10 @@
       </div>
 
       <div class="settings-tabs settings-tabs-4" id="settingsModalTabs" role="tablist">
-        <button type="button" class="settings-tab-btn active" data-settings-tab="ai" role="tab" aria-selected="true" data-i18n="settings.tab.ai">🤖 AI API 설정</button>
-        <button type="button" class="settings-tab-btn" data-settings-tab="dart" role="tab" aria-selected="false" data-i18n="settings.tab.dart">🔑 OpenDART 설정</button>
-        <button type="button" class="settings-tab-btn" data-settings-tab="cg" role="tab" aria-selected="false" data-i18n="settings.tab.cg">📈 차트게임 지표 설정</button>
-        <button type="button" class="settings-tab-btn" data-settings-tab="lang" role="tab" aria-selected="false" data-i18n="settings.tab.lang">🌐 언어설정</button>
+        <button type="button" class="settings-tab-btn active" data-settings-tab="ai" role="tab" aria-selected="true" data-i18n="settings.tab.ai">🤖 AI API</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="dart" role="tab" aria-selected="false" data-i18n="settings.tab.dart">🔑 OpenDART</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="cg" role="tab" aria-selected="false" data-i18n="settings.tab.cg">📈 차트게임 지표</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="lang" role="tab" aria-selected="false" data-i18n="settings.tab.lang">🌐 언어</button>
       </div>
 
       <div id="settingsPaneAi" class="settings-pane">
@@ -5308,7 +5308,7 @@
             <label class="lang-radio-card" data-lang-opt="ja">
               <input type="radio" name="appLangRadio" value="ja">
               <span class="lang-flag">🇯🇵</span>
-              <span data-i18n="settings.lang.ja">일본어 (Japanese)</span>
+              <span data-i18n="settings.lang.ja">日本語(Japanese)</span>
             </label>
           </div>
         </div>

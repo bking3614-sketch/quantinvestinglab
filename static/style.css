@@ -5498,13 +5498,18 @@ textarea:focus-visible {
 }
 
 .settings-tabs-4 {
-  grid-template-columns: auto auto auto auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .settings-tabs-4 .settings-tab-btn {
-  font-size: 0.76rem;
-  padding: 8px 9px;
+  font-size: 0.78rem;
+  padding: 8px 6px;
   white-space: nowrap;
+  min-width: 0;
+  text-align: center;
+  justify-content: center;
 }
 
 .dart-status-row {

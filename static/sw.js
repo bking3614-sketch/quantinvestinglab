@@ -1,4 +1,4 @@
-const CACHE_NAME = "smart-assistant-v2-20261205_fold_dart_fix";
+const CACHE_NAME = "smart-assistant-v2-20261205_ja_label";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
