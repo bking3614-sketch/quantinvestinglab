@@ -6129,15 +6129,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 71
         },
         {
-          "ticker": "AMCR",
-          "name": "Amcor",
-          "sector": "Materials",
-          "avgReturn": 1.66,
-          "upYears": 10,
-          "totalYears": 14,
-          "prob": 71
-        },
-        {
           "ticker": "MU",
           "name": "마이크론 (MU)",
           "sector": "메모리 반도체",
@@ -8963,6 +8954,15 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 10
         },
         {
+          "ticker": "AMCR",
+          "name": "Amcor",
+          "sector": "Materials",
+          "avgReturn": -2.45,
+          "upYears": 3,
+          "totalYears": 15,
+          "prob": 20
+        },
+        {
           "ticker": "WDAY",
           "name": "워크데이 (WDAY)",
           "sector": "엔터프라이즈 SW",
@@ -9030,15 +9030,6 @@ window.SEASONAL_PICKS_DATA = {
           "name": "KeyCorp",
           "sector": "Financials",
           "avgReturn": -1.38,
-          "upYears": 5,
-          "totalYears": 20,
-          "prob": 25
-        },
-        {
-          "ticker": "REGN",
-          "name": "리제네론 (REGN)",
-          "sector": "바이오",
-          "avgReturn": -0.84,
           "upYears": 5,
           "totalYears": 20,
           "prob": 25

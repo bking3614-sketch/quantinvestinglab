@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-05 15:32:08",
+  "updated_at": "2026-12-05 15:41:40",
   "return_formula": "(month_close - month_open) / month_open * 100 (excluding incomplete current month)",
   "kospi_changes": [],
   "us_sp500_stats": {
@@ -263,7 +263,6 @@
       "ADBE",
       "ADI",
       "AMAT",
-      "AMCR",
       "AMT",
       "APTV",
       "AVGO",
@@ -288,7 +287,8 @@
       "JBL",
       "LMT",
       "LYV",
-      "MCHP"
+      "MCHP",
+      "MCK"
     ],
     "6": [
       "AZO",
