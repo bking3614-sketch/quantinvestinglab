@@ -416,3 +416,63 @@
     height: 300px;
   }
 }
+
+
+/* 종목 검색 자동완성 드롭다운 */
+.lw-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 210px;
+}
+
+.lw-input-wrap .lw-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.lw-suggest-box {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 950;
+  background: #0f172a;
+  border: 1px solid rgba(99, 102, 241, 0.45);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.7);
+  max-height: 260px;
+  overflow-y: auto;
+  display: none;
+}
+
+.lw-suggest-item {
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border: none;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 0.81rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lw-suggest-item:last-child {
+  border-bottom: none;
+}
+
+.lw-suggest-item:hover {
+  background: rgba(99, 102, 241, 0.2);
+  color: #ffffff;
+}
+
+.lw-suggest-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+  color: #93c5fd;
+  white-space: nowrap;
+}

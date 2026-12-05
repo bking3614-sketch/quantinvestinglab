@@ -46,7 +46,10 @@
             <button type="button" class="lw-quick-btn" data-lw-ticker="122630">KODEX 레버리지 (122630)</button>
             <button type="button" class="lw-quick-btn" data-lw-ticker="233740">KODEX 코스닥150레버리지 (233740)</button>
             <div class="lw-search-wrap">
-              <input type="text" id="lwTickerInput" class="lw-input" value="069500" placeholder="종목코드 또는 종목명 (예: 069500, 삼성전자, SPY)">
+              <div class="lw-input-wrap">
+                <input type="text" id="lwTickerInput" class="lw-input" value="069500" autocomplete="off" placeholder="종목코드 또는 종목명 (예: 069500, 삼성전자, SPY)">
+                <div id="lwSuggestBox" class="lw-suggest-box"></div>
+              </div>
               <button type="button" id="lwRunBtn" class="lw-run-btn">
                 <i class="fa-solid fa-play"></i> 분석 실행
               </button>
@@ -232,11 +235,66 @@
     }
 
     const tickerInp = document.getElementById("lwTickerInput");
-    if (tickerInp) {
+    const suggestBox = document.getElementById("lwSuggestBox");
+    let suggestTimer = null;
+
+    const closeSuggest = () => {
+      if (suggestBox) suggestBox.style.display = "none";
+    };
+
+    if (tickerInp && suggestBox) {
+      tickerInp.addEventListener("input", () => {
+        const q = tickerInp.value.trim();
+        if (suggestTimer) clearTimeout(suggestTimer);
+        if (!q || q.length < 1) {
+          closeSuggest();
+          return;
+        }
+        suggestTimer = setTimeout(async () => {
+          try {
+            const resp = await fetch(`/api/stock-seasonality/suggest?q=${encodeURIComponent(q)}`);
+            const data = await resp.json();
+            const list = Array.isArray(data.suggestions) ? data.suggestions : [];
+            if (list.length === 0) {
+              closeSuggest();
+              return;
+            }
+            suggestBox.innerHTML = list
+              .slice(0, 8)
+              .map(
+                (it) => `
+                <button type="button" class="lw-suggest-item" data-lw-sym="${it.ticker}">
+                  <span>${it.name || it.ticker}</span>
+                  <span class="lw-suggest-meta">${it.ticker}${it.market ? " · " + it.market : ""}</span>
+                </button>`
+              )
+              .join("");
+            suggestBox.style.display = "block";
+            suggestBox.querySelectorAll(".lw-suggest-item").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                const sym = btn.getAttribute("data-lw-sym");
+                if (sym) tickerInp.value = sym;
+                closeSuggest();
+                fetchAndRender();
+              });
+            });
+          } catch (_) {
+            closeSuggest();
+          }
+        }, 180);
+      });
+
       tickerInp.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
+          closeSuggest();
           fetchAndRender();
+        }
+      });
+
+      document.addEventListener("click", (e) => {
+        if (e.target !== tickerInp && !suggestBox.contains(e.target)) {
+          closeSuggest();
         }
       });
     }
@@ -265,8 +323,22 @@
     }
     setStatusBanner("loading", '<span><i class="fa-solid fa-circle-notch fa-spin"></i> 일봉 데이터 및 래리 윌리엄즈 퀀트 시그널을 분석하는 중입니다...</span>');
 
+    let rawTicker = (document.getElementById("lwTickerInput")?.value || "069500").trim();
+    if (/[가-힣]/.test(rawTicker)) {
+      try {
+        const sResp = await fetch(`/api/stock-seasonality/suggest?q=${encodeURIComponent(rawTicker)}`);
+        const sData = await sResp.json();
+        const firstHit = Array.isArray(sData.suggestions) && sData.suggestions[0];
+        if (firstHit && firstHit.ticker) {
+          rawTicker = firstHit.ticker;
+          const inpEl = document.getElementById("lwTickerInput");
+          if (inpEl) inpEl.value = rawTicker;
+        }
+      } catch (_) {}
+    }
+
     const payload = {
-      ticker: (document.getElementById("lwTickerInput")?.value || "069500").trim(),
+      ticker: rawTicker,
       k_mode: document.getElementById("lwKModeSelect")?.value || "dynamic",
       manual_k: Number(document.getElementById("lwManualKInput")?.value || 0.5),
       nr_period: Number(document.getElementById("lwNrSelect")?.value || 7),
@@ -300,6 +372,12 @@
       }
 
       setStatusBanner(null, "");
+      if (res.meta && res.meta.ticker) {
+        const inpEl = document.getElementById("lwTickerInput");
+        if (inpEl && /[가-힣]/.test(inpEl.value)) {
+          inpEl.value = res.meta.ticker;
+        }
+      }
       lwState.lastData = res;
       renderResults(res);
       if (window.QuantI18n) {

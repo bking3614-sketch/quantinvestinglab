@@ -15,7 +15,8 @@
   <link rel="stylesheet" href="chart_game.css?v=20261205_hide_top_newgame">
   <link rel="stylesheet" href="ai_chat.css?v=20261205_i18n_fast">
   <link rel="stylesheet" href="quant_edu.css?v=20261205_edu_complete">
-  <link rel="stylesheet" href="larry_williams.css?v=20261205_lw_final">
+  <link rel="stylesheet" href="larry_williams.css?v=20261205_lw_kr_search">
+  <link rel="stylesheet" href="zoo_stock.css?v=20261206_zoo_ui">
   <!-- PWA 전체화면(Standalone) 앱 설정 -->
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#0b1120">
@@ -126,6 +127,10 @@
               <i class="fa-solid fa-wand-magic-sparkles"></i>
               <span>마법공식</span>
             </button>
+            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnLarryWilliams">
+              <i class="fa-solid fa-bolt"></i>
+              <span>래리 윌리엄즈 퀀트 시그널</span>
+            </button>
           </div>
         </div>
       </div>
@@ -149,10 +154,6 @@
               <i class="fa-solid fa-chart-column"></i>
               <span>종목별 계절성</span>
             </button>
-            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnLarryWilliams">
-              <i class="fa-solid fa-bolt"></i>
-              <span>래리 윌리엄즈 퀀트 시그널</span>
-            </button>
           </div>
         </div>
       </div>
@@ -175,6 +176,10 @@
             <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnSimTrading">
               <i class="fa-solid fa-arrow-trend-up"></i>
               <span>모의 시뮬레이션</span>
+            </button>
+            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnZooStock">
+              <i class="fa-solid fa-paw"></i>
+              <span>주린이 동물원: 숲속 주식 대탐험</span>
             </button>
           </div>
         </div>
@@ -331,6 +336,10 @@
           <i class="fa-solid fa-wand-magic-sparkles"></i>
           <span>마법공식</span>
         </button>
+        <button type="button" class="tab-btn strategy-sub-btn" id="tabBtnLarryWilliams" data-tab="larry-williams">
+          <i class="fa-solid fa-bolt"></i>
+          <span class="sub-btn-twoline">래리 윌리엄즈<br>퀀트 시그널</span>
+        </button>
       </div>
     </div>
 
@@ -346,10 +355,6 @@
           <i class="fa-solid fa-chart-column"></i>
           <span>종목별 계절성</span>
         </button>
-        <button type="button" class="tab-btn strategy-sub-btn seasonality-sub-btn" id="tabBtnLarryWilliams" data-tab="larry-williams">
-          <i class="fa-solid fa-bolt"></i>
-          <span>래리 윌리엄즈 퀀트 시그널</span>
-        </button>
       </div>
     </div>
 
@@ -362,6 +367,9 @@
         </button>
         <button type="button" class="tab-btn strategy-sub-btn playground-sub-btn" id="tabBtnSimTrading" data-tab="simtrading">
           <span>📈 모의 시뮬레이션</span>
+        </button>
+        <button type="button" class="tab-btn strategy-sub-btn playground-sub-btn" id="tabBtnZooStock" data-tab="zoostock">
+          <span class="sub-btn-twoline">🐾 주린이 동물원<br>숲속 주식 대탐험</span>
         </button>
       </div>
     </div>
@@ -3999,6 +4007,11 @@
       </section>
     </div>
 
+    <!-- [놀이터] 주린이 동물원: 숲속 주식 대탐험 (#paneZooStock) -->
+    <div class="tab-pane" id="paneZooStock" style="display: none;">
+      <div id="zooStockRoot"></div>
+    </div>
+
     <div class="tab-pane active" id="paneChecklist">
       <div class="cl-toolbar">
         <div class="cl-toolbar-title">
@@ -5015,7 +5028,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
   <script src="ai_chat.js?v=20261205_settings_lang_close"></script>
-  <script src="app.js?v=20261205_lw_1"></script>
+  <script src="app.js?v=20261206_zoo_ui"></script>
   <script src="custom_quant.js?v=20261205_fold_dart_fix"></script>
   <script src="chart_game.js?v=20261205_cg_mobile_views"></script>
   <script src="seasonal_picks.js?v=20261204_kr_seasonality_fix"></script>
@@ -5446,6 +5459,7 @@
     <i class="fa-solid fa-arrow-up"></i>
   </button>
   <script src="quant_edu.js?v=20261205_i18n_final"></script>
-  <script src="larry_williams.js?v=20261205_lw_final"></script>
+  <script src="larry_williams.js?v=20261205_lw_kr_search"></script>
+  <script src="zoo_stock.js?v=20261206_zoo_ui"></script>
 </body>
 </html>
