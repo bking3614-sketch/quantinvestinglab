@@ -6129,6 +6129,15 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 71
         },
         {
+          "ticker": "AMCR",
+          "name": "Amcor",
+          "sector": "Materials",
+          "avgReturn": 1.66,
+          "upYears": 10,
+          "totalYears": 14,
+          "prob": 71
+        },
+        {
           "ticker": "MU",
           "name": "마이크론 (MU)",
           "sector": "메모리 반도체",
@@ -7151,15 +7160,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 85
         },
         {
-          "ticker": "CF",
-          "name": "CF Industries",
-          "sector": "Materials",
-          "avgReturn": 5.68,
-          "upYears": 17,
-          "totalYears": 20,
-          "prob": 85
-        },
-        {
           "ticker": "APD",
           "name": "에어프로덕츠 (APD)",
           "sector": "산업가스",
@@ -7263,6 +7263,15 @@ window.SEASONAL_PICKS_DATA = {
           "name": "Cintas",
           "sector": "Industrials",
           "avgReturn": 5.76,
+          "upYears": 16,
+          "totalYears": 20,
+          "prob": 80
+        },
+        {
+          "ticker": "CF",
+          "name": "CF Industries",
+          "sector": "Materials",
+          "avgReturn": 5.68,
           "upYears": 16,
           "totalYears": 20,
           "prob": 80
