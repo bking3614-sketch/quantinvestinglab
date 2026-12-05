@@ -12,7 +12,7 @@
       "settings.title": "환경설정",
       "settings.tab.ai": "🤖 AI API",
       "settings.tab.dart": "🔑 OpenDART",
-      "settings.tab.cg": "📈 차트게임 지표",
+      "settings.tab.cg": "📈 차트게임\n지표",
       "settings.tab.lang": "🌐 언어",
       "settings.lang.heading": "화면 표시 언어 선택",
       "settings.lang.desc": "선택한 언어가 대시보드 메뉴, 환경설정 및 주요 화면에 즉시 적용됩니다.",
@@ -26,7 +26,7 @@
       "settings.title": "Settings",
       "settings.tab.ai": "🤖 AI API",
       "settings.tab.dart": "🔑 OpenDART",
-      "settings.tab.cg": "📈 Chart Indicators",
+      "settings.tab.cg": "📈 Chart\nIndicators",
       "settings.tab.lang": "🌐 Language",
       "settings.lang.heading": "Display Language",
       "settings.lang.desc": "The selected language is applied immediately across the dashboard and settings.",
@@ -40,7 +40,7 @@
       "settings.title": "環境設定",
       "settings.tab.ai": "🤖 AI API",
       "settings.tab.dart": "🔑 OpenDART",
-      "settings.tab.cg": "📈 チャート指標",
+      "settings.tab.cg": "📈 チャート\n指標",
       "settings.tab.lang": "🌐 言語",
       "settings.lang.heading": "表示言語の選択",
       "settings.lang.desc": "選択した言語がダッシュボードや設定画面に即時適用されます。",
@@ -496,6 +496,125 @@
     "영업이익률": "Operating Margin",
     "거래량": "Volume",
     "참고도서 및 참고사이트": "References",
+
+    // 체크리스트 정확 문구 보완
+    "VIX 30 돌파 후 1개월(28일) 경과": "VIX > 30 for 1 Month (28D)",
+    "VIX 30 돌파 후 1개월(28일)경과": "VIX > 30 for 1 Month (28D)",
+    "20일 이평선 과도 하회": "20D SMA Oversold Dip",
+    "20일 이평선 과열 이격": "20D SMA Overheated Spread",
+    "'개미 돈이 몰렸다.'는 뉴스를 보았는가?": "Heard news of 'Retail FOMO inflow'?",
+    "'이번엔 다르다.'를 3번 이상 들었는가?": "Heard 'This time is different' 3+ times?",
+    "수동 확인 후 체크": "Manual check",
+    "VIX ≥ 30 이후 28일+": "VIX ≥ 30 for 28D+",
+    "VIX > 30 이후 28일+": "VIX > 30 for 28D+",
+    "52주 MDD ≤ -14%": "52W MDD ≤ -14%",
+    "종가 ≤ 20일선 × 0.85 (-15%)": "Close ≤ 20D SMA × 0.85 (-15%)",
+    "종가 < 200일선 AND < 200주선": "Close < 200D SMA & < 200W SMA",
+    "KOSPI PBR ≤ 0.90배": "KOSPI P/B ≤ 0.90x",
+    "삼성전자 PBR ≤ 1.00배 (0.9~1.0배 권역)": "Samsung Elec. P/B ≤ 1.00x (0.9~1.0x)",
+    "최근 5일 > 70 후 현재 ≤ 70": "5D High > 70, Now ≤ 70",
+    "종가 ≥ 20일선 × 1.15 (+15%)": "Close ≥ 20D SMA × 1.15 (+15%)",
+    "MACD < Signal 하향 교차": "MACD < Signal Bearish Cross",
+    "60일 이격도 ≥ 130 (종가 ≥ 60일선 × 1.30)": "60D Disparity ≥ 130 (Close ≥ 60D × 1.30)",
+    "월말 종가 < 5개월 이동평균선 (5M SMA)": "Month-End Close < 5M SMA",
+    "일간 수익률 ≤ -1.5%": "Daily Return ≤ -1.5%",
+    "삼성전자 PBR ≥ 2.10배": "Samsung Elec. P/B ≥ 2.10x",
+
+    // 실험실 좌측 패널 보완
+    "체크된 달:": "Checked:",
+    "보유 / 미체크 달:": "Active / Unchecked:",
+    "정기 리밸런싱 주기 (Rebalancing)": "Rebalancing Frequency",
+    "포트폴리오 자산 비중을 원래 목표치로 재조정하는 주기 (1~360개월). Buy & Hold 및 계절성 보유 구간 모두에 정기 리밸런싱이 적용됩니다.": "Frequency (1–360 months) to rebalance weights back to target. Applies to both Buy & Hold and active seasonal periods.",
+    "포트폴리오 자산 비중을 원래 목표치로 재조정하는 주기(1~360개월). Buy & Hold 및 계절성 보유 구간 모두에 정기 리밸런싱이 적용됩니다.": "Frequency (1–360 months) to rebalance weights back to target. Applies to both Buy & Hold and active seasonal periods.",
+    "1개월 (매월 리밸런싱)": "1M (Monthly Rebalancing)",
+
+    // 계절성 미국/한국 종목 및 업종 84종
+    "에스티로더 (EL)": "Estée Lauder (EL)",
+    "방위산업·항공": "Aerospace & Defense",
+    "2차전지부품": "Battery Parts",
+    "2차전지소재": "Battery Materials",
+    "2차전지소재 지주사": "Battery Holding",
+    "2차전지소재·화학": "Battery & Chem",
+    "2차전지장비": "Battery Equip",
+    "IT서비스": "IT Services",
+    "건설기계": "Construction Mach",
+    "건자재·화학": "Building Mat & Chem",
+    "게임": "Gaming",
+    "광고": "Advertising",
+    "교육": "Education",
+    "금융": "Financials",
+    "금융지주": "Financial Holding",
+    "디스플레이": "Display",
+    "디스플레이소재": "Display Materials",
+    "레저": "Leisure",
+    "로봇": "Robotics",
+    "리튬1차전지": "Lithium Battery",
+    "미디어 IT": "Media IT",
+    "미디어·콘텐츠": "Media & Content",
+    "미용의료기기": "Aesthetic MedTech",
+    "바이오": "Biotech",
+    "바이오·미용의약품": "Bio & Aesthetics",
+    "반도체": "Semiconductors",
+    "반도체 세정·코팅": "Semi Cleaning",
+    "반도체 후공정": "Semi OSAT",
+    "반도체기판": "Semi Substrates",
+    "반도체부품": "Semi Parts",
+    "반도체소재": "Semi Materials",
+    "반도체소재·필터": "Semi Mat & Filter",
+    "반도체장비": "Semi Equipment",
+    "발전소 설계": "Power Engineering",
+    "방위산업": "Defense",
+    "방위산업·철도": "Defense & Rail",
+    "보안서비스": "Security",
+    "부동산·레저": "Real Estate & Leisure",
+    "비철금속": "Non-Ferrous Metals",
+    "생명보험": "Life Insurance",
+    "석유화학·섬유": "Petrochem & Textile",
+    "손해보험": "P&C Insurance",
+    "승강기": "Elevators",
+    "시멘트": "Cement",
+    "식품": "Food",
+    "식품지주": "Food Holding",
+    "신재생에너지": "Renewable Energy",
+    "에너지": "Energy",
+    "엔터테인먼트": "Entertainment",
+    "우주항공": "Aerospace",
+    "유통": "Retail",
+    "의류": "Apparel",
+    "의류 OEM": "Apparel OEM",
+    "자동차": "Automobiles",
+    "자동차부품": "Auto Parts",
+    "전력": "Electric Power",
+    "전력기기": "Power Equipment",
+    "전선": "Power Cables",
+    "전자·반도체 검사장비": "Semi Test Equip",
+    "전자부품": "Electronics",
+    "정유": "Refining",
+    "제약": "Pharma",
+    "제약지주": "Pharma Holding",
+    "조선": "Shipbuilding",
+    "조선기자재": "Marine Equip",
+    "주류·식품": "Beverage & Food",
+    "증권지주": "Securities Holding",
+    "지주사": "Holding Co.",
+    "지주사·방위산업": "Holding & Defense",
+    "철강 포장·부원료": "Steel & Packaging",
+    "철강지주": "Steel Holding",
+    "타이어": "Tires",
+    "통신": "Telecom",
+    "통신장비": "Telecom Equip",
+    "필수소비재": "Consumer Staples",
+    "항공지주": "Airline Holding",
+    "해운": "Shipping",
+    "화장품": "Cosmetics",
+    "화장품 OEM": "Cosmetics OEM",
+    "화장품·생활용품": "Cosmetics & HPC",
+    "화장품지주": "Cosmetics Holding",
+    "화학": "Chemicals",
+    "화학·2차전지소재": "Chem & Battery",
+    "화학·목재": "Chem & Wood",
+    "화학·섬유": "Chem & Fiber",
+    "화학·태양광": "Chem & Solar",
   };
 
   const KO_TO_JA = {
@@ -942,6 +1061,125 @@
     "영업이익률": "営業利益率",
     "거래량": "出来高",
     "참고도서 및 참고사이트": "参考書籍・参考サイト",
+
+    // 체크리스트 정확 문구 보완
+    "VIX 30 돌파 후 1개월(28일) 경과": "VIX 30突破後 1ヶ月(28日)経過",
+    "VIX 30 돌파 후 1개월(28일)경과": "VIX 30突破後 1ヶ月(28日)経過",
+    "20일 이평선 과도 하회": "20日移動平均 過度な下振れ",
+    "20일 이평선 과열 이격": "20日移動平均 過熱乖離",
+    "'개미 돈이 몰렸다.'는 뉴스를 보았는가?": "「個人資金が殺到」のニュースを見たか？",
+    "'이번엔 다르다.'를 3번 이상 들었는가?": "「今回は違う」と3回以上聞いたか？",
+    "수동 확인 후 체크": "手動確認後チェック",
+    "VIX ≥ 30 이후 28일+": "VIX ≥ 30 以降 28日+",
+    "VIX > 30 이후 28일+": "VIX > 30 以降 28日+",
+    "52주 MDD ≤ -14%": "52週 MDD ≤ -14%",
+    "종가 ≤ 20일선 × 0.85 (-15%)": "終値 ≤ 20日線 × 0.85 (-15%)",
+    "종가 < 200일선 AND < 200주선": "終値 < 200日線 AND < 200週線",
+    "KOSPI PBR ≤ 0.90배": "KOSPI PBR ≤ 0.90倍",
+    "삼성전자 PBR ≤ 1.00배 (0.9~1.0배 권역)": "サムスン電子 PBR ≤ 1.00倍 (0.9~1.0倍圏)",
+    "최근 5일 > 70 후 현재 ≤ 70": "直近5日 > 70 後 現在 ≤ 70",
+    "종가 ≥ 20일선 × 1.15 (+15%)": "終値 ≥ 20日線 × 1.15 (+15%)",
+    "MACD < Signal 하향 교차": "MACD < Signal デッドクロス",
+    "60일 이격도 ≥ 130 (종가 ≥ 60일선 × 1.30)": "60日乖離率 ≥ 130 (終値 ≥ 60日線 × 1.30)",
+    "월말 종가 < 5개월 이동평균선 (5M SMA)": "月末終値 < 5ヶ月移動平均線 (5M SMA)",
+    "일간 수익률 ≤ -1.5%": "日次リターン ≤ -1.5%",
+    "삼성전자 PBR ≥ 2.10배": "サムスン電子 PBR ≥ 2.10倍",
+
+    // 실험실 좌측 패널 보완
+    "체크된 달:": "選択月:",
+    "보유 / 미체크 달:": "保有 / 未選択月:",
+    "정기 리밸런싱 주기 (Rebalancing)": "定期リバランス周期 (Rebalancing)",
+    "포트폴리오 자산 비중을 원래 목표치로 재조정하는 주기 (1~360개월). Buy & Hold 및 계절성 보유 구간 모두에 정기 리밸런싱이 적용됩니다.": "資産配分を目標比率に戻す周期(1〜360ヶ月)。Buy & Holdおよび季節性保有区間の双方に定期リバランスが適用されます。",
+    "포트폴리오 자산 비중을 원래 목표치로 재조정하는 주기(1~360개월). Buy & Hold 및 계절성 보유 구간 모두에 정기 리밸런싱이 적용됩니다.": "資産配分を目標比率に戻す周期(1〜360ヶ月)。Buy & Holdおよび季節性保有区間の双方に定期リバランスが適用されます。",
+    "1개월 (매월 리밸런싱)": "1ヶ月 (毎月リバランス)",
+
+    // 계절성 미국/한국 종목 및 업종 84종
+    "에스티로더 (EL)": "エスティローダー (EL)",
+    "방위산업·항공": "防衛・航空宇宙",
+    "2차전지부품": "二次電池部品",
+    "2차전지소재": "二次電池素材",
+    "2차전지소재 지주사": "二次電池持株",
+    "2차전지소재·화학": "二次電池・化学",
+    "2차전지장비": "二次電池装置",
+    "IT서비스": "ITサービス",
+    "건설기계": "建設機械",
+    "건자재·화학": "建材・化学",
+    "게임": "ゲーム",
+    "광고": "広告",
+    "교육": "教育",
+    "금융": "金融",
+    "금융지주": "金融持株",
+    "디스플레이": "ディスプレイ",
+    "디스플레이소재": "ディスプレイ素材",
+    "레저": "レジャー",
+    "로봇": "ロボティクス",
+    "리튬1차전지": "リチウム一次電池",
+    "미디어 IT": "メディアIT",
+    "미디어·콘텐츠": "メディア・コンテンツ",
+    "미용의료기기": "美容医療機器",
+    "바이오": "バイオ",
+    "바이오·미용의약품": "バイオ・美容医薬",
+    "반도체": "半導体",
+    "반도체 세정·코팅": "半導体洗浄",
+    "반도체 후공정": "半導体後工程",
+    "반도체기판": "半導体基板",
+    "반도체부품": "半導体部品",
+    "반도체소재": "半導体素材",
+    "반도체소재·필터": "半導体素材・フィルタ",
+    "반도체장비": "半導体装置",
+    "발전소 설계": "発電所設計",
+    "방위산업": "防衛産業",
+    "방위산업·철도": "防衛・鉄道",
+    "보안서비스": "セキュリティ",
+    "부동산·레저": "不動産・レジャー",
+    "비철금속": "非鉄金属",
+    "생명보험": "生命保険",
+    "석유화학·섬유": "石油化学・繊維",
+    "손해보험": "損害保険",
+    "승강기": "エレベーター",
+    "시멘트": "セメント",
+    "식품": "食品",
+    "식품지주": "食品持株",
+    "신재생에너지": "再生可能エネルギー",
+    "에너지": "エネルギー",
+    "엔터테인먼트": "エンターテインメント",
+    "우주항공": "航空宇宙",
+    "유통": "小売・流通",
+    "의류": "アパレル",
+    "의류 OEM": "アパレルOEM",
+    "자동차": "自動車",
+    "자동차부품": "自動車部品",
+    "전력": "電力",
+    "전력기기": "電力機器",
+    "전선": "電線",
+    "전자·반도체 검사장비": "半導体検査装置",
+    "전자부품": "電子部品",
+    "정유": "石油精製",
+    "제약": "製薬",
+    "제약지주": "製薬持株",
+    "조선": "造船",
+    "조선기자재": "造船機材",
+    "주류·식품": "酒類・食品",
+    "증권지주": "証券持株",
+    "지주사": "持株会社",
+    "지주사·방위산업": "持株・防衛",
+    "철강 포장·부원료": "鉄鋼包装・副原料",
+    "철강지주": "鉄鋼持株",
+    "타이어": "タイヤ",
+    "통신": "通信",
+    "통신장비": "通信機器",
+    "필수소비재": "生活必需品",
+    "항공지주": "航空持株",
+    "해운": "海運",
+    "화장품": "化粧品",
+    "화장품 OEM": "化粧品OEM",
+    "화장품·생활용품": "化粧品・日用品",
+    "화장품지주": "化粧品持株",
+    "화학": "化学",
+    "화학·2차전지소재": "化学・電池素材",
+    "화학·목재": "化学・木材",
+    "화학·섬유": "化学・繊維",
+    "화학·태양광": "化学・太陽光",
   };
 
   const origTextMap = new WeakMap();
@@ -981,7 +1219,7 @@
 
   function translateTextString(orig, lang) {
     if (!orig || lang === "ko") return orig;
-    const trimmed = orig.trim();
+    const trimmed = orig.replace(/\s+/g, " ").trim();
     if (!trimmed) return orig;
     const dict = lang === "en" ? KO_TO_EN : (lang === "ja" ? KO_TO_JA : null);
     if (!dict) return orig;
@@ -1043,7 +1281,58 @@
       } else if (asOfMatch) {
         translated = lang === "en" ? `As of ${asOfMatch[1]}` : `基準: ${asOfMatch[1]}`;
       } else {
-        return orig;
+        // 추가 동적 패턴: 배수(1.17배), 체크리스트 수치, N/9 대기·주목·경보, 리밸런싱 라벨
+        const baeMatch = trimmed.match(/^([\d.]+)배$/);
+        const badgeCntMatch = trimmed.match(/^(\d+\/\d+)\s*·\s*(대기|주목|경보)$/);
+        const vixCurMatch = trimmed.match(/^현재\s+([\d.]+)\s*\/\s*경과\s+(\d+)일$/);
+        const rsiCurMatch = trimmed.match(/^현재\s+([\d.]+)\s*\(5일\s+최고\s+([\d.]+)\)$/);
+        const spreadMatch = trimmed.match(/^(.+?)\s*\(이격\s*([+-]?[\d.]+%)\)$/);
+        const disp60Match = trimmed.match(/^이격도\s+([\d.]+)\s*\(종가\s+(.+?)\s*\/\s*60D\s+(.+?)\)$/);
+        const ma5mMatch = trimmed.match(/^월말\s+(.+?)\s*\/\s*5M선\s+(.+?)\s*\(([+-]?[\d.]+%)\)\s*(이탈|유지)$/);
+        const rebalMatch = trimmed.match(/^(\d+)개월\s*\((매월|분기|반기|연간)\s*리밸런싱\)$/);
+        const monUnitMatch = trimmed.match(/^(\d+)개월$/);
+
+        if (baeMatch) {
+          translated = lang === "en" ? `${baeMatch[1]}x` : `${baeMatch[1]}倍`;
+        } else if (badgeCntMatch) {
+          const stMapEn = { "대기": "Watch", "주목": "Alert", "경보": "Warning" };
+          const stMapJa = { "대기": "待機", "주목": "注目", "経過": "経過", "경보": "警報" };
+          translated = lang === "en"
+            ? `${badgeCntMatch[1]} · ${stMapEn[badgeCntMatch[2]] || badgeCntMatch[2]}`
+            : `${badgeCntMatch[1]} · ${stMapJa[badgeCntMatch[2]] || badgeCntMatch[2]}`;
+        } else if (vixCurMatch) {
+          translated = lang === "en"
+            ? `Now ${vixCurMatch[1]} / ${vixCurMatch[2]}d elapsed`
+            : `現在 ${vixCurMatch[1]} / 経過 ${vixCurMatch[2]}日`;
+        } else if (rsiCurMatch) {
+          translated = lang === "en"
+            ? `Now ${rsiCurMatch[1]} (5D High ${rsiCurMatch[2]})`
+            : `現在 ${rsiCurMatch[1]} (5日高値 ${rsiCurMatch[2]})`;
+        } else if (spreadMatch) {
+          translated = lang === "en"
+            ? `${spreadMatch[1]} (Spread ${spreadMatch[2]})`
+            : `${spreadMatch[1]} (乖離 ${spreadMatch[2]})`;
+        } else if (disp60Match) {
+          translated = lang === "en"
+            ? `Disp. ${disp60Match[1]} (Close ${disp60Match[2]} / 60D ${disp60Match[3]})`
+            : `乖離率 ${disp60Match[1]} (終値 ${disp60Match[2]} / 60D ${disp60Match[3]})`;
+        } else if (ma5mMatch) {
+          const stEn = ma5mMatch[4] === "이탈" ? "Below" : "Above";
+          const stJa = ma5mMatch[4] === "이탈" ? "割れ" : "維持";
+          translated = lang === "en"
+            ? `ME ${ma5mMatch[1]} / 5M ${ma5mMatch[2]} (${ma5mMatch[3]}) ${stEn}`
+            : `月末 ${ma5mMatch[1]} / 5M線 ${ma5mMatch[2]} (${ma5mMatch[3]}) ${stJa}`;
+        } else if (rebalMatch) {
+          const rMapEn = { "매월": "Monthly", "분기": "Quarterly", "반기": "Semi-Annual", "연간": "Annual" };
+          const rMapJa = { "매월": "毎月", "분기": "四半期", "반기": "半期", "연간": "年次" };
+          translated = lang === "en"
+            ? `${rebalMatch[1]}M (${rMapEn[rebalMatch[2]]} Rebalancing)`
+            : `${rebalMatch[1]}ヶ月 (${rMapJa[rebalMatch[2]]}リバランス)`;
+        } else if (monUnitMatch) {
+          translated = lang === "en" ? `${monUnitMatch[1]}M` : `${monUnitMatch[1]}ヶ月`;
+        } else {
+          return orig;
+        }
       }
     }
 

@@ -3149,3 +3149,124 @@
     z-index: 1000 !important;
   }
 }
+
+
+/* ==========================================================================
+   [9] 모바일(<=768px) 차트 크기 고정, 도크 좌측 메뉴 스와이프 & R:R 2줄 줄바꿈
+   ========================================================================== */
+.cg-mobile-only-tab,
+.cg-mobile-swipe-hint {
+  display: none;
+}
+
+.cg-mode-tab-twoline {
+  line-height: 1.22;
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 768px) {
+  /* 차트게임 & 모의 시뮬레이션 차트 폭(100%) 및 높이(360px) 고정 */
+  #paneChartGame .cg-chart-panel,
+  #paneChartGame .cg-chart-stage,
+  #paneSimTrading .sim-chart-stage {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+  }
+
+  #paneChartGame #cgMainChart,
+  #paneChartGame .cg-chart-container,
+  #paneSimTrading #simMainChart,
+  #paneSimTrading .sim-chart-box {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 360px !important;
+    min-height: 360px !important;
+    max-height: 360px !important;
+  }
+
+  #paneSimTrading #simVolumeChart,
+  #paneSimTrading #simRsiChart {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 88px !important;
+    min-height: 88px !important;
+    max-height: 88px !important;
+  }
+
+  /* 모바일 도크 좌측 메뉴 노출 + 해당 줄만 가로 스와이프 가능 */
+  .cg-mobile-only-tab {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    min-height: 40px;
+    padding: 6px 12px !important;
+  }
+
+  .cg-mobile-only-tab.cg-mobile-action-tab {
+    background: rgba(59, 130, 246, 0.2) !important;
+    border: 1px solid rgba(59, 130, 246, 0.48) !important;
+    color: #93c5fd !important;
+  }
+
+  .cg-mobile-swipe-hint {
+    display: block;
+    text-align: center;
+    font-size: 0.68rem;
+    color: #64748b;
+    margin: 3px 0 4px;
+    letter-spacing: 0.02em;
+  }
+
+  #paneChartGame #cgOrderModeTabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-x !important;
+    scroll-snap-type: x proximity;
+    gap: 6px !important;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  #paneChartGame #cgOrderModeTabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  #paneChartGame #cgOrderModeTabs .cg-mode-tab {
+    flex: 0 0 auto !important;
+    scroll-snap-align: start;
+    white-space: nowrap;
+  }
+
+  #paneChartGame #cgOrderModeTabs .cg-mode-tab-twoline {
+    white-space: normal !important;
+    min-width: 112px;
+  }
+
+  /* 상단 타임프레임·지표 툴바 등 넘치는 줄도 해당 줄만 가로 스와이프 */
+  #paneChartGame .cg-quick-toolbar,
+  #paneChartGame .cg-btn-pill-group,
+  #paneSimTrading .sim-tf-bar,
+  #paneSimTrading .sim-ind-toggles {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-x !important;
+    scrollbar-width: none;
+  }
+
+  #paneChartGame .cg-quick-toolbar::-webkit-scrollbar,
+  #paneChartGame .cg-btn-pill-group::-webkit-scrollbar,
+  #paneSimTrading .sim-tf-bar::-webkit-scrollbar,
+  #paneSimTrading .sim-ind-toggles::-webkit-scrollbar {
+    display: none;
+  }
+}

@@ -10,9 +10,9 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-  <link rel="stylesheet" href="style.css?v=20261205_settings_tabs_fit">
+  <link rel="stylesheet" href="style.css?v=20261205_i18n_v5">
   <link rel="stylesheet" href="custom_quant.css?v=20261205_fold_dart_fix">
-  <link rel="stylesheet" href="chart_game.css?v=20261205_mts_thumb">
+  <link rel="stylesheet" href="chart_game.css?v=20261205_mobile_axis_lock">
   <link rel="stylesheet" href="ai_chat.css?v=20261205_i18n_fast">
   <link rel="stylesheet" href="quant_edu.css?v=20261205_edu_complete">
   <!-- PWA 전체화면(Standalone) 앱 설정 -->
@@ -29,7 +29,7 @@
       });
     }
   </script>
-  <script src="i18n.js?v=20261205_i18n_v3"></script>
+  <script src="i18n.js?v=20261205_i18n_v5"></script>
 </head>
 <body>
   <!-- 전용 인트로 랜딩 게이트 (비로그인 시 표시) -->
@@ -308,7 +308,7 @@
         <span class="strategy-sub-label"><i class="fa-solid fa-flask"></i> 퀀트 백테스트 실험실:</span>
         <button type="button" class="tab-btn strategy-sub-btn active" id="tabBtnSeasonality" data-tab="seasonality">
           <i class="fa-solid fa-flask-vial"></i>
-          <span>My Quant Investing Labs</span>
+          <span class="sub-btn-twoline">My Quant<br>Investing Labs</span>
         </button>
         <button type="button" class="tab-btn strategy-sub-btn" id="tabBtnPermanent" data-tab="permanent">
           <i class="fa-solid fa-shield-halved"></i>
@@ -3500,11 +3500,16 @@
 
           <!-- 3. 트레이딩 액션 카드 -->
           <div class="cg-card">
-            <!-- 주문 모드 탭 (일반 매수 vs R:R 매수) -->
+            <!-- 주문 모드 탭 (모바일: 새게임·재무제표·뉴스·내계좌 + 일반 매수 vs R:R 자동 매수) -->
             <div class="cg-mode-tabs" id="cgOrderModeTabs">
+              <button type="button" class="cg-mode-tab cg-mobile-only-tab cg-mobile-action-tab" data-cg-dock-action="newgame">🎲 새 게임 (랜덤 시점)</button>
+              <button type="button" class="cg-mode-tab cg-mobile-only-tab" data-cg-dock-action="financials">📊 재무제표</button>
+              <button type="button" class="cg-mode-tab cg-mobile-only-tab" data-cg-dock-action="news">📰 뉴스 및 시황</button>
+              <button type="button" class="cg-mode-tab cg-mobile-only-tab" data-cg-dock-action="asset">💼 내 계좌 자산 현황</button>
               <div class="cg-mode-tab active" data-mode="NORMAL">일반 매수</div>
-              <div class="cg-mode-tab" data-mode="RR">R:R 자동 매수 (익절/손절)</div>
+              <div class="cg-mode-tab cg-mode-tab-twoline" data-mode="RR">R:R 자동 매수<br>(익절/손절)</div>
             </div>
+            <div class="cg-mobile-swipe-hint">← 좌우로 밀어 메뉴 더보기 →</div>
 
             <!-- R:R 설정 (조건부 표시) -->
             <div class="cg-rr-inputs" id="cgRrInputsArea" style="display: none;">
@@ -4997,12 +5002,12 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
-  <script src="ai_chat.js?v=20261205_i18n_fast"></script>
+  <script src="ai_chat.js?v=20261205_settings_lang_close"></script>
   <script src="app.js?v=20261205_i18n_fast"></script>
   <script src="custom_quant.js?v=20261205_fold_dart_fix"></script>
-  <script src="chart_game.js?v=20261205_mts_thumb"></script>
+  <script src="chart_game.js?v=20261205_mobile_axis_lock"></script>
   <script src="seasonal_picks.js?v=20261204_kr_seasonality_fix"></script>
-  <script src="sim_trading.js?v=20261205_fin_fast"></script>
+  <script src="sim_trading.js?v=20261205_mobile_axis_lock"></script>
   <!-- 커스텀 컬러 피커 팝오버 (전역 공용) -->
   <div id="cgColorPickerOverlay"></div>
   <div id="cgCustomColorPicker" role="dialog" aria-label="색상 선택">
@@ -5081,7 +5086,8 @@
       <div class="settings-tabs settings-tabs-4" id="settingsModalTabs" role="tablist">
         <button type="button" class="settings-tab-btn active" data-settings-tab="ai" role="tab" aria-selected="true" data-i18n="settings.tab.ai">🤖 AI API</button>
         <button type="button" class="settings-tab-btn" data-settings-tab="dart" role="tab" aria-selected="false" data-i18n="settings.tab.dart">🔑 OpenDART</button>
-        <button type="button" class="settings-tab-btn" data-settings-tab="cg" role="tab" aria-selected="false" data-i18n="settings.tab.cg">📈 차트게임 지표</button>
+        <button type="button" class="settings-tab-btn" data-settings-tab="cg" role="tab" aria-selected="false" data-i18n="settings.tab.cg">📈 차트게임
+지표</button>
         <button type="button" class="settings-tab-btn" data-settings-tab="lang" role="tab" aria-selected="false" data-i18n="settings.tab.lang">🌐 언어</button>
       </div>
 

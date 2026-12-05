@@ -631,6 +631,7 @@
           window.QuantI18n.setLang(chosen);
           showI18nToast(window.QuantI18n.t('settings.lang.toast'));
         }
+        closeSettingsModal();
       });
     }
 

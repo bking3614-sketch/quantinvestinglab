@@ -282,8 +282,35 @@
       rightPriceScale: {
         borderColor: '#232d3f',
         minimumWidth: isMobile ? 36 : 60,
-        alignLabels: true
-      }
+        alignLabels: true,
+        autoScale: true
+      },
+      handleScale: isMobile
+        ? {
+            axisPressedMouseMove: { time: false, price: false },
+            axisDoubleClickReset: { time: false, price: false },
+            mouseWheel: false,
+            pinch: true
+          }
+        : {
+            axisPressedMouseMove: { time: true, price: true },
+            axisDoubleClickReset: { time: true, price: true },
+            mouseWheel: true,
+            pinch: true
+          },
+      handleScroll: isMobile
+        ? {
+            mouseWheel: false,
+            pressedMouseMove: true,
+            horzTouchDrag: true,
+            vertTouchDrag: false
+          }
+        : {
+            mouseWheel: true,
+            pressedMouseMove: true,
+            horzTouchDrag: true,
+            vertTouchDrag: true
+          }
     };
 
     // 1) 메인 캔들스틱 차트 생성
@@ -3910,6 +3937,32 @@
           if (itab) itab.click();
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+
+    // 모바일 도크 좌측 퀵 액션 (새 게임 / 재무제표 / 뉴스 및 시황 / 내 계좌 자산 현황)
+    document.querySelectorAll('#cgOrderModeTabs [data-cg-dock-action]').forEach((actBtn) => {
+      if (actBtn.dataset.bound) return;
+      actBtn.dataset.bound = '1';
+      actBtn.addEventListener('click', () => {
+        const action = actBtn.getAttribute('data-cg-dock-action');
+        if (action === 'newgame') {
+          const newBtn = document.getElementById('cgBtnNewGame');
+          if (newBtn) newBtn.click();
+        } else if (action === 'financials') {
+          const tab = document.getElementById('cgTabFinancials');
+          if (tab) tab.click();
+          const panel = document.getElementById('cgBottomInsightPanel');
+          if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (action === 'news') {
+          const tab = document.getElementById('cgTabNews');
+          if (tab) tab.click();
+          const panel = document.getElementById('cgBottomInsightPanel');
+          if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (action === 'asset') {
+          const assetCard = document.querySelector('#paneChartGame .cg-asset-card');
+          if (assetCard) assetCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
       });
     });
   })();

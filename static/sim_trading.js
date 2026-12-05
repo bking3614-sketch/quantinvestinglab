@@ -316,11 +316,39 @@
     const rsiEl = document.getElementById('simRsiChart');
     if (!mainEl) return;
 
+    const isMobile = window.innerWidth <= 768;
     const commonOpts = {
       layout: { background: { color: '#0d131f' }, textColor: '#94a3b8' },
       grid: { vertLines: { color: 'rgba(148,163,184,0.08)' }, horzLines: { color: 'rgba(148,163,184,0.08)' } },
       crosshair: { mode: LightweightCharts.CrosshairMode?.Normal ?? 0 },
-      timeScale: { borderColor: 'rgba(148,163,184,0.2)', timeVisible: true, secondsVisible: false }
+      timeScale: { borderColor: 'rgba(148,163,184,0.2)', timeVisible: true, secondsVisible: false },
+      rightPriceScale: { autoScale: true },
+      handleScale: isMobile
+        ? {
+            axisPressedMouseMove: { time: false, price: false },
+            axisDoubleClickReset: { time: false, price: false },
+            mouseWheel: false,
+            pinch: true
+          }
+        : {
+            axisPressedMouseMove: { time: true, price: true },
+            axisDoubleClickReset: { time: true, price: true },
+            mouseWheel: true,
+            pinch: true
+          },
+      handleScroll: isMobile
+        ? {
+            mouseWheel: false,
+            pressedMouseMove: true,
+            horzTouchDrag: true,
+            vertTouchDrag: false
+          }
+        : {
+            mouseWheel: true,
+            pressedMouseMove: true,
+            horzTouchDrag: true,
+            vertTouchDrag: true
+          }
     };
 
     if (!state.mainChart) {
