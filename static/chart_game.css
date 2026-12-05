@@ -3294,3 +3294,37 @@
     display: none;
   }
 }
+
+
+/* ==========================================================================
+   [10] 모바일(<=768px) 차트게임 뷰 전환 (모의 시뮬레이션과 동일한 단일 뷰 방식)
+   ========================================================================== */
+@media (max-width: 768px) {
+  #cgGamePlayView[data-mobile-view="chart"] .cg-asset-card,
+  #cgGamePlayView[data-mobile-view="chart"] .cg-turn-card,
+  #cgGamePlayView[data-mobile-view="chart"] #cgBottomInsightPanel {
+    display: none !important;
+  }
+
+  #cgGamePlayView[data-mobile-view="asset"] .cg-top-bar,
+  #cgGamePlayView[data-mobile-view="asset"] .cg-chart-panel,
+  #cgGamePlayView[data-mobile-view="asset"] #cgBottomInsightPanel {
+    display: none !important;
+  }
+
+  #cgGamePlayView[data-mobile-view="financials"] .cg-top-bar,
+  #cgGamePlayView[data-mobile-view="financials"] .cg-chart-panel,
+  #cgGamePlayView[data-mobile-view="financials"] .cg-asset-card,
+  #cgGamePlayView[data-mobile-view="financials"] .cg-turn-card,
+  #cgGamePlayView[data-mobile-view="news"] .cg-top-bar,
+  #cgGamePlayView[data-mobile-view="news"] .cg-chart-panel,
+  #cgGamePlayView[data-mobile-view="news"] .cg-asset-card,
+  #cgGamePlayView[data-mobile-view="news"] .cg-turn-card {
+    display: none !important;
+  }
+
+  #cgGamePlayView[data-mobile-view="financials"] #cgBottomInsightPanel,
+  #cgGamePlayView[data-mobile-view="news"] #cgBottomInsightPanel {
+    display: block !important;
+  }
+}

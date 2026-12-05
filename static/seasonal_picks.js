@@ -4844,15 +4844,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 80
         },
         {
-          "ticker": "CRH",
-          "name": "CRH plc",
-          "sector": "Materials",
-          "avgReturn": 4.43,
-          "upYears": 16,
-          "totalYears": 20,
-          "prob": 80
-        },
-        {
           "ticker": "BKNG",
           "name": "부킹홀딩스 (BKNG)",
           "sector": "여행·플랫폼",
@@ -5021,6 +5012,15 @@ window.SEASONAL_PICKS_DATA = {
           "avgReturn": 4.58,
           "upYears": 9,
           "totalYears": 12,
+          "prob": 75
+        },
+        {
+          "ticker": "CRH",
+          "name": "CRH plc",
+          "sector": "Materials",
+          "avgReturn": 4.43,
+          "upYears": 15,
+          "totalYears": 20,
           "prob": 75
         },
         {
@@ -7151,6 +7151,15 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 85
         },
         {
+          "ticker": "CF",
+          "name": "CF Industries",
+          "sector": "Materials",
+          "avgReturn": 5.68,
+          "upYears": 17,
+          "totalYears": 20,
+          "prob": 85
+        },
+        {
           "ticker": "APD",
           "name": "에어프로덕츠 (APD)",
           "sector": "산업가스",
@@ -7254,15 +7263,6 @@ window.SEASONAL_PICKS_DATA = {
           "name": "Cintas",
           "sector": "Industrials",
           "avgReturn": 5.76,
-          "upYears": 16,
-          "totalYears": 20,
-          "prob": 80
-        },
-        {
-          "ticker": "CF",
-          "name": "CF Industries",
-          "sector": "Materials",
-          "avgReturn": 5.68,
           "upYears": 16,
           "totalYears": 20,
           "prob": 80

@@ -3923,37 +3923,47 @@
   
   (function bindCgMobileDockActions() {
     const mobileDockBtns = document.querySelectorAll('#cgOrderModeTabs [data-cg-dock-action]');
+    const setCgMobileView = (viewName) => {
+      const playView = document.getElementById('cgGamePlayView');
+      if (playView) playView.setAttribute('data-mobile-view', viewName);
+      mobileDockBtns.forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-cg-dock-action') === viewName);
+      });
+    };
+
     mobileDockBtns.forEach((actBtn) => {
       if (actBtn.dataset.bound) return;
       actBtn.dataset.bound = '1';
       actBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const action = actBtn.getAttribute('data-cg-dock-action');
-        mobileDockBtns.forEach((b) => b.classList.remove('active'));
-        if (action !== 'newgame') {
-          actBtn.classList.add('active');
-        }
         if (action === 'newgame') {
+          setCgMobileView('chart');
           const newBtn = document.getElementById('cgBtnNewGame');
           if (newBtn) newBtn.click();
-          const chartPanel = document.querySelector('#paneChartGame .cg-chart-panel');
-          if (chartPanel) setTimeout(() => chartPanel.scrollIntoView({ behavior: 'smooth', block: 'start' }), 140);
+          setTimeout(() => {
+            if (typeof resizeCharts === 'function') resizeCharts();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }, 140);
         } else if (action === 'chart') {
-          const chartPanel = document.querySelector('#paneChartGame .cg-chart-panel');
-          if (chartPanel) chartPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          setCgMobileView('chart');
+          setTimeout(() => {
+            if (typeof resizeCharts === 'function') resizeCharts();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }, 40);
         } else if (action === 'financials') {
+          setCgMobileView('financials');
           const tab = document.getElementById('cgTabFinancials');
           if (tab) tab.click();
-          const panel = document.getElementById('cgBottomInsightPanel');
-          if (panel) setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         } else if (action === 'news') {
+          setCgMobileView('news');
           const tab = document.getElementById('cgTabNews');
           if (tab) tab.click();
-          const panel = document.getElementById('cgBottomInsightPanel');
-          if (panel) setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         } else if (action === 'asset') {
-          const assetCard = document.querySelector('#paneChartGame .cg-asset-card');
-          if (assetCard) assetCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          setCgMobileView('asset');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       });
     });

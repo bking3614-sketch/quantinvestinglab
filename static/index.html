@@ -12,7 +12,7 @@
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <link rel="stylesheet" href="style.css?v=20261205_i18n_v5">
   <link rel="stylesheet" href="custom_quant.css?v=20261205_fold_dart_fix">
-  <link rel="stylesheet" href="chart_game.css?v=20261205_dock_fix_vol">
+  <link rel="stylesheet" href="chart_game.css?v=20261205_cg_mobile_views">
   <link rel="stylesheet" href="ai_chat.css?v=20261205_i18n_fast">
   <link rel="stylesheet" href="quant_edu.css?v=20261205_edu_complete">
   <!-- PWA 전체화면(Standalone) 앱 설정 -->
@@ -3313,7 +3313,7 @@
       </section>
 
       <!-- 실제 차트게임 플레이 뷰 -->
-      <div id="cgGamePlayView" style="display: none;">
+      <div id="cgGamePlayView" data-mobile-view="chart" style="display: none;">
       <!-- 상단 게임 설정 컨트롤 바 -->
       <div class="cg-top-bar">
         <div class="cg-control-group">
@@ -3503,7 +3503,7 @@
             <!-- 주문 모드 탭 (모바일: 새게임·재무제표·뉴스·내계좌 + 일반 매수 vs R:R 자동 매수) -->
             <div class="cg-mode-tabs" id="cgOrderModeTabs">
               <button type="button" class="cg-mode-tab cg-mobile-only-tab" data-cg-dock-action="newgame">🎲 새 게임 (랜덤 시점)</button>
-              <button type="button" class="cg-mode-tab cg-mobile-only-tab" data-cg-dock-action="chart">📈 차트</button>
+              <button type="button" class="cg-mode-tab cg-mobile-only-tab active" data-cg-dock-action="chart">📈 차트</button>
               <button type="button" class="cg-mode-tab cg-mobile-only-tab" data-cg-dock-action="financials">📊 재무제표</button>
               <button type="button" class="cg-mode-tab cg-mobile-only-tab" data-cg-dock-action="news">📰 뉴스 및 시황</button>
               <button type="button" class="cg-mode-tab cg-mobile-only-tab" data-cg-dock-action="asset">💼 내 계좌 자산 현황</button>
@@ -5006,7 +5006,7 @@
   <script src="ai_chat.js?v=20261205_settings_lang_close"></script>
   <script src="app.js?v=20261205_i18n_fast"></script>
   <script src="custom_quant.js?v=20261205_fold_dart_fix"></script>
-  <script src="chart_game.js?v=20261205_dock_fix_vol"></script>
+  <script src="chart_game.js?v=20261205_cg_mobile_views"></script>
   <script src="seasonal_picks.js?v=20261204_kr_seasonality_fix"></script>
   <script src="sim_trading.js?v=20261205_dock_fix_vol"></script>
   <!-- 커스텀 컬러 피커 팝오버 (전역 공용) -->
