@@ -273,10 +273,23 @@
     return arr.sort(() => Math.random() - 0.5);
   }
 
-  function generateMathMission(roundNum) {
+  const MATH_UNIT_OPTIONS = [
+    { id: "g5_1", label: "5학년 1학기", title: "약수와 배수 · 규칙과 대응", icon: "📘" },
+    { id: "g5_2", label: "5학년 2학기", title: "평균과 가능성", icon: "📗" },
+    { id: "g6_1", label: "6학년 1학기", title: "비와 비율 (백분율)", icon: "📙" },
+    { id: "g6_2", label: "6학년 2학기", title: "비례식과 비례배분", icon: "📕" },
+  ];
+
+  function shouldTriggerMathRound(roundNum) {
+    // 3~4턴마다(3, 6, 9라운드) 수학 미션 출제
+    return roundNum === 3 || roundNum === 6 || roundNum === 9;
+  }
+
+  function generateMathMission(roundNum, selectedUnits) {
     const bank = [
       // 1. [5학년 1학기 - 약수와 배수 / 규칙과 대응]
       () => ({
+        unitId: "g5_1",
         standard: "5학년 1학기 · 규칙과 대응",
         question:
           "도토리테크 주식이 2라운드마다 300원씩 오른다면, 6라운드 뒤에는 모두 얼마가 오를까요?",
@@ -285,6 +298,7 @@
           "6라운드 안에는 2라운드가 3번(6 ÷ 2 = 3) 들어가요! 따라서 300원 × 3 = 900원이 오릅니다.",
       }),
       () => ({
+        unitId: "g5_1",
         standard: "5학년 1학기 · 약수와 배수",
         question:
           "도토리테크는 2라운드마다, 꿀단지푸드는 3라운드마다 보너스를 줍니다. 처음으로 두 회사가 동시에 보너스를 주는 라운드는 몇 라운드일까요?",
@@ -293,6 +307,7 @@
           "2의 배수(2, 4, 6...)와 3의 배수(3, 6, 9...) 중 가장 작은 공배수(최소공배수)는 6입니다!",
       }),
       () => ({
+        unitId: "g5_1",
         standard: "5학년 1학기 · 규칙과 대응",
         question:
           "당근모빌리티 주식을 1주 살 때마다 스티커 4장을 줍니다. 스티커 20장을 모으려면 주식을 몇 주 사야 할까요?",
@@ -303,6 +318,7 @@
 
       // 2. [5학년 2학기 - 평균과 가능성]
       () => ({
+        unitId: "g5_2",
         standard: "5학년 2학기 · 평균과 가능성",
         question:
           "최근 3일간 꿀단지푸드의 주가가 800원, 1,000원, 1,200원이었습니다. 평균 주가는 얼마일까요?",
@@ -311,6 +327,7 @@
           "세 주가를 모두 더하면 800 + 1,000 + 1,200 = 3,000원! 자료 수 3으로 나누면 3,000 ÷ 3 = 1,000원이에요.",
       }),
       () => ({
+        unitId: "g5_2",
         standard: "5학년 2학기 · 평균과 가능성",
         question:
           "최근 4일간 얼음물산의 주가가 600원, 800원, 1,000원, 1,200원이었습니다. 평균 주가는 얼마일까요?",
@@ -319,6 +336,7 @@
           "모두 더하면 600 + 800 + 1,000 + 1,200 = 3,600원이고, 4일로 나누면 3,600 ÷ 4 = 900원입니다!",
       }),
       () => ({
+        unitId: "g5_2",
         standard: "5학년 2학기 · 평균과 가능성",
         question:
           "이벤트 주머니에 '황금 카드' 3장, '돌풍 카드' 1장이 들어 있습니다. 눈을 감고 1장을 뽑을 때 황금 카드가 나올 가능성은?",
@@ -329,6 +347,7 @@
 
       // 3. [6학년 1학기 - 비와 비율 (백분율)]
       () => ({
+        unitId: "g6_1",
         standard: "6학년 1학기 · 비와 비율 (백분율)",
         question:
           "1,000원짜리 당근모빌리티 주식이 20% 상승했습니다. 오른 금액은 얼마일까요?",
@@ -337,6 +356,7 @@
           "20%는 100분의 20(0.2)이에요! 1,000원 × 0.2 = 200원이 올랐습니다.",
       }),
       () => ({
+        unitId: "g6_1",
         standard: "6학년 1학기 · 비와 비율 (백분율)",
         question:
           "전체 자산 10,000원 중 2,500원을 투자했다면 투자 비율은 몇 %일까요?",
@@ -345,6 +365,7 @@
           "전체에 대한 비율은 2,500 ÷ 10,000 = 0.25이고, 백분율(%)로 바꾸면 0.25 × 100 = 25%입니다!",
       }),
       () => ({
+        unitId: "g6_1",
         standard: "6학년 1학기 · 비와 비율 (백분율)",
         question:
           "2,000원짜리 도토리테크 주식이 15% 올랐습니다. 오른 금액은 얼마일까요?",
@@ -355,6 +376,7 @@
 
       // 4. [6학년 2학기 - 비례식과 비례배분]
       () => ({
+        unitId: "g6_2",
         standard: "6학년 2학기 · 비례식과 비례배분",
         question:
           "대주주 배당금 1,000원을 지분 비율 3:2로 나누어 가질 때, 더 많이 받는 사람은 얼마를 받을까요?",
@@ -363,6 +385,7 @@
           "전체 비는 3 + 2 = 5! 더 많이 받는 사람은 전체의 5분의 3을 가지므로 1,000원 × (3/5) = 600원을 받아요.",
       }),
       () => ({
+        unitId: "g6_2",
         standard: "6학년 2학기 · 비례식과 비례배분",
         question:
           "특별 상금 1,500원을 여우와 거북이가 2:1로 비례배분한다면, 거북이는 얼마를 받을까요?",
@@ -371,6 +394,7 @@
           "전체 비는 2 + 1 = 3이고 거북이는 3분의 1을 받아요! 1,500원 × (1/3) = 500원입니다.",
       }),
       () => ({
+        unitId: "g6_2",
         standard: "6학년 2학기 · 비례식과 비례배분",
         question:
           "도토리테크와 얼음물산 주가의 비가 2:3입니다. 도토리테크가 800원일 때 얼음물산 주가는 얼마일까요?",
@@ -380,7 +404,14 @@
       }),
     ];
 
-    const picked = bank[Math.floor(Math.random() * bank.length)]();
+    const allItems = bank.map((fn) => fn());
+    const activeSet =
+      Array.isArray(selectedUnits) && selectedUnits.length
+        ? new Set(selectedUnits)
+        : new Set(MATH_UNIT_OPTIONS.map((u) => u.id));
+    const filtered = allItems.filter((item) => activeSet.has(item.unitId));
+    const pool = filtered.length ? filtered : allItems;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
     return {
       round: roundNum,
       standard: picked.standard,
@@ -405,6 +436,7 @@
       buysByCompany: emptyHoldings(),
       majorWinsCount: 0,
       mathCorrectCount: 0,
+      mathAskedCount: 0,
     };
   }
 
@@ -423,8 +455,11 @@
     hintText: "",
     activeEvent: null,
     activeMathMission: null,
+    showMathSetupModal: false,
+    selectedMathUnits: ["g5_1", "g5_2", "g6_1", "g6_2"],
     groupRoom: {
       code: "",
+      mode: "db", // "db" | "realtime"
       roomData: null,
       prevPrices: { acorn: 1000, honey: 1000, carrot: 1000, ice: 1000 },
       isHost: false,
@@ -611,6 +646,7 @@
       profitPct,
       majorWinsCount: stats.majorWinsCount,
       mathCorrectCount: stats.mathCorrectCount,
+      mathAskedCount: stats.mathAskedCount,
     };
   }
 
@@ -781,9 +817,9 @@
     zooState.lastTurnReport = "";
     zooState.majorBonusReport = "";
     zooState.activeEvent = null;
-    zooState.activeMathMission = generateMathMission(1);
+    zooState.activeMathMission = null;
     zooState.hintText =
-      "💡 <strong>부엉이 선생님의 힌트:</strong> 매 라운드 시작 전 <strong>📐 숲속 수학 미션</strong>을 맞히면 보너스 500원 또는 비밀 정보 힌트를 받을 수 있어요!";
+      "💡 <strong>부엉이 선생님의 힌트:</strong> 3·6·9라운드마다 <strong>📐 숲속 수학 미션</strong>이 찾아와요! 맞히면 보너스 500원 또는 비밀 힌트를 받을 수 있어요.";
     renderZooView();
   }
 
@@ -826,6 +862,164 @@
       ability: "한 번에 3주 이상 매수 시 주가 상승폭 추가",
     },
   ];
+
+  function isMissingTableError(err) {
+    const msg = String((err && (err.message || err.details || err.hint)) || err || "").toLowerCase();
+    return (
+      msg.includes("schema cache") ||
+      msg.includes("does not exist") ||
+      msg.includes("pgrst205") ||
+      msg.includes("42p01") ||
+      msg.includes("could not find the table")
+    );
+  }
+
+  function broadcastRealtimeState() {
+    const gr = zooState.groupRoom;
+    if (gr.mode !== "realtime" || !gr.channel) return;
+    try {
+      gr.channel.send({
+        type: "broadcast",
+        event: "room_sync",
+        payload: {
+          roomData: gr.roomData,
+        },
+      });
+    } catch (e) {}
+  }
+
+  async function syncMyPresence() {
+    const gr = zooState.groupRoom;
+    const prof = getAuthProfile();
+    if (gr.mode !== "realtime" || !gr.channel || !prof.id) return;
+    const me = gr.members.find((m) => m.user_id === prof.id);
+    if (!me) return;
+    try {
+      await gr.channel.track(me);
+    } catch (e) {}
+  }
+
+  function subscribeRealtimeBroadcastRoom(code, isHost) {
+    const prof = getAuthProfile();
+    const gr = zooState.groupRoom;
+    gr.mode = "realtime";
+    gr.code = code;
+    gr.isHost = Boolean(isHost);
+    gr.joined = true;
+    gr.errorMsg = "";
+
+    const meInit = {
+      room_id: code,
+      user_id: prof.id,
+      nickname: prof.name,
+      character_role: "미선택",
+      cash: INITIAL_CASH,
+      portfolio: emptyHoldings(),
+      is_ready: false,
+      turn_finished: false,
+      created_at: new Date().toISOString(),
+    };
+
+    if (isHost) {
+      gr.roomData = {
+        id: code,
+        host_id: prof.id,
+        status: "waiting",
+        current_round: 1,
+        stock_prices: { acorn: 1000, honey: 1000, carrot: 1000, ice: 1000 },
+        current_news: [],
+      };
+      gr.members = [meInit];
+      gr.statusMsg = `방(${code})이 실시간 채널로 생성되었어요! QR코드나 초대 링크를 친구들에게 공유하세요.`;
+    } else {
+      gr.roomData = gr.roomData || {
+        id: code,
+        host_id: null,
+        status: "waiting",
+        current_round: 1,
+        stock_prices: { acorn: 1000, honey: 1000, carrot: 1000, ice: 1000 },
+        current_news: [],
+      };
+      gr.members = [meInit];
+      gr.statusMsg = `실시간 모둠 방(${code})에 입장했습니다! 나만의 투자자 캐릭터를 선택해 주세요.`;
+    }
+
+    if (gr.channel && window.sbClient) {
+      try {
+        window.sbClient.removeChannel(gr.channel);
+      } catch (e) {}
+    }
+
+    if (window.sbClient && typeof window.sbClient.channel === "function") {
+      const ch = window.sbClient.channel(`zoo_live_${code}`, {
+        config: { presence: { key: prof.id } },
+      });
+
+      ch.on("presence", { event: "sync" }, () => {
+        const st = ch.presenceState();
+        const list = [];
+        Object.keys(st).forEach((k) => {
+          if (st[k] && st[k].length) list.push(st[k][0]);
+        });
+        list.sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")));
+        if (list.length) {
+          gr.members = list;
+          if (
+            gr.isHost &&
+            gr.roomData &&
+            gr.roomData.status === "playing" &&
+            !gr.advancingRound &&
+            gr.members.every((m) => Boolean(m.turn_finished))
+          ) {
+            hostAdvanceGroupRound();
+          }
+          renderZooView();
+        }
+      });
+
+      ch.on("broadcast", { event: "room_sync" }, (msg) => {
+        if (msg && msg.payload && msg.payload.roomData) {
+          const incoming = msg.payload.roomData;
+          gr.isHost = incoming.host_id === prof.id;
+          handleRoomRowSync(incoming);
+        }
+      });
+
+      ch.on("broadcast", { event: "request_state" }, () => {
+        if (gr.isHost && gr.roomData) {
+          broadcastRealtimeState();
+        }
+      });
+
+      ch.on("broadcast", { event: "round_reset_players" }, async (msg) => {
+        const me = gr.members.find((m) => m.user_id === prof.id);
+        if (!me || !msg || !msg.payload || !msg.payload.updates) return;
+        const upd = msg.payload.updates[prof.id];
+        if (upd) {
+          me.cash = upd.cash;
+          me.portfolio = upd.portfolio;
+          me.turn_finished = false;
+          await syncMyPresence();
+          renderZooView();
+        }
+      });
+
+      ch.subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          await ch.track(meInit);
+          if (isHost) {
+            broadcastRealtimeState();
+          } else {
+            ch.send({ type: "broadcast", event: "request_state", payload: {} });
+          }
+        }
+      });
+
+      gr.channel = ch;
+    }
+
+    renderZooView();
+  }
 
   function getInviteUrl(code) {
     return `${window.location.origin}/?zoo_room=${encodeURIComponent(code)}`;
@@ -913,7 +1107,11 @@
       if (gr.lastSeenRound !== newRound) {
         gr.lastSeenRound = newRound;
         gr.advancingRound = false;
-        gr.mathMission = generateMathMission(newRound);
+        const roomUnits =
+          (newRoom.stock_prices && newRoom.stock_prices._math_units) || zooState.selectedMathUnits;
+        gr.mathMission = shouldTriggerMathRound(newRound)
+          ? generateMathMission(newRound, roomUnits)
+          : null;
         startGroupRoundTimer();
       }
     } else if (newRoom.status === "finished") {
@@ -1020,7 +1218,11 @@
       await refreshRoomMembers(code);
       subscribeRoomRealtime(code);
     } catch (err) {
-      zooState.groupRoom.errorMsg = `방 생성 오류: ${err && err.message ? err.message : String(err)}`;
+      if (isMissingTableError(err)) {
+        subscribeRealtimeBroadcastRoom(code, true);
+      } else {
+        zooState.groupRoom.errorMsg = `방 생성 오류: ${err && err.message ? err.message : String(err)}`;
+      }
     } finally {
       zooState.groupRoom.loading = false;
       renderZooView();
@@ -1105,7 +1307,11 @@
       await refreshRoomMembers(code);
       subscribeRoomRealtime(code);
     } catch (err) {
-      zooState.groupRoom.errorMsg = err && err.message ? err.message : String(err);
+      if (isMissingTableError(err)) {
+        subscribeRealtimeBroadcastRoom(code, false);
+      } else {
+        zooState.groupRoom.errorMsg = err && err.message ? err.message : String(err);
+      }
     } finally {
       zooState.groupRoom.loading = false;
       renderZooView();
@@ -1128,6 +1334,16 @@
 
     gr.errorMsg = "";
     const nick = String(customNick || prof.name).trim() || prof.name;
+    if (gr.mode === "realtime") {
+      const me = gr.members.find((m) => m.user_id === prof.id);
+      if (me) {
+        me.character_role = roleLabel;
+        me.nickname = nick;
+        await syncMyPresence();
+        renderZooView();
+      }
+      return;
+    }
     await window.sbClient
       .from("zoo_players")
       .update({ character_role: roleLabel, nickname: nick })
@@ -1152,6 +1368,13 @@
 
     gr.errorMsg = "";
     const nick = String(customNick || me.nickname || prof.name).trim() || prof.name;
+    if (gr.mode === "realtime") {
+      me.is_ready = !me.is_ready;
+      me.nickname = nick;
+      await syncMyPresence();
+      renderZooView();
+      return;
+    }
     await window.sbClient
       .from("zoo_players")
       .update({ is_ready: !me.is_ready, nickname: nick })
@@ -1169,9 +1392,28 @@
       gr.members.every((m) => m.is_ready && GROUP_CHARACTERS.some((ch) => ch.label === m.character_role));
     if (!allReady) return;
     const hints = pickRoundHints();
+    const initPrices = {
+      acorn: 1000,
+      honey: 1000,
+      carrot: 1000,
+      ice: 1000,
+      _math_units: zooState.selectedMathUnits.slice(),
+    };
+    if (gr.mode === "realtime") {
+      gr.roomData = {
+        ...gr.roomData,
+        status: "playing",
+        current_round: 1,
+        stock_prices: initPrices,
+        current_news: hints,
+      };
+      broadcastRealtimeState();
+      handleRoomRowSync(gr.roomData);
+      return;
+    }
     const { data: updated } = await window.sbClient
       .from("zoo_rooms")
-      .update({ status: "playing", current_round: 1, current_news: hints })
+      .update({ status: "playing", current_round: 1, stock_prices: initPrices, current_news: hints })
       .eq("id", gr.code)
       .select()
       .single();
@@ -1208,6 +1450,10 @@
     ZooSound.playCoin();
     renderZooView();
 
+    if (gr.mode === "realtime") {
+      await syncMyPresence();
+      return;
+    }
     await window.sbClient
       .from("zoo_players")
       .update({ cash: me.cash, portfolio: pf })
@@ -1237,6 +1483,10 @@
     ZooSound.playCoin();
     renderZooView();
 
+    if (gr.mode === "realtime") {
+      await syncMyPresence();
+      return;
+    }
     await window.sbClient
       .from("zoo_players")
       .update({ cash: me.cash, portfolio: pf })
@@ -1253,6 +1503,14 @@
 
     me.turn_finished = true;
     renderZooView();
+
+    if (gr.mode === "realtime") {
+      await syncMyPresence();
+      if (gr.isHost && !gr.advancingRound && gr.members.every((m) => Boolean(m.turn_finished))) {
+        hostAdvanceGroupRound();
+      }
+      return;
+    }
 
     await window.sbClient
       .from("zoo_players")
@@ -1303,7 +1561,7 @@
       });
 
       // 2) 다음 라운드 주가 계산 (뉴스 80% + 모둠 수요·공급 반영 + 200원 하한선)
-      const newPrices = {};
+      const newPrices = { _math_units: (oldPrices && oldPrices._math_units) || zooState.selectedMathUnits.slice() };
       COMPANY_META.forEach((c) => {
         const oldP = Number(oldPrices[c.id] || 1000);
         const demand = groupNetDemand[c.id];
@@ -1349,6 +1607,7 @@
         });
       }
 
+      const rtUpdates = {};
       for (const m of gr.members) {
         const pf = { acorn: 0, honey: 0, carrot: 0, ice: 0, ...(m.portfolio || {}) };
         let bonusCash = (pf.honey || 0) * 100; // 꿀단지 기본 배당
@@ -1365,21 +1624,50 @@
           });
         }
         pf._round_delta = emptyHoldings();
-        await window.sbClient
-          .from("zoo_players")
-          .update({
-            cash: m.cash + bonusCash,
-            portfolio: pf,
-            turn_finished: false,
-          })
-          .eq("room_id", gr.code)
-          .eq("user_id", m.user_id);
+        if (gr.mode === "realtime") {
+          rtUpdates[m.user_id] = { cash: m.cash + bonusCash, portfolio: pf };
+          m.cash += bonusCash;
+          m.portfolio = pf;
+          m.turn_finished = false;
+        } else {
+          await window.sbClient
+            .from("zoo_players")
+            .update({
+              cash: m.cash + bonusCash,
+              portfolio: pf,
+              turn_finished: false,
+            })
+            .eq("room_id", gr.code)
+            .eq("user_id", m.user_id);
+        }
       }
 
       // 4) zoo_rooms 업데이트 -> 모든 참가자 화면 동시 전환!
       const nextStatus = curRound >= MAX_ROUNDS ? "finished" : "playing";
       const nextRound = curRound >= MAX_ROUNDS ? MAX_ROUNDS : curRound + 1;
       const nextNews = nextStatus === "playing" ? pickRoundHints() : [];
+
+      if (gr.mode === "realtime") {
+        await syncMyPresence();
+        if (gr.channel) {
+          gr.channel.send({
+            type: "broadcast",
+            event: "round_reset_players",
+            payload: { updates: rtUpdates },
+          });
+        }
+        const nextRoom = {
+          ...room,
+          status: nextStatus,
+          current_round: nextRound,
+          stock_prices: newPrices,
+          current_news: nextNews,
+        };
+        gr.roomData = nextRoom;
+        broadcastRealtimeState();
+        handleRoomRowSync(nextRoom);
+        return;
+      }
 
       const { data: updatedRoom } = await window.sbClient
         .from("zoo_rooms")
@@ -1740,8 +2028,9 @@
 
       if (zooState.round === 2 || zooState.round === 4 || zooState.round === 6 || zooState.round === 8) {
         triggerEvenRoundEvent(zooState.round);
-      } else {
-        zooState.activeMathMission = generateMathMission(zooState.round);
+      } else if (shouldTriggerMathRound(zooState.round)) {
+        zooState.activeMathMission = generateMathMission(zooState.round, zooState.selectedMathUnits);
+        zooState.playerStats.mathAskedCount += 1;
       }
 
       if (zooState.round === 3 || zooState.round === 6 || zooState.round === 9) {
@@ -1794,6 +2083,40 @@
         </div>
       `;
 
+    const mathSetupModalHtml = zooState.showMathSetupModal
+      ? `
+        <div class="zoo-event-backdrop" id="zooMathSetupBackdrop" role="dialog" aria-modal="true" aria-labelledby="zooMathSetupTitle">
+          <div class="zoo-math-modal zoo-setup-modal">
+            <div class="zoo-math-top-pill">📚 2022 개정 교육과정 단원 선택</div>
+            <h3 class="zoo-math-question" id="zooMathSetupTitle" style="text-align:center;">
+              탐험 중(3·6·9라운드)에 풀고 싶은<br>수학 학년·단원을 골라 보세요!
+            </h3>
+
+            <div class="zoo-unit-pick-list">
+              ${MATH_UNIT_OPTIONS.map((u) => {
+                const checked = zooState.selectedMathUnits.includes(u.id);
+                return `
+                  <button type="button" class="zoo-unit-pick-btn ${checked ? "is-selected" : ""}" data-zoo-unit="${u.id}">
+                    <span class="zoo-unit-icon">${u.icon}</span>
+                    <div class="zoo-unit-meta">
+                      <strong>${u.label}</strong>
+                      <span>${u.title}</span>
+                    </div>
+                    <span class="zoo-unit-check">${checked ? "✅ 선택됨" : "선택"}</span>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+
+            <div class="zoo-final-actions" style="margin-top:4px;">
+              <button type="button" class="zoo-final-close-btn" id="zooMathSetupCancelBtn">⬅️ 뒤로</button>
+              <button type="button" class="zoo-final-restart-btn" id="zooMathSetupStartBtn">🚀 선택한 단원으로 시작!</button>
+            </div>
+          </div>
+        </div>
+      `
+      : "";
+
     root.innerHTML = `
       <div class="zoo-world zoo-lobby-world">
         ${userBannerHtml}
@@ -1840,6 +2163,7 @@
             <span class="zoo-mode-cta">모둠 대기실 입장 →</span>
           </button>
         </section>
+        ${mathSetupModalHtml}
       </div>
     `;
 
@@ -1855,6 +2179,39 @@
     const soloBtn = document.getElementById("zooBtnGoSolo");
     if (soloBtn) {
       soloBtn.addEventListener("click", () => {
+        zooState.showMathSetupModal = true;
+        renderZooView();
+      });
+    }
+
+    root.querySelectorAll("[data-zoo-unit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const uid = btn.getAttribute("data-zoo-unit");
+        const cur = zooState.selectedMathUnits.slice();
+        if (cur.includes(uid)) {
+          if (cur.length > 1) {
+            zooState.selectedMathUnits = cur.filter((x) => x !== uid);
+          }
+        } else {
+          cur.push(uid);
+          zooState.selectedMathUnits = cur;
+        }
+        renderZooView();
+      });
+    });
+
+    const cancelSetupBtn = document.getElementById("zooMathSetupCancelBtn");
+    if (cancelSetupBtn) {
+      cancelSetupBtn.addEventListener("click", () => {
+        zooState.showMathSetupModal = false;
+        renderZooView();
+      });
+    }
+
+    const startSetupBtn = document.getElementById("zooMathSetupStartBtn");
+    if (startSetupBtn) {
+      startSetupBtn.addEventListener("click", () => {
+        zooState.showMathSetupModal = false;
         zooState.screen = "solo";
         resetZooGame();
       });
@@ -1976,6 +2333,34 @@
           </div>
         </section>
 
+        ${
+          gr.isHost
+            ? `
+            <section class="zoo-panel-card">
+              <div class="zoo-news-panel-head">
+                <h3 class="zoo-panel-title">📚 모둠 수학 미션 단원 설정 (방장 전용 · 3·6·9R 출제)</h3>
+                <span class="zoo-section-hint">원하는 학년·단원만 골라 출제할 수 있어요!</span>
+              </div>
+              <div class="zoo-unit-pick-grid">
+                ${MATH_UNIT_OPTIONS.map((u) => {
+                  const checked = zooState.selectedMathUnits.includes(u.id);
+                  return `
+                    <button type="button" class="zoo-unit-pick-btn ${checked ? "is-selected" : ""}" data-grp-unit="${u.id}">
+                      <span class="zoo-unit-icon">${u.icon}</span>
+                      <div class="zoo-unit-meta">
+                        <strong>${u.label}</strong>
+                        <span>${u.title}</span>
+                      </div>
+                      <span class="zoo-unit-check">${checked ? "✅" : "선택"}</span>
+                    </button>
+                  `;
+                }).join("")}
+              </div>
+            </section>
+          `
+            : ""
+        }
+
         <section class="zoo-panel-card">
           <div class="zoo-news-panel-head">
             <h3 class="zoo-panel-title">🎭 나만의 투자자 캐릭터 선택 (중복 선택 불가)</h3>
@@ -2087,6 +2472,20 @@
         toggleGroupReady(nickInp ? nickInp.value : "");
       });
     }
+
+    root.querySelectorAll("[data-grp-unit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const uid = btn.getAttribute("data-grp-unit");
+        const cur = zooState.selectedMathUnits.slice();
+        if (cur.includes(uid)) {
+          if (cur.length > 1) zooState.selectedMathUnits = cur.filter((x) => x !== uid);
+        } else {
+          cur.push(uid);
+          zooState.selectedMathUnits = cur;
+        }
+        renderZooView();
+      });
+    });
 
     const startGroupBtn = document.getElementById("zooBtnStartGroupGame");
     if (startGroupBtn) startGroupBtn.addEventListener("click", startGroupGameByHost);
@@ -2266,7 +2665,7 @@
             <p class="zoo-event-desc">${ev.desc}</p>
             <div class="zoo-event-result">${ev.resultText}</div>
             <button type="button" class="zoo-event-confirm-btn" id="zooEventConfirmBtn">
-              👍 확인하고 ${ev.round}라운드 수학 미션으로!
+              ${shouldTriggerMathRound(ev.round) ? `👍 확인하고 ${ev.round}라운드 수학 미션으로!` : `👍 확인하고 ${ev.round}라운드 시작!`}
             </button>
           </div>
         </div>
@@ -2381,7 +2780,7 @@
               <div class="zoo-report-metrics">
                 <div><span>수익률</span><strong>${report.profitPct >= 0 ? "+" : ""}${report.profitPct}%</strong></div>
                 <div><span>총 거래</span><strong>${report.totalTrades}회</strong></div>
-                <div><span>수학 정답</span><strong>${report.mathCorrectCount} / 10</strong></div>
+                <div><span>수학 정답</span><strong>${report.mathCorrectCount} / ${Math.max(1, report.mathAskedCount)}</strong></div>
                 <div><span>대주주 배당</span><strong>${report.majorWinsCount}회</strong></div>
               </div>
             </div>
@@ -2535,7 +2934,10 @@
       evConfirm.addEventListener("click", () => {
         const evRound = zooState.activeEvent ? zooState.activeEvent.round : zooState.round;
         zooState.activeEvent = null;
-        zooState.activeMathMission = generateMathMission(evRound);
+        if (shouldTriggerMathRound(evRound)) {
+          zooState.activeMathMission = generateMathMission(evRound, zooState.selectedMathUnits);
+          zooState.playerStats.mathAskedCount += 1;
+        }
         renderZooView();
       });
     }
@@ -3027,7 +3429,9 @@
           stats.mathCorrect = Number(stats.mathCorrect || 0) + 1;
           pf._stats = stats;
           me.portfolio = pf;
-          if (window.sbClient && prof.id) {
+          if (gr.mode === "realtime") {
+            await syncMyPresence();
+          } else if (window.sbClient && prof.id) {
             await window.sbClient
               .from("zoo_players")
               .update({ cash: me.cash, portfolio: pf })

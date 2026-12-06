@@ -4844,15 +4844,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 80
         },
         {
-          "ticker": "CRH",
-          "name": "CRH plc",
-          "sector": "Materials",
-          "avgReturn": 4.43,
-          "upYears": 16,
-          "totalYears": 20,
-          "prob": 80
-        },
-        {
           "ticker": "BKNG",
           "name": "부킹홀딩스 (BKNG)",
           "sector": "여행·플랫폼",
@@ -5021,6 +5012,15 @@ window.SEASONAL_PICKS_DATA = {
           "avgReturn": 4.58,
           "upYears": 9,
           "totalYears": 12,
+          "prob": 75
+        },
+        {
+          "ticker": "CRH",
+          "name": "CRH plc",
+          "sector": "Materials",
+          "avgReturn": 4.43,
+          "upYears": 15,
+          "totalYears": 20,
           "prob": 75
         },
         {
@@ -8963,6 +8963,15 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 10
         },
         {
+          "ticker": "AMCR",
+          "name": "Amcor",
+          "sector": "Materials",
+          "avgReturn": -2.45,
+          "upYears": 3,
+          "totalYears": 15,
+          "prob": 20
+        },
+        {
           "ticker": "WDAY",
           "name": "워크데이 (WDAY)",
           "sector": "엔터프라이즈 SW",
@@ -9030,15 +9039,6 @@ window.SEASONAL_PICKS_DATA = {
           "name": "KeyCorp",
           "sector": "Financials",
           "avgReturn": -1.38,
-          "upYears": 5,
-          "totalYears": 20,
-          "prob": 25
-        },
-        {
-          "ticker": "REGN",
-          "name": "리제네론 (REGN)",
-          "sector": "바이오",
-          "avgReturn": -0.84,
           "upYears": 5,
           "totalYears": 20,
           "prob": 25

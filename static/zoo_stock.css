@@ -2069,3 +2069,87 @@
   height: 22px;
   background: linear-gradient(180deg, #93c5fd, #60a5fa);
 }
+
+/* === 수학 학년·단원 선택 창 스타일 === */
+.zoo-setup-modal {
+  max-width: 520px;
+}
+
+.zoo-unit-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zoo-unit-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.zoo-unit-pick-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 14px;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.zoo-unit-pick-btn:hover {
+  transform: translateY(-1px);
+  border-color: #60a5fa;
+}
+
+.zoo-unit-pick-btn.is-selected {
+  background: #ecfdf5;
+  border-color: #22c55e;
+  box-shadow: 0 3px 10px rgba(34, 197, 94, 0.14);
+}
+
+.zoo-unit-icon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.zoo-unit-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.zoo-unit-meta strong {
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.zoo-unit-meta span {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.zoo-unit-check {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #16a34a;
+  white-space: nowrap;
+}
+
+.zoo-unit-pick-btn:not(.is-selected) .zoo-unit-check {
+  color: #64748b;
+}
+
+@media (max-width: 640px) {
+  .zoo-unit-pick-grid {
+    grid-template-columns: 1fr;
+  }
+}
