@@ -3509,9 +3509,10 @@
 
     if (!pending) return;
 
-    // 놀이터 > 주린이 동물원 탭으로 자동 이동 후 모둠 대기실 열기
-    const tabBtn = document.getElementById("tabBtnZooStock");
-    if (tabBtn) tabBtn.click();
+    // 퀀트교육연구소 > 초등 > 주린이 동물원 탭으로 자동 이동 후 모둠 대기실 열기
+    const eduBtn = document.getElementById("tabBtnEduElementary");
+    if (eduBtn) eduBtn.click();
+    if (typeof window.switchElemEduSubTab === "function") window.switchElemEduSubTab("zoostock");
     zooState.screen = "group_lobby";
     zooState.groupRoom.code = pending;
     if (window.sbUser && !zooState.groupRoom.joined) {

@@ -2407,8 +2407,9 @@
       }
     } catch (e) {}
     if (!pending) return;
-    const tabBtn = document.getElementById("tabBtnRichZoo");
-    if (tabBtn) tabBtn.click();
+    const eduBtn = document.getElementById("tabBtnEduElementary");
+    if (eduBtn) eduBtn.click();
+    if (typeof window.switchElemEduSubTab === "function") window.switchElemEduSubTab("richzoo");
     richZooState.screen = "group_lobby";
     richZooState.group.code = pending;
     if (window.sbUser && !richZooState.group.joined) {

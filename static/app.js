@@ -1930,13 +1930,13 @@ async function pollStatusUntilReady(maxAttempts = 30) {
           window.initSimTradingIfNeeded();
         }
       } else if (tab === 'zoostock') {
-        if (typeof window.initZooStockIfNeeded === 'function') {
-          window.initZooStockIfNeeded();
-        }
+        if (el.paneEduElementary) el.paneEduElementary.style.display = 'block';
+        if (el.tabBtnEduElementary) el.tabBtnEduElementary.classList.add('active');
+        if (typeof window.switchElemEduSubTab === 'function') window.switchElemEduSubTab('zoostock');
       } else if (tab === 'richzoo') {
-        if (typeof window.initRichZooIfNeeded === 'function') {
-          window.initRichZooIfNeeded();
-        }
+        if (el.paneEduElementary) el.paneEduElementary.style.display = 'block';
+        if (el.tabBtnEduElementary) el.tabBtnEduElementary.classList.add('active');
+        if (typeof window.switchElemEduSubTab === 'function') window.switchElemEduSubTab('richzoo');
       } else if (tab === 'checklist') {
         initChecklistIfNeeded();
         if (typeof window.renderHomeSeasonalPicks === 'function') {
@@ -4557,6 +4557,38 @@ document.addEventListener("DOMContentLoaded", () => {
   const subNavBar = document.getElementById("strategySubNavBar");
   const seasSubNavBar = document.getElementById("seasonalitySubNavBar");
   const pgSubNavBar = document.getElementById("playgroundSubNavBar");
+  window.switchElemEduSubTab = function (subKey) {
+    const key = subKey || "study";
+    const studyRoot = document.getElementById("quantEduElemRoot");
+    const zooPane = document.getElementById("paneZooStock");
+    const richPane = document.getElementById("paneRichZoo");
+    const qmPane = document.getElementById("paneQuantMarble");
+    if (studyRoot) studyRoot.style.display = key === "study" ? "block" : "none";
+    if (zooPane) zooPane.style.display = key === "zoostock" ? "block" : "none";
+    if (richPane) richPane.style.display = key === "richzoo" ? "block" : "none";
+    if (qmPane) qmPane.style.display = key === "quantmarble" ? "block" : "none";
+
+    document.querySelectorAll("#elemEduSubTabs .elem-edu-subbtn").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-elem-sub") === key);
+    });
+
+    if (key === "zoostock" && typeof window.initZooStockIfNeeded === "function") {
+      window.initZooStockIfNeeded();
+    } else if (key === "richzoo" && typeof window.initRichZooIfNeeded === "function") {
+      window.initRichZooIfNeeded();
+    } else if (key === "quantmarble" && typeof window.initQuantMarbleIfNeeded === "function") {
+      window.initQuantMarbleIfNeeded();
+    }
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll("#elemEduSubTabs .elem-edu-subbtn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        window.switchElemEduSubTab(btn.getAttribute("data-elem-sub"));
+      });
+    });
+  });
+
   const eduSubNavBar = document.getElementById("eduSubNavBar");
   const strategySubBtns = document.querySelectorAll("#strategySubNavBar .strategy-sub-btn");
   const seasonalitySubBtns = document.querySelectorAll("#seasonalitySubNavBar .seasonality-sub-btn");
@@ -4778,7 +4810,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (seasonalityAccBtn) seasonalityAccBtn.setAttribute("aria-expanded", "true");
     }
 
-    const isPlaygroundSub = ["tabBtnChartGame", "tabBtnSimTrading", "tabBtnZooStock", "tabBtnRichZoo"].includes(activeTabId);
+    const isPlaygroundSub = ["tabBtnChartGame", "tabBtnSimTrading"].includes(activeTabId);
     if (playgroundAccBtn) {
       playgroundAccBtn.classList.toggle("active", isPlaygroundSub);
     }
@@ -4859,8 +4891,6 @@ document.addEventListener("DOMContentLoaded", () => {
     "tabBtnChecklist",
     "tabBtnChartGame",
     "tabBtnSimTrading",
-    "tabBtnZooStock",
-    "tabBtnRichZoo",
     "tabBtnSeasonality",
     "tabBtnPermanent",
     "tabBtnAllWeather",

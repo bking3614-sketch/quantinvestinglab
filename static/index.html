@@ -16,8 +16,9 @@
   <link rel="stylesheet" href="ai_chat.css?v=20261205_i18n_fast">
   <link rel="stylesheet" href="quant_edu.css?v=20261205_edu_complete">
   <link rel="stylesheet" href="larry_williams.css?v=20261205_lw_kr_search">
-  <link rel="stylesheet" href="zoo_stock.css?v=20261206_rich_zoo_live">
-  <link rel="stylesheet" href="rich_zoo.css?v=20261206_rich_zoo_live">
+  <link rel="stylesheet" href="zoo_stock.css?v=20261206_qm_final">
+  <link rel="stylesheet" href="rich_zoo.css?v=20261206_qm_final">
+  <link rel="stylesheet" href="quant_marble.css?v=20261206_qm_final">
   <!-- PWA 전체화면(Standalone) 앱 설정 -->
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#0b1120">
@@ -178,14 +179,7 @@
               <i class="fa-solid fa-arrow-trend-up"></i>
               <span>모의 시뮬레이션</span>
             </button>
-            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnZooStock">
-              <i class="fa-solid fa-paw"></i>
-              <span>주린이 동물원: 숲속 주식 대탐험</span>
-            </button>
-            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnRichZoo">
-              <i class="fa-solid fa-chess-rook"></i>
-              <span>부자 동물원: 주식 &amp; 부동산 대모험</span>
-            </button>
+
           </div>
         </div>
       </div>
@@ -373,12 +367,7 @@
         <button type="button" class="tab-btn strategy-sub-btn playground-sub-btn" id="tabBtnSimTrading" data-tab="simtrading">
           <span>📈 모의 시뮬레이션</span>
         </button>
-        <button type="button" class="tab-btn strategy-sub-btn playground-sub-btn" id="tabBtnZooStock" data-tab="zoostock">
-          <span class="sub-btn-twoline">🐾 주린이 동물원<br>숲속 주식 대탐험</span>
-        </button>
-        <button type="button" class="tab-btn strategy-sub-btn playground-sub-btn" id="tabBtnRichZoo" data-tab="richzoo">
-          <span class="sub-btn-twoline">🏰 부자 동물원<br>주식 &amp; 부동산 대모험</span>
-        </button>
+
       </div>
     </div>
 
@@ -4015,15 +4004,7 @@
       </section>
     </div>
 
-    <!-- [놀이터] 주린이 동물원: 숲속 주식 대탐험 (#paneZooStock) -->
-    <div class="tab-pane" id="paneZooStock" style="display: none;">
-      <div id="zooStockRoot"></div>
-    </div>
 
-    <!-- [놀이터] 부자 동물원: 주식 & 부동산 대모험 (#paneRichZoo) -->
-    <div class="tab-pane" id="paneRichZoo" style="display: none;">
-      <div id="richZooRoot"></div>
-    </div>
 
     <div class="tab-pane active" id="paneChecklist">
       <div class="cl-toolbar">
@@ -4373,7 +4354,24 @@
          [퀀트교육연구소 - 초등] (#paneQuantEduElem)
          ════════════════════════════════════════════════════════════ -->
     <div class="tab-pane info-tab-pane" id="paneQuantEduElem" style="display: none;">
+      <div class="elem-edu-subbar" id="elemEduSubTabs" role="tablist" aria-label="초등 퀀트교육연구소 하위 메뉴">
+        <button type="button" class="elem-edu-subbtn active" id="elemSubBtnStudy" data-elem-sub="study">
+          📚 초등 퀀트 학습
+        </button>
+        <button type="button" class="elem-edu-subbtn" id="elemSubBtnZooStock" data-elem-sub="zoostock">
+          🐾 주린이 동물원: 숲속 주식 대탐험
+        </button>
+        <button type="button" class="elem-edu-subbtn" id="elemSubBtnRichZoo" data-elem-sub="richzoo">
+          🏰 부자 동물원: 주식 &amp; 부동산 대모험
+        </button>
+        <button type="button" class="elem-edu-subbtn" id="elemSubBtnQuantMarble" data-elem-sub="quantmarble">
+          🌐 퀀트 마블: 미래 기업 대탐험
+        </button>
+      </div>
       <div id="quantEduElemRoot"></div>
+      <div id="paneZooStock" style="display: none;"><div id="zooStockRoot"></div></div>
+      <div id="paneRichZoo" style="display: none;"><div id="richZooRoot"></div></div>
+      <div id="paneQuantMarble" style="display: none;"><div id="quantMarbleRoot"></div></div>
     </div>
 
     <!-- ════════════════════════════════════════════════════════════
@@ -5041,7 +5039,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
   <script src="ai_chat.js?v=20261205_settings_lang_close"></script>
-  <script src="app.js?v=20261206_rich_zoo_live"></script>
+  <script src="app.js?v=20261206_qm_final"></script>
   <script src="custom_quant.js?v=20261205_fold_dart_fix"></script>
   <script src="chart_game.js?v=20261205_cg_mobile_views"></script>
   <script src="seasonal_picks.js?v=20261204_kr_seasonality_fix"></script>
@@ -5473,7 +5471,8 @@
   </button>
   <script src="quant_edu.js?v=20261205_i18n_final"></script>
   <script src="larry_williams.js?v=20261205_lw_kr_search"></script>
-  <script src="zoo_stock.js?v=20261206_rich_zoo_live"></script>
-  <script src="rich_zoo.js?v=20261206_rich_zoo_live"></script>
+  <script src="zoo_stock.js?v=20261206_qm_final"></script>
+  <script src="rich_zoo.js?v=20261206_qm_final"></script>
+  <script src="quant_marble.js?v=20261206_qm_final"></script>
 </body>
 </html>
