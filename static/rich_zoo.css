@@ -1,0 +1,1489 @@
+/* ==========================================================================
+   [놀이터] 부자 동물원: 주식 & 부동산 대모험 (파스텔 동화풍 24칸 말판 UI)
+   ========================================================================== */
+
+#paneRichZoo {
+  padding: 12px 16px 56px;
+}
+
+.rz-world {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 20px;
+  border-radius: 28px;
+  background: linear-gradient(155deg, #fefce8 0%, #ecfdf5 45%, #eff6ff 100%);
+  border: 3px solid #bfdbfe;
+  box-shadow: 0 18px 46px rgba(15, 23, 42, 0.24);
+  color: #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.rz-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid #fde68a;
+}
+
+.rz-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rz-brand-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fde68a, #bae6fd);
+  border: 2px solid #fbbf24;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+}
+
+.rz-brand-title {
+  margin: 0;
+  font-size: 1.28rem;
+  font-weight: 800;
+  color: #1e3a8a;
+}
+
+.rz-brand-sub {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.rz-auth-pill.ok {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  border: 1.5px solid #6ee7b7;
+  color: #065f46;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.rz-auth-login-btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 2px solid #60a5fa;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* 메인 2열 레이아웃: 좌측 7x7 말판 + 우측 자산 현황판 */
+.rz-main-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 0.95fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.rz-board-wrap {
+  padding: 12px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 2.5px solid #93c5fd;
+  box-shadow: 0 10px 26px rgba(59, 130, 246, 0.1);
+}
+
+.rz-board-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(7, minmax(84px, 1fr));
+  gap: 7px;
+}
+
+/* 개별 보드 칸 */
+.rz-tile {
+  position: relative;
+  border-radius: 14px;
+  padding: 6px 5px;
+  background: #ffffff;
+  border: 2px solid #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.05);
+  overflow: hidden;
+}
+
+.rz-tile.type-corner {
+  background: linear-gradient(160deg, #fef3c7 0%, #fde68a 100%);
+  border-color: #f59e0b;
+}
+
+.rz-tile.type-corner.sub-start {
+  background: linear-gradient(160deg, #dcfce7 0%, #bbf7d0 100%);
+  border-color: #22c55e;
+}
+
+.rz-tile.type-corner.sub-island {
+  background: linear-gradient(160deg, #e0f2fe 0%, #bae6fd 100%);
+  border-color: #38bdf8;
+}
+
+.rz-tile.type-corner.sub-quiz {
+  background: linear-gradient(160deg, #ede9fe 0%, #ddd6fe 100%);
+  border-color: #8b5cf6;
+}
+
+.rz-tile.type-estate {
+  background: linear-gradient(180deg, #fff7ed 0%, #ffffff 65%);
+  border-color: #fdba74;
+}
+
+.rz-tile.type-stock {
+  background: linear-gradient(180deg, #eff6ff 0%, #ffffff 65%);
+  border-color: #93c5fd;
+}
+
+.rz-tile.type-chance {
+  background: linear-gradient(180deg, #fefce8 0%, #ffffff 65%);
+  border-color: #fde047;
+}
+
+.rz-tile.type-tax {
+  background: linear-gradient(180deg, #fff1f2 0%, #ffffff 65%);
+  border-color: #fda4af;
+}
+
+.rz-tile-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.rz-tile-idx {
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.rz-tile-icon {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.rz-tile-name {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+  word-break: keep-all;
+}
+
+.rz-tile-price {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.rz-tile-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.rz-token {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1.5px solid #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.16);
+}
+
+.rz-token.token-fox { border-color: #f97316; background: #ffedd5; }
+.rz-token.token-bear { border-color: #eab308; background: #fef9c3; }
+.rz-token.token-rabbit { border-color: #ec4899; background: #fce7f3; }
+.rz-token.token-penguin { border-color: #0ea5e9; background: #e0f2fe; }
+
+/* 중앙 5x5 광장 */
+.rz-center-plaza {
+  grid-column: 2 / 7;
+  grid-row: 2 / 7;
+  border-radius: 20px;
+  padding: 20px 18px;
+  background: linear-gradient(150deg, #fefce8 0%, #f0fdf4 55%, #eff6ff 100%);
+  border: 2px dashed #93c5fd;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.rz-plaza-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.rz-plaza-title {
+  margin: 0;
+  font-size: 1.38rem;
+  font-weight: 800;
+  color: #14532d;
+}
+
+.rz-plaza-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.rz-plaza-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.rz-leg {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  border: 1px solid transparent;
+}
+
+.rz-leg.estate { background: #ffedd5; border-color: #fdba74; color: #9a3412; }
+.rz-leg.stock { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+.rz-leg.chance { background: #fef9c3; border-color: #fde047; color: #854d0e; }
+.rz-leg.tax { background: #ffe4e6; border-color: #fda4af; color: #9f1239; }
+
+.rz-dice-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 2px solid #86efac;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #166534;
+  box-shadow: 0 6px 14px rgba(34, 197, 94, 0.14);
+}
+
+.rz-dice-box {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+/* 우측 자산 현황판 */
+.rz-side-panel {
+  padding: 18px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid #cbd5e1;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rz-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rz-side-head h3 {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.rz-side-head span {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #0284c7;
+  background: #e0f2fe;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.rz-players-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rz-player-card {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #f8fafc;
+  border: 2px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rz-player-card.is-me {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+}
+
+.rz-player-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rz-player-identity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.rz-player-token {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  border: 2px solid #cbd5e1;
+}
+
+.rz-player-token.token-fox { background: #ffedd5; border-color: #fdba74; }
+.rz-player-token.token-bear { background: #fef9c3; border-color: #fde047; }
+.rz-player-token.token-rabbit { background: #fce7f3; border-color: #f9a8d4; }
+.rz-player-token.token-penguin { background: #e0f2fe; border-color: #7dd3fc; }
+
+.rz-player-identity strong {
+  display: block;
+  font-size: 0.92rem;
+  color: #0f172a;
+}
+
+.rz-player-role {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.rz-player-total {
+  text-align: right;
+}
+
+.rz-player-total small {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.rz-player-total strong {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #15803d;
+}
+
+.rz-player-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rz-player-metrics > div {
+  padding: 6px 6px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  text-align: center;
+}
+
+.rz-player-metrics span {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.rz-player-metrics strong {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+@media (max-width: 1080px) {
+  .rz-main-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .rz-world {
+    padding: 12px 10px 18px;
+  }
+  .rz-board-grid {
+    grid-template-rows: repeat(7, minmax(66px, 1fr));
+    gap: 4px;
+  }
+  .rz-tile {
+    padding: 4px 2px;
+    border-radius: 10px;
+  }
+  .rz-tile-name {
+    font-size: 0.58rem;
+  }
+  .rz-tile-price {
+    display: none;
+  }
+  .rz-center-plaza {
+    padding: 10px 8px;
+  }
+  .rz-plaza-title {
+    font-size: 1rem;
+  }
+  .rz-plaza-desc {
+    font-size: 0.72rem;
+  }
+}
+
+/* === 주사위 굴리기 · 말 통통 이동 · 턴 하이라이트 · 중계 로그 스타일 === */
+@keyframes rzDiceRoll {
+  0% { transform: rotate(-6deg) scale(1); }
+  50% { transform: rotate(6deg) scale(1.08); }
+  100% { transform: rotate(-6deg) scale(1); }
+}
+
+@keyframes rzTokenHop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-7px) scale(1.18); }
+}
+
+.rz-token.is-hopping {
+  animation: rzTokenHop 0.21s ease-in-out infinite;
+  z-index: 3;
+  box-shadow: 0 4px 10px rgba(245, 158, 11, 0.45);
+}
+
+.rz-round-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fef9c3;
+  border: 1.5px solid #fde047;
+  color: #854d0e;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.rz-reset-btn {
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rz-dice-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 2px solid #bfdbfe;
+  box-shadow: 0 6px 14px rgba(59, 130, 246, 0.12);
+}
+
+.rz-dice-pair.is-rolling .rz-die-cube {
+  animation: rzDiceRoll 0.14s ease-in-out infinite;
+}
+
+.rz-die-cube {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 52px;
+  border-radius: 12px;
+  background: #fefce8;
+  border: 2px solid #fbbf24;
+  font-size: 1.65rem;
+  line-height: 1;
+}
+
+.rz-die-cube span {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #92400e;
+  margin-top: 2px;
+}
+
+.rz-dice-plus {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.rz-dice-sum {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #1e3a8a;
+  margin-left: 2px;
+}
+
+.rz-roll-btn {
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 16px;
+  border: 2px solid #16a34a;
+  background: linear-gradient(135deg, #22c55e, #10b981);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.28);
+  transition: transform 0.12s ease;
+}
+
+.rz-roll-btn:hover:not(:disabled) {
+  transform: scale(1.03);
+}
+
+.rz-roll-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.rz-notice-box {
+  width: 100%;
+  max-width: 340px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid #cbd5e1;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #1e293b;
+  line-height: 1.4;
+}
+
+.rz-player-card.is-active-turn {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+}
+
+.rz-log-card {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+}
+
+.rz-log-card h4 {
+  margin: 0 0 8px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.rz-log-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 160px;
+  overflow-y: auto;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #475569;
+  line-height: 1.4;
+}
+
+/* === 부동산 소유 깃발 · 3단계 건물 · 매수/업그레이드/인수 모달 스타일 === */
+.rz-owner-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  border: 1.5px solid transparent;
+}
+
+.rz-owner-flag.flag-fox {
+  background: #ffedd5;
+  border-color: #f97316;
+  color: #9a3412;
+}
+
+.rz-owner-flag.flag-bear {
+  background: #fef9c3;
+  border-color: #eab308;
+  color: #854d0e;
+}
+
+.rz-owner-flag.flag-rabbit {
+  background: #fce7f3;
+  border-color: #ec4899;
+  color: #9d174d;
+}
+
+.rz-owner-flag.flag-penguin {
+  background: #e0f2fe;
+  border-color: #0ea5e9;
+  color: #075985;
+}
+
+.rz-tile.owned-flag-fox { border-color: #f97316; background: #fff7ed; }
+.rz-tile.owned-flag-bear { border-color: #eab308; background: #fefce8; }
+.rz-tile.owned-flag-rabbit { border-color: #ec4899; background: #fdf2f8; }
+.rz-tile.owned-flag-penguin { border-color: #0ea5e9; background: #f0f9ff; }
+
+.rz-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.rz-modal-card {
+  width: 100%;
+  max-width: 420px;
+  border-radius: 26px;
+  padding: 22px 20px 18px;
+  background: linear-gradient(180deg, #fefce8 0%, #ffffff 50%, #ecfdf5 100%);
+  border: 3px solid #fbbf24;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.rz-modal-card.tone-takeover {
+  background: linear-gradient(180deg, #fff1f2 0%, #ffffff 50%, #fff7ed 100%);
+  border-color: #fb7185;
+}
+
+.rz-modal-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.rz-modal-icon {
+  font-size: 2.8rem;
+  line-height: 1;
+}
+
+.rz-modal-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.rz-modal-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.rz-modal-price-box {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: #334155;
+}
+
+.rz-modal-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.rz-btn-pass,
+.rz-btn-confirm,
+.rz-btn-takeover {
+  min-height: 46px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rz-btn-pass {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+.rz-btn-confirm {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  border-color: #16a34a;
+  color: #ffffff;
+}
+
+.rz-btn-takeover {
+  background: linear-gradient(135deg, #f97316, #ef4444);
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+.rz-btn-confirm:disabled,
+.rz-btn-takeover:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+/* === 말판 중앙 하단 미니 증권거래소 스타일 === */
+.rz-mini-exchange {
+  width: 100%;
+  padding: 10px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1.5px solid #93c5fd;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rz-mini-ex-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #1e3a8a;
+}
+
+.rz-mini-ex-head small {
+  font-size: 0.7rem;
+  color: #0284c7;
+}
+
+.rz-mini-ex-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rz-mini-stock-item {
+  padding: 7px 8px;
+  border-radius: 11px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
+.rz-mini-stock-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.rz-mini-stock-top em.up {
+  font-style: normal;
+  color: #dc2626;
+  font-size: 0.66rem;
+}
+
+.rz-mini-stock-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.rz-mini-stock-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.rz-mini-stock-btns button {
+  min-height: 26px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  color: #0f172a;
+}
+
+.rz-mini-stock-btns button:first-child:not(:disabled) {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.rz-mini-stock-btns button:last-child:not(:disabled) {
+  background: #ffe4e6;
+  border-color: #fda4af;
+  color: #9f1239;
+}
+
+.rz-mini-stock-btns button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .rz-mini-ex-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* === 20종 사회·수학 융합 퀴즈 모달 & 선생님 해설 & 순간이동 티켓 스타일 === */
+.rz-teleport-btn {
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 16px;
+  border: 2px solid #6366f1;
+  background: linear-gradient(135deg, #818cf8, #6366f1);
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.25);
+}
+
+.rz-teleport-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rz-quiz-modal {
+  max-width: 480px;
+}
+
+.rz-quiz-choices {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rz-quiz-choice-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 13px;
+  border-radius: 13px;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 0.9rem;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rz-quiz-choice-btn:hover:not(:disabled) {
+  border-color: #60a5fa;
+  background: #eff6ff;
+}
+
+.rz-quiz-choice-btn.is-correct {
+  background: #dcfce7;
+  border-color: #22c55e;
+  color: #166534;
+}
+
+.rz-quiz-choice-btn.is-wrong {
+  background: #ffe4e6;
+  border-color: #fb7185;
+  color: #9f1239;
+}
+
+.rz-choice-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rz-teacher-explain {
+  width: 100%;
+  text-align: left;
+  padding: 11px 13px;
+  border-radius: 14px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.rz-teacher-explain.ok {
+  background: #ecfdf5;
+  border: 1.5px solid #6ee7b7;
+  color: #065f46;
+}
+
+.rz-teacher-explain.no {
+  background: #fff7ed;
+  border: 1.5px solid #fdba74;
+  color: #9a3412;
+}
+
+.rz-teacher-explain p {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+
+.rz-quiz-rewards {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.rz-btn-teleport {
+  min-height: 46px;
+  border-radius: 14px;
+  border: 2px solid #4f46e5;
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rz-tp-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.rz-tp-tile-btn {
+  padding: 7px 5px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.72rem;
+  color: #0f172a;
+}
+
+.rz-tp-tile-btn:hover {
+  border-color: #6366f1;
+  background: #eef2ff;
+}
+
+.rz-tp-tile-btn span {
+  font-size: 1.1rem;
+}
+
+/* === 우측 상단 BGM / 효과음 분리형 토글 버튼 스타일 === */
+.rz-sound-btn {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rz-sound-btn.is-on {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+/* === 부자 동물원 모드 선택 로비 & 2~5인 실시간 모둠 대기실 스타일 === */
+.rz-token.token-tiger { border-color: #8b5cf6; background: #ede9fe; }
+.rz-player-token.token-tiger { background: #ede9fe; border-color: #a78bfa; }
+.rz-owner-flag.flag-tiger { background: #ede9fe; border-color: #8b5cf6; color: #5b21b6; }
+.rz-tile.owned-flag-tiger { border-color: #8b5cf6; background: #f5f3ff; }
+
+.rz-lobby-hero {
+  text-align: center;
+  padding: 24px 18px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid #bae6fd;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.rz-lobby-tokens {
+  font-size: 2.2rem;
+  letter-spacing: 6px;
+}
+
+.rz-lobby-hero h3 {
+  margin: 0;
+  font-size: 1.42rem;
+  font-weight: 800;
+  color: #14532d;
+}
+
+.rz-lobby-hero p {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.rz-lobby-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.rz-lobby-card {
+  text-align: left;
+  padding: 22px 20px;
+  border-radius: 22px;
+  border: 3px solid transparent;
+  background: #ffffff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  transition: transform 0.15s ease;
+}
+
+.rz-lobby-card:hover {
+  transform: translateY(-3px);
+}
+
+.rz-lobby-card.solo {
+  background: linear-gradient(165deg, #fefce8 0%, #ffffff 65%);
+  border-color: #fbbf24;
+}
+
+.rz-lobby-card.group {
+  background: linear-gradient(165deg, #eff6ff 0%, #ffffff 65%);
+  border-color: #60a5fa;
+}
+
+.rz-lobby-icon { font-size: 2.3rem; line-height: 1; }
+.rz-lobby-tag {
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.06);
+  color: #334155;
+}
+.rz-lobby-card h4 { margin: 0; font-size: 1.18rem; font-weight: 800; color: #0f172a; }
+.rz-lobby-card p { margin: 0; font-size: 0.86rem; font-weight: 600; color: #475569; line-height: 1.45; }
+.rz-lobby-cta { margin-top: auto; font-size: 0.92rem; font-weight: 800; color: #16a34a; }
+.rz-lobby-card.group .rz-lobby-cta { color: #2563eb; }
+
+.rz-grp-wait-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 16px;
+}
+
+.rz-grp-qr-box {
+  padding: 20px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 2px solid #93c5fd;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.rz-grp-qr-box h3 { margin: 0; font-size: 1.05rem; color: #0f172a; }
+.rz-qr-img { width: 196px; height: 196px; border-radius: 12px; border: 2px dashed #60a5fa; padding: 6px; background: #fff; }
+.rz-invite-inp { width: 100%; min-height: 36px; padding: 0 10px; border-radius: 10px; border: 1.5px solid #cbd5e1; font-size: 0.76rem; color: #475569; }
+.rz-copy-btn { width: 100%; min-height: 40px; border-radius: 12px; border: 2px solid #3b82f6; background: #eff6ff; color: #1d4ed8; font-size: 0.86rem; font-weight: 800; cursor: pointer; }
+.rz-code-inp { flex: 1; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 2px solid #cbd5e1; font-size: 0.96rem; font-weight: 800; text-transform: uppercase; }
+
+.rz-grp-member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  font-size: 0.86rem;
+}
+
+.rz-ready-tag {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.rz-ready-tag.ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.rz-token-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rz-token-pick-btn {
+  padding: 12px 8px;
+  border-radius: 14px;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: #0f172a;
+}
+
+.rz-token-pick-btn.is-mine {
+  background: #ecfdf5;
+  border-color: #22c55e;
+}
+
+.rz-token-pick-btn.is-taken {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rz-err-banner {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #ffe4e6;
+  border: 1.5px solid #fb7185;
+  color: #9f1239;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.rz-info-banner {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fef9c3;
+  border: 1.5px solid #fde047;
+  color: #854d0e;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+@media (max-width: 820px) {
+  .rz-lobby-grid,
+  .rz-grp-wait-grid {
+    grid-template-columns: 1fr;
+  }
+  .rz-token-pick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* === 15턴·파산 최종 결산 막대그래프 애니메이션 & 투자 스타일 성적표 === */
+.rz-final-card {
+  max-width: 580px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #fefce8 0%, #ffffff 42%, #ecfdf5 100%);
+  border-color: #facc15;
+}
+
+.rz-bar-legend {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #475569;
+}
+
+.rz-bar-legend .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 4px;
+}
+
+.rz-bar-legend .dot.cash,
+.rz-bar-seg.cash { background: #fbbf24; }
+.rz-bar-legend .dot.estate,
+.rz-bar-seg.estate { background: #34d399; }
+.rz-bar-legend .dot.stock,
+.rz-bar-seg.stock { background: #60a5fa; }
+
+.rz-final-bars {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.rz-final-rank-row {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rz-final-rank-row.is-me {
+  background: #ecfdf5;
+  border-color: #4ade80;
+}
+
+.rz-final-rank-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.88rem;
+  color: #0f172a;
+}
+
+.rz-stacked-bar {
+  width: 100%;
+  height: 16px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+  display: flex;
+}
+
+.rz-bar-seg {
+  height: 100%;
+  transition: width 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rz-final-rank-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.rz-style-report {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: #f0f9ff;
+  border: 2px solid #7dd3fc;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rz-style-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rz-style-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 2px solid #bae6fd;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  flex-shrink: 0;
+}
+
+.rz-style-head small {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #0284c7;
+}
+
+.rz-style-head h4 {
+  margin: 2px 0 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.rz-style-report p {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #334155;
+  line-height: 1.45;
+}
+
+.rz-style-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: #475569;
+}
+
+.rz-style-stats strong {
+  color: #0f172a;
+}
+
+/* === 5인 기준 말판 토큰 겹침 방지 오프셋 & 호랑이(황금주황) 상징 색상 보강 === */
+.rz-token.token-fox { border-color: #f43f5e; background: #ffe4e6; }
+.rz-player-token.token-fox { background: #ffe4e6; border-color: #fb7185; }
+.rz-owner-flag.flag-fox { background: #ffe4e6; border-color: #f43f5e; color: #9f1239; }
+.rz-tile.owned-flag-fox { border-color: #f43f5e; background: #fff1f2; }
+
+.rz-token.token-bear { border-color: #92400e; background: #fef3c7; }
+.rz-player-token.token-bear { background: #fef3c7; border-color: #b45309; }
+.rz-owner-flag.flag-bear { background: #fef3c7; border-color: #92400e; color: #78350f; }
+.rz-tile.owned-flag-bear { border-color: #92400e; background: #fefce8; }
+
+.rz-token.token-tiger {
+  border-color: #d97706;
+  background: linear-gradient(135deg, #fde047, #fb923c);
+}
+.rz-player-token.token-tiger {
+  background: linear-gradient(135deg, #fef08a, #fdba74);
+  border-color: #d97706;
+}
+.rz-owner-flag.flag-tiger {
+  background: linear-gradient(135deg, #fef08a, #fed7aa);
+  border-color: #d97706;
+  color: #9a3412;
+}
+.rz-tile.owned-flag-tiger {
+  border-color: #f59e0b;
+  background: linear-gradient(180deg, #fffbeb 0%, #ffedd5 100%);
+}
+
+/* 5개 말 동시 정차 시 겹침 방지 오프셋 레이아웃 */
+.rz-tile-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px 3px;
+  max-width: 68px;
+  margin-top: 2px;
+}
+
+.rz-token {
+  width: 18px;
+  height: 18px;
+  font-size: 0.72rem;
+  flex-shrink: 0;
+}
+
+.rz-token:nth-child(1) { transform: translate(0, 0); }
+.rz-token:nth-child(2) { transform: translate(1px, -1px); }
+.rz-token:nth-child(3) { transform: translate(-1px, 0); }
+.rz-token:nth-child(4) { transform: translate(1px, 1px); }
+.rz-token:nth-child(5) { transform: translate(-1px, 1px); }
+
+@media (max-width: 640px) {
+  .rz-token {
+    width: 14px;
+    height: 14px;
+    font-size: 0.58rem;
+  }
+  .rz-tile-tokens {
+    max-width: 48px;
+    gap: 1px;
+  }
+}

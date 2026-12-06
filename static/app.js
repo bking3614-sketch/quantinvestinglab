@@ -151,6 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tabBtnChartGame: document.getElementById('tabBtnChartGame'),
     tabBtnSimTrading: document.getElementById('tabBtnSimTrading'),
     tabBtnZooStock: document.getElementById('tabBtnZooStock'),
+    tabBtnRichZoo: document.getElementById('tabBtnRichZoo'),
     tabBtnEduElementary: document.getElementById('tabBtnEduElementary'),
     tabBtnEduMiddle: document.getElementById('tabBtnEduMiddle'),
     tabBtnChecklist: document.getElementById('tabBtnChecklist'),
@@ -165,6 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
     paneChartGame: document.getElementById('paneChartGame'),
     paneSimTrading: document.getElementById('paneSimTrading'),
     paneZooStock: document.getElementById('paneZooStock'),
+    paneRichZoo: document.getElementById('paneRichZoo'),
     paneEduElementary: document.getElementById('paneQuantEduElem'),
     paneEduMiddle: document.getElementById('paneQuantEduMiddle'),
     paneChecklist: document.getElementById('paneChecklist'),
@@ -1858,6 +1860,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (el.tabBtnChartGame) el.tabBtnChartGame.classList.toggle('active', tab === 'chartgame');
       if (el.tabBtnSimTrading) el.tabBtnSimTrading.classList.toggle('active', tab === 'simtrading');
       if (el.tabBtnZooStock) el.tabBtnZooStock.classList.toggle('active', tab === 'zoostock');
+      if (el.tabBtnRichZoo) el.tabBtnRichZoo.classList.toggle('active', tab === 'richzoo');
       if (el.tabBtnEduElementary) el.tabBtnEduElementary.classList.toggle('active', tab === 'eduelementary');
       if (el.tabBtnEduMiddle) el.tabBtnEduMiddle.classList.toggle('active', tab === 'edumiddle');
       if (el.tabBtnChecklist) el.tabBtnChecklist.classList.toggle('active', tab === 'checklist');
@@ -1892,6 +1895,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (el.paneChartGame) el.paneChartGame.style.display = tab === 'chartgame' ? 'block' : 'none';
       if (el.paneSimTrading) el.paneSimTrading.style.display = tab === 'simtrading' ? 'block' : 'none';
       if (el.paneZooStock) el.paneZooStock.style.display = tab === 'zoostock' ? 'block' : 'none';
+      if (el.paneRichZoo) el.paneRichZoo.style.display = tab === 'richzoo' ? 'block' : 'none';
       if (el.paneEduElementary) el.paneEduElementary.style.display = tab === 'eduelementary' ? 'block' : 'none';
       if (el.paneEduMiddle) el.paneEduMiddle.style.display = tab === 'edumiddle' ? 'block' : 'none';
       if (el.paneChecklist) el.paneChecklist.style.display = tab === 'checklist' ? 'block' : 'none';
@@ -1928,6 +1932,10 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       } else if (tab === 'zoostock') {
         if (typeof window.initZooStockIfNeeded === 'function') {
           window.initZooStockIfNeeded();
+        }
+      } else if (tab === 'richzoo') {
+        if (typeof window.initRichZooIfNeeded === 'function') {
+          window.initRichZooIfNeeded();
         }
       } else if (tab === 'checklist') {
         initChecklistIfNeeded();
@@ -1979,6 +1987,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     if (el.tabBtnChartGame) el.tabBtnChartGame.addEventListener('click', () => activateTab('chartgame'));
     if (el.tabBtnSimTrading) el.tabBtnSimTrading.addEventListener('click', () => activateTab('simtrading'));
     if (el.tabBtnZooStock) el.tabBtnZooStock.addEventListener('click', () => activateTab('zoostock'));
+    if (el.tabBtnRichZoo) el.tabBtnRichZoo.addEventListener('click', () => activateTab('richzoo'));
     if (el.tabBtnEduElementary) el.tabBtnEduElementary.addEventListener('click', () => activateTab('eduelementary'));
     if (el.tabBtnEduMiddle) el.tabBtnEduMiddle.addEventListener('click', () => activateTab('edumiddle'));
     if (el.tabBtnChecklist) el.tabBtnChecklist.addEventListener('click', () => activateTab('checklist'));
@@ -2010,6 +2019,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
           chartgame: 'tabBtnChartGame',
           simtrading: 'tabBtnSimTrading',
           zoostock: 'tabBtnZooStock',
+          richzoo: 'tabBtnRichZoo',
           eduelementary: 'tabBtnEduElementary',
           edumiddle: 'tabBtnEduMiddle',
           seasonality: 'tabBtnSeasonality',
@@ -4768,7 +4778,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (seasonalityAccBtn) seasonalityAccBtn.setAttribute("aria-expanded", "true");
     }
 
-    const isPlaygroundSub = ["tabBtnChartGame", "tabBtnSimTrading", "tabBtnZooStock"].includes(activeTabId);
+    const isPlaygroundSub = ["tabBtnChartGame", "tabBtnSimTrading", "tabBtnZooStock", "tabBtnRichZoo"].includes(activeTabId);
     if (playgroundAccBtn) {
       playgroundAccBtn.classList.toggle("active", isPlaygroundSub);
     }
@@ -4850,6 +4860,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "tabBtnChartGame",
     "tabBtnSimTrading",
     "tabBtnZooStock",
+    "tabBtnRichZoo",
     "tabBtnSeasonality",
     "tabBtnPermanent",
     "tabBtnAllWeather",

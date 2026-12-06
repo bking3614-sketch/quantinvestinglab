@@ -1,4 +1,4 @@
-const CACHE_NAME = "smart-assistant-v2-20261206_zoo_math_unit";
+const CACHE_NAME = "smart-assistant-v2-20261206_rich_zoo_tiger";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();

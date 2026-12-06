@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-06 12:20:53",
+  "updated_at": "2026-12-06 12:54:57",
   "return_formula": "(month_close - month_open) / month_open * 100 (excluding incomplete current month)",
   "kospi_changes": [],
   "us_sp500_stats": {
