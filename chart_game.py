@@ -26,6 +26,7 @@ from typing import Dict, List, Any, Optional, Tuple
 
 import numpy as np
 import pandas as pd
+import requests
 import yfinance as yf
 from flask import Blueprint, jsonify, request
 
@@ -625,7 +626,7 @@ def _get_dart_corp_code(stock_code: str, dart_api_key: str) -> Optional[str]:
         return None
 
 
-def _fetch_opendart_quarterly(stock_code: str, target_date_str: str, dart_api_key: str) -> Optional[List[Dict[str, Any]]]:
+def _fetch_opendart_quarterly(stock_code: str, target_date_str: str, dart_api_key: str, limit: int = 4) -> Optional[List[Dict[str, Any]]]:
     """
     OpenDART 단일회사 전체 재무제표 API(fnlttSinglAcntAll.json)를 호출해
     공시 접수일(rcept_dt <= target_date) 이전의 최근 4개 분기 실적 추출
@@ -1332,7 +1333,7 @@ def get_chart_financials():
     quarters: List[Dict[str, Any]] = []
     val_info: Dict[str, Any] = {}
     source = "Yahoo Finance Financials"
-    dart_required = False
+    dart_required = bool(is_kr and not dart_api_key)
 
     # 1) 병렬 고속 수집 (Vercel 10초 제한 내 응답 보장: 6.5초 타임아웃)
     from concurrent.futures import ThreadPoolExecutor

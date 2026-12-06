@@ -21,7 +21,7 @@
       "dest": "/static/index.html"
     },
     {
-      "src": "^/(style\\.css|app\\.js|auth\\.js|ai_chat\\.css|ai_chat\\.js|chart_game\\.css|chart_game\\.js|custom_quant\\.css|custom_quant\\.js|manifest\\.json|sw\\.js|icon-192\\.png|icon-512\\.png)$",
+      "src": "^/(style\\.css|app\\.js|auth\\.js|ai_chat\\.css|ai_chat\\.js|chart_game\\.css|chart_game\\.js|custom_quant\\.css|custom_quant\\.js|screener\\.js|larry_williams\\.css|larry_williams\\.js|seasonal_picks\\.js|sim_trading\\.js|i18n\\.js|quant_edu\\.css|quant_edu\\.js|zoo_stock\\.css|zoo_stock\\.js|rich_zoo\\.css|rich_zoo\\.js|quant_marble\\.css|quant_marble\\.js|manifest\\.json|sw\\.js|icon-192\\.png|icon-512\\.png)$",
       "dest": "/static/$1"
     },
     {

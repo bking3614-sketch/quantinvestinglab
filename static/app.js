@@ -145,6 +145,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tabBtnAllWeather: document.getElementById('tabBtnAllWeather'),
     tabBtnDynamic: document.getElementById('tabBtnDynamic'),
     tabBtnCustomQuant: document.getElementById('tabBtnCustomQuant'),
+    tabBtnScreener: document.getElementById('tabBtnScreener'),
     tabBtnSeasonalPicks: document.getElementById('tabBtnSeasonalPicks'),
     tabBtnStockSeasonality: document.getElementById('tabBtnStockSeasonality'),
     tabBtnLarryWilliams: document.getElementById('tabBtnLarryWilliams'),
@@ -160,6 +161,7 @@ document.addEventListener('DOMContentLoaded', () => {
     paneAllWeather: document.getElementById('paneAllWeather'),
     paneDynamic: document.getElementById('paneDynamic'),
     paneCustomQuant: document.getElementById('paneCustomQuant'),
+    paneScreener: document.getElementById('paneScreener'),
     paneSeasonalPicks: document.getElementById('paneSeasonalPicks'),
     paneStockSeasonality: document.getElementById('paneStockSeasonality'),
     paneLarryWilliams: document.getElementById('tab-larry-williams'),
@@ -1150,7 +1152,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       rebal_months: state.rebal_months,
       start_date: el.startDate.value || state.start_date,
       end_date: el.endDate.value || state.end_date,
-      fee_rate: parseFloat(el.feeRate.value) || 0.1
+      fee_rate: Number.isFinite(parseFloat(el.feeRate.value)) ? parseFloat(el.feeRate.value) : 0.1
     };
 
     try {
@@ -1854,6 +1856,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       el.tabBtnAllWeather.classList.toggle('active', tab === 'allweather');
       if (el.tabBtnDynamic) el.tabBtnDynamic.classList.toggle('active', tab === 'dynamic');
       if (el.tabBtnCustomQuant) el.tabBtnCustomQuant.classList.toggle('active', tab === 'customquant');
+      if (el.tabBtnScreener) el.tabBtnScreener.classList.toggle('active', tab === 'screener');
       if (el.tabBtnSeasonalPicks) el.tabBtnSeasonalPicks.classList.toggle('active', tab === 'seasonalpicks');
       if (el.tabBtnStockSeasonality) el.tabBtnStockSeasonality.classList.toggle('active', tab === 'stockseasonality');
       if (el.tabBtnLarryWilliams) el.tabBtnLarryWilliams.classList.toggle('active', tab === 'larry-williams');
@@ -1889,6 +1892,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       el.paneAllWeather.style.display = tab === 'allweather' ? 'block' : 'none';
       if (el.paneDynamic) el.paneDynamic.style.display = tab === 'dynamic' ? 'block' : 'none';
       if (el.paneCustomQuant) el.paneCustomQuant.style.display = tab === 'customquant' ? 'block' : 'none';
+      if (el.paneScreener) el.paneScreener.style.display = tab === 'screener' ? 'block' : 'none';
       if (el.paneSeasonalPicks) el.paneSeasonalPicks.style.display = tab === 'seasonalpicks' ? 'block' : 'none';
       if (el.paneStockSeasonality) el.paneStockSeasonality.style.display = tab === 'stockseasonality' ? 'block' : 'none';
       if (el.paneLarryWilliams) el.paneLarryWilliams.style.display = tab === 'larry-williams' ? 'block' : 'none';
@@ -1950,6 +1954,10 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         if (window.initStockSeasonalityIfNeeded) {
           window.initStockSeasonalityIfNeeded();
         }
+      } else if (tab === 'screener') {
+        if (window.initScreenerIfNeeded) {
+          window.initScreenerIfNeeded();
+        }
       } else if (tab === 'larry-williams') {
         if (typeof window.initLarryWilliamsTab === 'function') {
           window.initLarryWilliamsTab();
@@ -1981,6 +1989,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     el.tabBtnAllWeather.addEventListener('click', () => activateTab('allweather'));
     if (el.tabBtnDynamic) el.tabBtnDynamic.addEventListener('click', () => activateTab('dynamic'));
     if (el.tabBtnCustomQuant) el.tabBtnCustomQuant.addEventListener('click', () => activateTab('customquant'));
+    if (el.tabBtnScreener) el.tabBtnScreener.addEventListener('click', () => activateTab('screener'));
     if (el.tabBtnSeasonalPicks) el.tabBtnSeasonalPicks.addEventListener('click', () => activateTab('seasonalpicks'));
     if (el.tabBtnStockSeasonality) el.tabBtnStockSeasonality.addEventListener('click', () => activateTab('stockseasonality'));
     if (el.tabBtnLarryWilliams) el.tabBtnLarryWilliams.addEventListener('click', () => activateTab('larry-williams'));
@@ -2027,6 +2036,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
           allweather: 'tabBtnAllWeather',
           dynamic: 'tabBtnDynamic',
           customquant: 'tabBtnCustomQuant',
+          screener: 'tabBtnScreener',
           seasonalpicks: 'tabBtnSeasonalPicks',
           stockseasonality: 'tabBtnStockSeasonality',
           'larry-williams': 'tabBtnLarryWilliams',
@@ -2346,7 +2356,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       season_months: state.perm.season_months,
       start_date: el.permStartDate.value || state.perm.start_date,
       end_date: el.permEndDate.value || state.perm.end_date,
-      fee_rate: parseFloat(el.permFeeRate.value) || 0.1
+      fee_rate: Number.isFinite(parseFloat(el.permFeeRate.value)) ? parseFloat(el.permFeeRate.value) : 0.1
     };
 
     try {
@@ -2898,7 +2908,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       season_months: state.aw.season_months,
       start_date: el.awStartDate.value || state.aw.start_date,
       end_date: el.awEndDate.value || state.aw.end_date,
-      fee_rate: parseFloat(el.awFeeRate.value) || 0.1
+      fee_rate: Number.isFinite(parseFloat(el.awFeeRate.value)) ? parseFloat(el.awFeeRate.value) : 0.1
     };
 
     try {
@@ -3441,7 +3451,8 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     const monthlyAdd = el.dynMonthlyAdd ? parseFloat(el.dynMonthlyAdd.value) || 500000 : 500000;
     const startDate = el.dynStartDate ? el.dynStartDate.value : '1970-01-01';
     const endDate = el.dynEndDate ? el.dynEndDate.value : '';
-    const feeRate = el.dynFeeRate ? parseFloat(el.dynFeeRate.value) || 0.1 : 0.1;
+    const parsedFeeRate = el.dynFeeRate ? parseFloat(el.dynFeeRate.value) : 0.1;
+    const feeRate = Number.isFinite(parsedFeeRate) ? parsedFeeRate : 0.1;
 
     try {
       const res = await fetch('/api/dynamic_allocation', {
@@ -4790,6 +4801,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "tabBtnAllWeather",
       "tabBtnDynamic",
       "tabBtnCustomQuant",
+      "tabBtnScreener",
       "tabBtnLarryWilliams",
     ].includes(activeTabId);
 
@@ -4896,6 +4908,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "tabBtnAllWeather",
     "tabBtnDynamic",
     "tabBtnCustomQuant",
+    "tabBtnScreener",
     "tabBtnSeasonalPicks",
     "tabBtnStockSeasonality",
     "tabBtnLarryWilliams",

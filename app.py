@@ -1,22 +1,20 @@
 import datetime
+import json
+import math
 import os
 import re
 import threading
-import math
 import time
 import warnings
 import numpy as np
 import pandas as pd
-import re
 import requests
 import yfinance as yf
+from bs4 import BeautifulSoup
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 from naver_stock import fetch_all_stock_data, resolve_korean_ticker, search_korean_stocks, get_sim_chart_data
 from cache import load_or_fetch_stock
-from flask import request, jsonify
-from bs4 import BeautifulSoup
-import yfinance as yf
 
 
 # pykrx가 설치된 환경이면 우선 사용, 없으면 yfinance로 자동 전환
@@ -174,13 +172,19 @@ def _ensure_tickers_loaded(tickers: list[str]):
             auto_adjust=True,
             progress=False
         )
-        if isinstance(raw.columns, pd.MultiIndex):
+        if raw is None or raw.empty:
+            new_df = pd.DataFrame()
+        elif isinstance(raw.columns, pd.MultiIndex):
             if 'Close' in raw.columns.levels[0]:
                 new_df = raw['Close'].copy()
             else:
                 new_df = raw.xs('Close', axis=1, level=0).copy()
         else:
-            new_df = raw.copy()
+            if len(missing) == 1 and 'Close' in raw.columns:
+                new_df = raw[['Close']].copy()
+                new_df.columns = missing
+            else:
+                new_df = raw.copy()
 
         # 만약 단일 티커라 Series인 경우 DataFrame 변환
         if isinstance(new_df, pd.Series):
@@ -1595,31 +1599,64 @@ def _run_dynamic_allocation_backtest(
     # 전체 데이터셋 기준 월말 종가 시계열 (12개월 이전 룩백 보장)
     m_ends_all = _data.resample('ME').last()
 
+    def _has_valid_price(t, day_idx):
+        if t not in sub_df.columns or day_idx < 0 or day_idx >= n:
+            return False
+        v = sub_df[t].iloc[day_idx]
+        return bool(pd.notna(v) and np.isfinite(v) and v > 0)
+
     def r_k(t, idx, k):
-        return float(m_ends_all[t].iloc[idx] / m_ends_all[t].iloc[max(0, idx - k)] - 1.0)
+        if t not in m_ends_all.columns:
+            return -999.0
+        p0 = m_ends_all[t].iloc[idx]
+        pk = m_ends_all[t].iloc[max(0, idx - k)]
+        if pd.isna(p0) or pd.isna(pk) or p0 <= 0 or pk <= 0:
+            return -999.0
+        return float(p0 / pk - 1.0)
     
     def score_13612w(t, idx):
+        if t not in m_ends_all.columns:
+            return -999.0
         p0 = m_ends_all[t].iloc[idx]
+        p1 = m_ends_all[t].iloc[max(0, idx - 1)]
+        p3 = m_ends_all[t].iloc[max(0, idx - 3)]
+        p6 = m_ends_all[t].iloc[max(0, idx - 6)]
+        p12 = m_ends_all[t].iloc[max(0, idx - 12)]
+        if any(pd.isna(x) or x <= 0 for x in (p0, p1, p3, p6, p12)):
+            return -999.0
         return float(
-            12.0 * (p0 / m_ends_all[t].iloc[max(0, idx - 1)] - 1.0) +
-            4.0 * (p0 / m_ends_all[t].iloc[max(0, idx - 3)] - 1.0) +
-            2.0 * (p0 / m_ends_all[t].iloc[max(0, idx - 6)] - 1.0) +
-            1.0 * (p0 / m_ends_all[t].iloc[max(0, idx - 12)] - 1.0)
+            12.0 * (p0 / p1 - 1.0) +
+            4.0 * (p0 / p3 - 1.0) +
+            2.0 * (p0 / p6 - 1.0) +
+            1.0 * (p0 / p12 - 1.0)
         )
         
     def score_haa(t, idx):
+        if t not in m_ends_all.columns:
+            return -999.0
         p0 = m_ends_all[t].iloc[idx]
+        p1 = m_ends_all[t].iloc[max(0, idx - 1)]
+        p3 = m_ends_all[t].iloc[max(0, idx - 3)]
+        p6 = m_ends_all[t].iloc[max(0, idx - 6)]
+        p12 = m_ends_all[t].iloc[max(0, idx - 12)]
+        if any(pd.isna(x) or x <= 0 for x in (p0, p1, p3, p6, p12)):
+            return -999.0
         return float(
-            (p0 / m_ends_all[t].iloc[max(0, idx - 1)] - 1.0) +
-            (p0 / m_ends_all[t].iloc[max(0, idx - 3)] - 1.0) +
-            (p0 / m_ends_all[t].iloc[max(0, idx - 6)] - 1.0) +
-            (p0 / m_ends_all[t].iloc[max(0, idx - 12)] - 1.0)
+            (p0 / p1 - 1.0) +
+            (p0 / p3 - 1.0) +
+            (p0 / p6 - 1.0) +
+            (p0 / p12 - 1.0)
         ) / 4.0
 
     def sma_rel(t, idx, w=12):
+        if t not in m_ends_all.columns:
+            return -999.0
         p0 = m_ends_all[t].iloc[idx]
-        sma = float(m_ends_all[t].iloc[max(0, idx - w + 1) : idx + 1].mean())
-        return float(p0 / sma - 1.0) if sma > 0 else 0.0
+        sma_slice = m_ends_all[t].iloc[max(0, idx - w + 1) : idx + 1]
+        if pd.isna(p0) or p0 <= 0 or sma_slice.isna().any():
+            return -999.0
+        sma = float(sma_slice.mean())
+        return float(p0 / sma - 1.0) if sma > 0 else -999.0
 
     # 시뮬레이션 배열
     strat_val = np.zeros(n)
@@ -1706,10 +1743,13 @@ def _run_dynamic_allocation_backtest(
                         target_w = {"IEF": 1.0} if ief_s >= bil_s else {"BIL": 1.0}
 
                 elif strategy_id == "LAA":
-                    spy_curr = float(_data["SPY"].iloc[_data.index.get_loc(dates[i - 1])])
                     loc_d = _data.index.get_loc(dates[i - 1])
-                    spy_sma200 = float(_data["SPY"].iloc[max(0, loc_d - 200) : loc_d].mean())
-                    timing = "QQQ" if spy_curr > spy_sma200 else "SHY"
+                    spy_curr = float(_data["SPY"].iloc[loc_d])
+                    spy_sma200 = float(_data["SPY"].iloc[max(0, loc_d - 199) : loc_d + 1].mean())
+                    if spy_curr > spy_sma200:
+                        timing = "QQQ"
+                    else:
+                        timing = "SHY" if _has_valid_price("SHY", i - 1) else "BIL"
                     target_w = {"SPY": 0.25, "GLD": 0.25, "IEF": 0.25, timing: 0.25}
 
                 elif strategy_id == "RAA":
@@ -1745,10 +1785,11 @@ def _run_dynamic_allocation_backtest(
                     bil_12 = r_k("BIL", m_idx, 12)
                     efa_12 = r_k("EFA", m_idx, 12)
                     if spy_12 > bil_12:
-                        best = "SPY" if spy_12 >= efa_12 else "EFA"
+                        best = "EFA" if (efa_12 > spy_12 and _has_valid_price("EFA", i - 1)) else "SPY"
                         target_w = {best: 1.0}
                     else:
-                        target_w = {"AGG": 1.0}
+                        def_pick = "AGG" if _has_valid_price("AGG", i - 1) else "IEF"
+                        target_w = {def_pick: 1.0}
             else:
                 target_w = {"BIL": 1.0}
 
@@ -1775,7 +1816,14 @@ def _run_dynamic_allocation_backtest(
 
         # 일일 가격 변동 반영
         st_prev = curr_strat
-        port_r = sum(curr_weights.get(t, 0.0) * (sub_df[t].iloc[i] / sub_df[t].iloc[i - 1] - 1.0) for t in curr_weights)
+        port_r = 0.0
+        for t, w in curr_weights.items():
+            if w <= 0 or t not in sub_df.columns:
+                continue
+            p_curr = sub_df[t].iloc[i]
+            p_prev = sub_df[t].iloc[i - 1]
+            if pd.notna(p_curr) and pd.notna(p_prev) and p_prev > 0:
+                port_r += w * (float(p_curr) / float(p_prev) - 1.0)
         curr_strat *= (1.0 + port_r)
         strat_val[i] = curr_strat
         strat_daily_r[i] = (curr_strat / st_prev - 1.0) if st_prev > 0 else 0.0
@@ -2205,12 +2253,18 @@ def _run_seasonality_backtest(
     chart_bh_dd = [round(float(bh_dd[idx]), 2) for idx in chart_indices]
     chart_is_bull = [bool(is_bull_arr[idx]) for idx in chart_indices]
 
-    # 1월~12월 계절성 통계
+    # 1월~12월 계절성 통계 (연도 경계를 넘는 pct_change 왜곡 방지를 위해 전체 일별 수익률을 먼저 계산)
+    sub_rets = sub_df[tickers].pct_change()
     sub_df['Month'] = sub_df.index.month
     monthly_stats = []
     for m in range(1, 13):
-        m_rows = sub_df[sub_df['Month'] == m]
-        m_rets = [(m_rows[t].pct_change().fillna(0).mean() * 21) * 100.0 for t in tickers]
+        m_mask = sub_df['Month'] == m
+        m_rets = [
+            (float(sub_rets.loc[m_mask, t].dropna().mean() or 0.0) * 21.0) * 100.0
+            if m_mask.any() and not sub_rets.loc[m_mask, t].dropna().empty
+            else 0.0
+            for t in tickers
+        ]
         m_r1 = m_rets[0]
         m_r2 = m_rets[1] if k > 1 else 0.0
         port_m_ret = sum(weights[j] * m_rets[j] for j in range(k))
@@ -4708,8 +4762,24 @@ def api_screener_run():
             continue
 
         df_c = ohlcv_map[tk]
-        vcp = _scr_compute_vcp(df_c) if (need_vcp or len(scan_pool) <= 60) else _scr_compute_vcp(df_c)
-        cup = _scr_compute_cup_handle(df_c) if (need_cup or len(scan_pool) <= 60) else _scr_compute_cup_handle(df_c)
+        if need_vcp or len(scan_pool) <= 60:
+            vcp = _scr_compute_vcp(df_c)
+        else:
+            vcp = {
+                "vcp_score": None,
+                "contractions": None,
+                "last_contraction_pct": None,
+                "pivot_gap_pct": None,
+                "vcp_taper": False,
+                "vol_contraction_ratio": None,
+                "volume_contraction_ratio": None,
+                "range_contraction_ratio": None,
+                "consec_contraction_days": None,
+            }
+        if need_cup or len(scan_pool) <= 60:
+            cup = _scr_compute_cup_handle(df_c)
+        else:
+            cup = {"cup_recovery": None, "cup_depth": None, "handle_depth": None}
 
         if need_vcp:
             if not _check_min(vcp["vcp_score"], "vcp_score_min"):
@@ -5287,9 +5357,10 @@ def _fetch_monthly_ohlc_and_quote(ticker: str, fallback_name: str, market: str):
                 quote["ticker"] = nv_quote["ticker"]
 
     # 4) 로컬 data_cache.csv 폴백 (SPY, QQQ, SOXL, TQQQ 등)
-    if (hist_df is None or hist_df.empty) and os.path.exists("data_cache.csv"):
+    local_cache_path = CACHE_FILE if os.path.exists(CACHE_FILE) else BUNDLED_CACHE_FILE
+    if (hist_df is None or hist_df.empty) and os.path.exists(local_cache_path):
         try:
-            df_cache = pd.read_csv("data_cache.csv", index_col=0, parse_dates=True)
+            df_cache = pd.read_csv(local_cache_path, index_col=0, parse_dates=True)
             if ticker in df_cache.columns:
                 s = pd.to_numeric(df_cache[ticker], errors="coerce").dropna()
                 if not s.empty:
