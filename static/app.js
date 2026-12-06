@@ -1907,6 +1907,13 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (el.paneZooStock) el.paneZooStock.style.display = tab === 'zoostock' ? 'block' : 'none';
       if (el.paneRichZoo) el.paneRichZoo.style.display = tab === 'richzoo' ? 'block' : 'none';
       if (el.paneEduElementary) el.paneEduElementary.style.display = tab === 'eduelementary' ? 'block' : 'none';
+      if (tab !== 'eduelementary') {
+        document.body.classList.remove("elem-game-landscape", "elem-force-rotate-landscape");
+        if (el.paneEduElementary) el.paneEduElementary.classList.remove("is-rotated-landscape");
+        tryLockMobileLandscape(false);
+      } else {
+        setTimeout(syncElemLandscapeUI, 40);
+      }
       if (el.paneEduMiddle) el.paneEduMiddle.style.display = tab === 'edumiddle' ? 'block' : 'none';
       if (el.paneChecklist) el.paneChecklist.style.display = tab === 'checklist' ? 'block' : 'none';
       if (el.panePrivacy) el.panePrivacy.style.display = tab === 'privacy' ? 'block' : 'none';
@@ -4713,16 +4720,50 @@ document.addEventListener("DOMContentLoaded", () => {
   let activeElemSubKey = "study";
   const elemLandActiveView = { zoostock: "board", richzoo: "board", quantmarble: "board", quantstars: "board" };
 
+  function tryLockMobileLandscape(shouldLock) {
+    try {
+      if (shouldLock) {
+        const el = document.documentElement;
+        if (!document.fullscreenElement && el && el.requestFullscreen) {
+          el.requestFullscreen().catch(() => {});
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock("landscape").catch(() => {});
+        }
+      } else {
+        if (screen.orientation && screen.orientation.unlock) {
+          screen.orientation.unlock();
+        }
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+    } catch (_) {}
+  }
+
   function syncElemLandscapeUI() {
-    const isLandscapeMobile = window.matchMedia && window.matchMedia("(orientation: landscape) and (max-width: 980px) and (max-height: 620px)").matches;
+    const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    const isTouchOrMobile = vw <= 980 || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches && Math.min(vw, vh) <= 620);
+    const isNativeLandscape = vw > vh && vh <= 620 && vw <= 980;
+    const isPortraitMobile = vh >= vw && vw <= 900;
+
     const eduElemPane = document.getElementById("paneQuantEduElem");
     const isEduVisible = eduElemPane && eduElemPane.style.display !== "none";
     const isGameActive = activeElemSubKey && activeElemSubKey !== "study";
-    document.body.classList.toggle("elem-game-landscape", Boolean(isLandscapeMobile && isEduVisible && isGameActive));
+
+    const useLandscapeLayout = Boolean(isTouchOrMobile && isEduVisible && isGameActive);
+    const useRotatedFallback = Boolean(useLandscapeLayout && isPortraitMobile);
+
+    document.body.classList.toggle("elem-game-landscape", useLandscapeLayout);
+    document.body.classList.toggle("elem-force-rotate-landscape", useRotatedFallback);
+    if (eduElemPane) {
+      eduElemPane.classList.toggle("is-rotated-landscape", useRotatedFallback);
+    }
 
     const bar = document.getElementById("elemGameLandBottomBar");
     if (!bar) return;
-    if (!isLandscapeMobile || !isEduVisible || !isGameActive || !ELEM_LAND_VIEWS[activeElemSubKey]) {
+    if (!useLandscapeLayout || !ELEM_LAND_VIEWS[activeElemSubKey]) {
       bar.style.display = "none";
       return;
     }
@@ -4784,8 +4825,14 @@ document.addEventListener("DOMContentLoaded", () => {
     } else if (key === "quantstars" && typeof window.initQuantStarsIfNeeded === "function") {
       window.initQuantStarsIfNeeded();
     }
+    const vwNow = window.innerWidth || 0;
+    const vhNow = window.innerHeight || 0;
+    const isMobileNow = Math.min(vwNow, vhNow) <= 768;
+    if (isMobileNow) {
+      tryLockMobileLandscape(key !== "study");
+    }
     syncElemLandscapeUI();
-    setTimeout(() => window.dispatchEvent(new Event("resize")), 60);
+    setTimeout(() => window.dispatchEvent(new Event("resize")), 80);
   };
 
   document.querySelectorAll("#elemEduSubTabs .elem-edu-subbtn").forEach((btn) => {

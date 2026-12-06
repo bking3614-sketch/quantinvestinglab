@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-06 22:21:23",
+  "updated_at": "2026-12-06 22:38:53",
   "return_formula": "(month_close - month_open) / month_open * 100 (excluding incomplete current month)",
   "kospi_changes": [],
   "us_sp500_stats": {
@@ -130,9 +130,7 @@
     "12": []
   },
   "us_added_above_70": {
-    "1": [
-      "SW"
-    ],
+    "1": [],
     "2": [],
     "3": [],
     "4": [],
@@ -155,7 +153,9 @@
     "7": [],
     "8": [],
     "9": [],
-    "10": [],
+    "10": [
+      "AXON"
+    ],
     "11": [],
     "12": []
   },

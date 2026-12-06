@@ -1,4 +1,4 @@
-const CACHE_NAME = "smart-assistant-v2-20261206_landscape_games";
+const CACHE_NAME = "smart-assistant-v2-20261206_auto_landscape";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
