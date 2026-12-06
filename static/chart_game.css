@@ -645,7 +645,7 @@
   inset: 0;
   background: rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(4px);
-  z-index: 1000;
+  z-index: 1200;
   display: none;
   align-items: center;
   justify-content: center;
@@ -3256,8 +3256,33 @@
     touch-action: pan-x !important;
     scroll-snap-type: x proximity;
     gap: 6px !important;
-    padding-bottom: 4px;
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
     scrollbar-width: none;
+  }
+
+  #paneChartGame .cg-order-config {
+    margin: 4px 0 8px !important;
+  }
+
+  #paneChartGame .cg-mode-capital-group {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  #paneChartGame .cg-mode-capital-group #cgInitCapitalInput {
+    width: 112px !important;
+  }
+
+  .cg-modal-backdrop {
+    z-index: 1200 !important;
+  }
+
+  .cg-modal-dialog {
+    max-height: 88dvh !important;
   }
 
   #paneChartGame #cgOrderModeTabs::-webkit-scrollbar {

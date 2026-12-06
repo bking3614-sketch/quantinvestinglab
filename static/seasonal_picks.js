@@ -2429,15 +2429,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 73
         },
         {
-          "ticker": "SW",
-          "name": "Smurfit Westrock",
-          "sector": "Materials",
-          "avgReturn": 4.23,
-          "upYears": 13,
-          "totalYears": 18,
-          "prob": 72
-        },
-        {
           "ticker": "META",
           "name": "메타 (META)",
           "sector": "소셜·AI",
@@ -6133,15 +6124,6 @@ window.SEASONAL_PICKS_DATA = {
           "name": "팔로알토네트웍스 (PANW)",
           "sector": "사이버보안",
           "avgReturn": 6.79,
-          "upYears": 10,
-          "totalYears": 14,
-          "prob": 71
-        },
-        {
-          "ticker": "AMCR",
-          "name": "Amcor",
-          "sector": "Materials",
-          "avgReturn": 1.66,
           "upYears": 10,
           "totalYears": 14,
           "prob": 71

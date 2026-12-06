@@ -12,7 +12,7 @@
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
   <link rel="stylesheet" href="style.css?v=20261205_i18n_v5">
   <link rel="stylesheet" href="custom_quant.css?v=20261205_fold_dart_fix">
-  <link rel="stylesheet" href="chart_game.css?v=20261205_hide_top_newgame">
+  <link rel="stylesheet" href="chart_game.css?v=20261206_mobile_fix">
   <link rel="stylesheet" href="ai_chat.css?v=20261205_i18n_fast">
   <link rel="stylesheet" href="quant_edu.css?v=20261206_stars_multi">
   <link rel="stylesheet" href="larry_williams.css?v=20261205_lw_kr_search">
@@ -3986,14 +3986,11 @@
       <div id="cgGamePlayView" data-mobile-view="chart" style="display: none;">
       <!-- 상단 게임 설정 컨트롤 바 -->
       <div class="cg-top-bar">
-        <div class="cg-control-group">
+        <div class="cg-control-group cg-mode-capital-group">
           <span class="cg-game-mode-badge" id="cgGameModeBadge">연습 모드</span>
-        </div>
-
-        <div class="cg-control-group">
           <label class="cg-label" for="cgInitCapitalInput"><i class="fa-solid fa-coins"></i> 초기자본</label>
           <div class="cg-capital-input-wrap">
-            <input type="number" id="cgInitCapitalInput" class="cg-input" value="10000000" min="100000" step="1000000" style="width: 130px;">
+            <input type="number" id="cgInitCapitalInput" class="cg-input" value="10000000" min="100000" step="1000000" style="width: 124px;">
             <i class="fa-solid fa-lock cg-capital-lock" id="cgCapitalLockIcon" style="display: none;" title="데이터 모드 2회차부터는 직전 회차 자본금이 자동 이월됩니다"></i>
           </div>
           <button type="button" class="cg-btn-ghost" id="cgBtnResetCapitalInGame" style="display: none;" title="파산/초기화 시 1,000만 원으로 리셋">
@@ -4177,7 +4174,6 @@
               <div class="cg-mode-tab active" data-mode="NORMAL">일반 매수</div>
               <div class="cg-mode-tab cg-mode-tab-twoline" data-mode="RR">R:R 자동 매수<br>(익절/손절)</div>
             </div>
-            <div class="cg-mobile-swipe-hint">← 좌우로 밀어 메뉴 더보기 →</div>
 
             <!-- R:R 설정 (조건부 표시) -->
             <div class="cg-rr-inputs" id="cgRrInputsArea" style="display: none;">
@@ -4192,7 +4188,7 @@
             </div>
 
             <!-- 주문 비중 선택기 -->
-            <div class="cg-order-config" style="margin: 10px 0;">
+            <div class="cg-order-config" style="margin: 6px 0 8px;">
               <div class="cg-ratio-group" id="cgOrderRatioGroup">
                 <button type="button" class="cg-ratio-btn" data-ratio="0.1">10%</button>
                 <button type="button" class="cg-ratio-btn" data-ratio="0.25">25%</button>
