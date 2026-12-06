@@ -1335,7 +1335,7 @@
   }
 }
 
-/* === [퀀트교육연구소 > 초등] 내부 3탭 전환 바 (초등 학습 / 주린이 동물원 / 부자 동물원) === */
+/* === [퀀트교육연구소 > 초등] 내부 하위 탭 전환 바 === */
 .elem-edu-subbar {
   max-width: 1320px;
   margin: 0 auto 14px;
@@ -1350,15 +1350,20 @@
 }
 
 .elem-edu-subbtn {
-  flex: 1 1 200px;
+  flex: 1 1 180px;
   min-height: 44px;
-  padding: 8px 14px;
+  padding: 8px 12px;
   border-radius: 12px;
   border: 1.5px solid rgba(148, 163, 184, 0.25);
   background: rgba(30, 41, 59, 0.8);
   color: #cbd5e1;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 800;
+  line-height: 1.3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   cursor: pointer;
   transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease;
 }

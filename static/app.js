@@ -169,6 +169,8 @@ document.addEventListener('DOMContentLoaded', () => {
     paneSimTrading: document.getElementById('paneSimTrading'),
     paneZooStock: document.getElementById('paneZooStock'),
     paneRichZoo: document.getElementById('paneRichZoo'),
+    paneQuantMarble: document.getElementById('paneQuantMarble'),
+    paneQuantStars: document.getElementById('paneQuantStars'),
     paneEduElementary: document.getElementById('paneQuantEduElem'),
     paneEduMiddle: document.getElementById('paneQuantEduMiddle'),
     paneChecklist: document.getElementById('paneChecklist'),
@@ -1945,6 +1947,10 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         if (el.paneEduElementary) el.paneEduElementary.style.display = 'block';
         if (el.tabBtnEduElementary) el.tabBtnEduElementary.classList.add('active');
         if (typeof window.switchElemEduSubTab === 'function') window.switchElemEduSubTab('quantmarble');
+      } else if (tab === 'quantstars') {
+        if (el.paneEduElementary) el.paneEduElementary.style.display = 'block';
+        if (el.tabBtnEduElementary) el.tabBtnEduElementary.classList.add('active');
+        if (typeof window.switchElemEduSubTab === 'function') window.switchElemEduSubTab('quantstars');
       } else if (tab === 'checklist') {
         initChecklistIfNeeded();
         if (typeof window.renderHomeSeasonalPicks === 'function') {
@@ -4576,10 +4582,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const zooPane = document.getElementById("paneZooStock");
     const richPane = document.getElementById("paneRichZoo");
     const qmPane = document.getElementById("paneQuantMarble");
+    const qsPane = document.getElementById("paneQuantStars");
     if (studyRoot) studyRoot.style.display = key === "study" ? "block" : "none";
     if (zooPane) zooPane.style.display = key === "zoostock" ? "block" : "none";
     if (richPane) richPane.style.display = key === "richzoo" ? "block" : "none";
     if (qmPane) qmPane.style.display = key === "quantmarble" ? "block" : "none";
+    if (qsPane) qsPane.style.display = key === "quantstars" ? "block" : "none";
 
     document.querySelectorAll("#elemEduSubTabs .elem-edu-subbtn").forEach((b) => {
       b.classList.toggle("active", b.getAttribute("data-elem-sub") === key);
@@ -4591,6 +4599,8 @@ document.addEventListener("DOMContentLoaded", () => {
       window.initRichZooIfNeeded();
     } else if (key === "quantmarble" && typeof window.initQuantMarbleIfNeeded === "function") {
       window.initQuantMarbleIfNeeded();
+    } else if (key === "quantstars" && typeof window.initQuantStarsIfNeeded === "function") {
+      window.initQuantStarsIfNeeded();
     }
   };
 

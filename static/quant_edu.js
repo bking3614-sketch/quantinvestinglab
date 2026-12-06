@@ -527,7 +527,6 @@
 
     root.innerHTML = `
       <div class="qe-container">
-        <div id="quantStarsGameRoot" data-i18n-skip="true"></div>
         <header class="qe-hero-banner">
           <div class="qe-hero-top-row">
             <span class="qe-hero-badge"><i class="fa-solid fa-seedling"></i> 2022 개정 교육과정 연계 · 초등 커리큘럼</span>
@@ -678,9 +677,6 @@
 
     bindElemInteractions(root);
     updateSnowmanSimulator();
-    if (typeof window.initQuantStarsIfNeeded === "function") {
-      window.initQuantStarsIfNeeded();
-    }
     if (window.QuantAiChat && typeof window.QuantAiChat.mount === "function") {
       window.QuantAiChat.mount("eduElemAiChatContainer", {
         tabKey: "edu_elem",

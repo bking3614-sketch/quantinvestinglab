@@ -18,6 +18,8 @@
   const SPLIT_THRESHOLD = 2500;
   const WARN_THRESHOLD = 200;
   const MIN_PRICE = 100;
+  const MIN_GROUP_PLAYERS = 2;
+  const MAX_GROUP_PLAYERS = 5;
 
   const FACE_ROTATIONS = {
     1: { x: 0, y: 0 },
@@ -37,7 +39,7 @@
     6: [1, 3, 4, 6, 7, 9],
   };
 
-  // ── 4종 오리지널 5등신 캐릭터 & AI 전략 성향 ────────────────────────────
+  // ── 5종 오리지널 5등신 캐릭터 & AI 전략 성향 ────────────────────────────
   const CHARACTERS = [
     {
       id: "lumi",
@@ -82,6 +84,17 @@
       color: "#c084fc",
       perkText: "보라색 우주복 & 홀로그램 고글 발명가 · 3종 이상 보유 시 턴당 +150C",
       perkType: "diversify_bonus",
+    },
+    {
+      id: "nova",
+      name: "노바",
+      fullName: "🌠 노바 (Nova)",
+      aiTitle: "AI 노바 (균형성장형)",
+      aiStyle: "balanced",
+      role: "복리 파일럿",
+      color: "#34d399",
+      perkText: "에메랄드 파일럿 슈트 & 별빛 윙팩 · 2종 이상 보유 시 턴당 +100C",
+      perkType: "pilot_compound",
     },
   ];
 
@@ -198,6 +211,40 @@
           <circle cx="35.5" cy="25" r="2" fill="#1e293b"/>
           <circle cx="44.5" cy="25" r="2" fill="#1e293b"/>
           <path d="M37 30.5 Q40 33 43 30.5" fill="none" stroke="#e11d48" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    if (charId === "nova") {
+      return `
+        <svg viewBox="0 0 80 160" width="${w}" height="${h}" aria-label="노바">
+          <ellipse cx="40" cy="154" rx="21" ry="4.5" fill="rgba(52,211,153,0.28)"/>
+          <polygon points="24,52 9,68 24,78" fill="#10b981" stroke="#6ee7b7" stroke-width="1.3"/>
+          <polygon points="56,52 71,68 56,78" fill="#10b981" stroke="#6ee7b7" stroke-width="1.3"/>
+          <g class="char-leg-l">
+            <rect x="27" y="98" width="9" height="38" rx="4" fill="#065f46" stroke="#34d399" stroke-width="1.3"/>
+            <rect x="23" y="134" width="15" height="16" rx="6" fill="#047857" stroke="#6ee7b7" stroke-width="1.4"/>
+          </g>
+          <g class="char-leg-r">
+            <rect x="44" y="98" width="9" height="38" rx="4" fill="#065f46" stroke="#34d399" stroke-width="1.3"/>
+            <rect x="42" y="134" width="15" height="16" rx="6" fill="#047857" stroke="#6ee7b7" stroke-width="1.4"/>
+          </g>
+          <g class="char-arm-l">
+            <rect x="13" y="45" width="9" height="36" rx="4.5" fill="#10b981" stroke="#6ee7b7" stroke-width="1.3"/>
+            <circle cx="17.5" cy="83" r="5" fill="#fde047"/>
+          </g>
+          <g class="char-arm-r">
+            <rect x="58" y="45" width="9" height="36" rx="4.5" fill="#10b981" stroke="#6ee7b7" stroke-width="1.3"/>
+            <circle cx="62.5" cy="83" r="5" fill="#fde047"/>
+          </g>
+          <rect x="24" y="40" width="32" height="58" rx="10" fill="#059669" stroke="#6ee7b7" stroke-width="1.6"/>
+          <rect x="24" y="70" width="32" height="7" fill="#fde047"/>
+          <polygon points="40,46 42.5,52 48.5,52 43.8,55.5 45.5,61 40,57.5 34.5,61 36.2,55.5 31.5,52 37.5,52" fill="#fde047"/>
+          <circle cx="40" cy="23" r="15" fill="#064e3b" stroke="#6ee7b7" stroke-width="1.8"/>
+          <rect x="27" y="14" width="26" height="15" rx="7" fill="#0f172a" stroke="#34d399" stroke-width="1.2"/>
+          <circle cx="34.5" cy="21.5" r="2.3" fill="#6ee7b7"/>
+          <circle cx="45.5" cy="21.5" r="2.3" fill="#6ee7b7"/>
+          <path d="M35 30 Q40 33 45 30" fill="none" stroke="#6ee7b7" stroke-width="1.8" stroke-linecap="round"/>
         </svg>
       `;
     }
@@ -938,9 +985,29 @@
   // ── 게임 상태 ──────────────────────────────────────────────────────────
   const state = {
     initialized: false,
-    screen: "lobby", // 'lobby' | 'playing' | 'finished'
+    screen: "lobby", // 'lobby' | 'group_lobby' | 'playing' | 'finished'
+    playMode: "solo", // 'solo' | 'group'
+    showSoloSetupModal: false,
     selectedCharId: "lumi",
-    aiCount: 3, // 2명 or 3명
+    aiCount: 3, // 2명, 3명, 4명
+    guestNick: "",
+    _guestId: "",
+    _remoteAnimUntil: 0,
+    _pendingSyncPayload: null,
+    remoteActionHint: "",
+    group: {
+      code: "",
+      isHost: false,
+      joined: false,
+      loading: false,
+      status: "waiting", // 'waiting' | 'playing'
+      members: [],
+      channel: null,
+      copied: false,
+      codeCopied: false,
+      statusMsg: "",
+      errorMsg: "",
+    },
     maxTurns: 12,
     currentTurn: 1,
     activePlayerIdx: 0,
@@ -963,6 +1030,124 @@
     logs: [],
     modal: null,
   };
+
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function getQsIdentity() {
+    const user = window.sbUser || null;
+    if (user && user.id) {
+      const meta = user.user_metadata || {};
+      const name =
+        (meta.full_name && String(meta.full_name).trim()) ||
+        (meta.name && String(meta.name).trim()) ||
+        (user.email ? String(user.email).split("@")[0] : "우주탐험가");
+      return { loggedIn: true, isGuest: false, id: String(user.id), name };
+    }
+    let gid = state._guestId || "";
+    if (!gid) {
+      try {
+        gid = sessionStorage.getItem("qs_guest_uid") || "";
+        if (!gid) {
+          gid = `guest_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+          sessionStorage.setItem("qs_guest_uid", gid);
+        }
+      } catch (e) {
+        gid = `guest_${Math.random().toString(36).slice(2, 9)}`;
+      }
+      state._guestId = gid;
+    }
+    let gNick = (state.guestNick || "").trim();
+    if (!gNick) {
+      try {
+        gNick = (sessionStorage.getItem("qs_guest_nick") || localStorage.getItem("qs_guest_nick") || "").trim();
+      } catch (e) {}
+    }
+    if (!gNick) {
+      gNick = `우주탐험가_${gid.slice(-3).toUpperCase()}`;
+    }
+    state.guestNick = gNick;
+    return { loggedIn: false, isGuest: true, id: gid, name: gNick };
+  }
+
+  function saveGuestNick(val) {
+    const clean = String(val || "").trim().slice(0, 14);
+    state.guestNick = clean || getQsIdentity().name;
+    try {
+      sessionStorage.setItem("qs_guest_nick", state.guestNick);
+      localStorage.setItem("qs_guest_nick", state.guestNick);
+    } catch (e) {}
+  }
+
+  function generateRoomCode() {
+    return "QS" + Math.floor(1000 + Math.random() * 9000);
+  }
+
+  function getQsInviteUrl(code) {
+    const origin = (window.location && window.location.origin && window.location.origin !== "null")
+      ? window.location.origin
+      : "http://localhost:5000";
+    return `${origin}/?quant_stars_room=${encodeURIComponent(code)}`;
+  }
+
+  function getQsQrUrl(inviteUrl) {
+    return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=${encodeURIComponent(inviteUrl)}`;
+  }
+
+  async function copyTextSafe(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (e) {}
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand && document.execCommand("copy");
+      document.body.removeChild(ta);
+      return Boolean(ok);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getLocalPlayerIndex() {
+    if (!state.players.length) return -1;
+    if (state.playMode !== "group") {
+      const idx = state.players.findIndex((p) => p.isHuman);
+      return idx >= 0 ? idx : 0;
+    }
+    const meId = getQsIdentity().id;
+    const idx = state.players.findIndex((p) => p.id === meId);
+    return idx >= 0 ? idx : 0;
+  }
+
+  function getLocalHumanPlayer() {
+    const idx = getLocalPlayerIndex();
+    return idx >= 0 ? state.players[idx] : null;
+  }
+
+  function isActiveLocalClient() {
+    if (state.screen !== "playing") return false;
+    const activeP = state.players[state.activePlayerIdx];
+    if (!activeP) return false;
+    if (state.playMode === "group") {
+      return activeP.id === getQsIdentity().id;
+    }
+    return Boolean(activeP.isHuman);
+  }
 
   function recordRoundPriceSnapshot(roundNum) {
     const snap = { round: roundNum, prices: { ...state.prices } };
@@ -1154,18 +1339,18 @@
     });
     const offsets = {};
     const deltas = [
-      { dx: 0, dy: 0 },
-      { dx: -14, dy: -6 },
-      { dx: 14, dy: -6 },
-      { dx: -14, dy: 10 },
-      { dx: 14, dy: 10 },
+      { dx: -15, dy: -8 },
+      { dx: 15, dy: -8 },
+      { dx: -15, dy: 10 },
+      { dx: 15, dy: 10 },
+      { dx: 0, dy: 1 },
     ];
     Object.values(grouped).forEach((idxs) => {
       if (idxs.length === 1) {
         offsets[idxs[0]] = { dx: 0, dy: 4 };
       } else {
         idxs.forEach((pIdx, slot) => {
-          offsets[pIdx] = deltas[(slot % (deltas.length - 1)) + 1];
+          offsets[pIdx] = deltas[slot % deltas.length];
         });
       }
     });
@@ -1253,24 +1438,460 @@
     `;
   }
 
-  // ── 로비 화면 렌더링 ────────────────────────────────────────────────────
+  // ── 2~5인 Supabase 실시간 모둠 동기화 엔진 ────────────────────────────
+  function leaveQsGroupChannel() {
+    if (state.group.channel && window.sbClient) {
+      try {
+        window.sbClient.removeChannel(state.group.channel);
+      } catch (e) {}
+    }
+    state.group.channel = null;
+    state.group.joined = false;
+    state.group.loading = false;
+    state.group.isHost = false;
+    state.group.status = "waiting";
+    state.group.members = [];
+    state.group.copied = false;
+    state.group.codeCopied = false;
+    state.group.statusMsg = "";
+    state.group.errorMsg = "";
+    state.remoteActionHint = "";
+    state._pendingSyncPayload = null;
+    state._remoteAnimUntil = 0;
+  }
+
+  function broadcastQsEvent(eventName, payload) {
+    const g = state.group;
+    if (!g.channel) return;
+    try {
+      g.channel.send({
+        type: "broadcast",
+        event: eventName,
+        payload: {
+          senderId: getQsIdentity().id,
+          ...(payload || {}),
+        },
+      });
+    } catch (e) {}
+  }
+
+  function broadcastQsState(extra) {
+    if (state.playMode !== "group" || !state.group.channel) return;
+    broadcastQsEvent("qs_state_sync", {
+      screen: state.screen,
+      status: state.group.status,
+      round: state.currentTurn,
+      maxTurns: state.maxTurns,
+      activePlayerIdx: state.activePlayerIdx,
+      dice1: state.dice1,
+      dice2: state.dice2,
+      diceSpinCount: state.diceSpinCount,
+      diceText: state.diceText,
+      prices: state.prices,
+      prevPrices: state.prevPrices,
+      priceHistory: state.priceHistory,
+      restructuredFlags: state.restructuredFlags,
+      pendingForecast: state.pendingForecast,
+      lastNewsOutcomeText: state.lastNewsOutcomeText,
+      triggeredRoundQuizzes: state.triggeredRoundQuizzes,
+      warpPending: state.warpPending,
+      extraRollUsedThisTurn: state.extraRollUsedThisTurn,
+      remoteActionHint: state.remoteActionHint,
+      players: state.players,
+      logs: state.logs,
+      ...(extra || {}),
+    });
+  }
+
+  async function syncQsPresence() {
+    const g = state.group;
+    const prof = getQsIdentity();
+    if (!g.channel || !prof.id) return;
+    const me = g.members.find((m) => m.userId === prof.id);
+    if (!me) return;
+    try {
+      await g.channel.track(me);
+    } catch (e) {}
+  }
+
+  function applyIncomingQsSnapshot(p) {
+    if (!p) return;
+    const myId = getQsIdentity().id;
+    if (p.senderId && p.senderId === myId) return;
+
+    if (Date.now() < state._remoteAnimUntil) {
+      state._pendingSyncPayload = p;
+      return;
+    }
+    state._pendingSyncPayload = null;
+
+    if (p.prices) state.prices = p.prices;
+    if (p.prevPrices) state.prevPrices = p.prevPrices;
+    if (Array.isArray(p.priceHistory)) state.priceHistory = p.priceHistory;
+    if (p.restructuredFlags) state.restructuredFlags = p.restructuredFlags;
+    if (p.pendingForecast) state.pendingForecast = p.pendingForecast;
+    if (typeof p.lastNewsOutcomeText === "string") state.lastNewsOutcomeText = p.lastNewsOutcomeText;
+    if (p.triggeredRoundQuizzes) state.triggeredRoundQuizzes = p.triggeredRoundQuizzes;
+    if (typeof p.round === "number") state.currentTurn = p.round;
+    if (typeof p.maxTurns === "number") state.maxTurns = p.maxTurns;
+    if (typeof p.activePlayerIdx === "number") state.activePlayerIdx = p.activePlayerIdx;
+    if (typeof p.dice1 === "number") state.dice1 = p.dice1;
+    if (typeof p.dice2 === "number") state.dice2 = p.dice2;
+    if (typeof p.diceSpinCount === "number") state.diceSpinCount = p.diceSpinCount;
+    if (typeof p.diceText === "string") state.diceText = p.diceText;
+    if (typeof p.warpPending === "boolean") state.warpPending = p.warpPending;
+    if (typeof p.extraRollUsedThisTurn === "boolean") state.extraRollUsedThisTurn = p.extraRollUsedThisTurn;
+    if (typeof p.remoteActionHint === "string") state.remoteActionHint = p.remoteActionHint;
+    if (Array.isArray(p.players)) state.players = p.players;
+    if (Array.isArray(p.logs)) state.logs = p.logs;
+
+    state.playMode = "group";
+    state.isBusy = false;
+
+    if (p.screen === "finished") {
+      state.screen = "finished";
+      state.group.status = "playing";
+      state.modal = { type: "finished" };
+      QuantStarsAudio.playSfx("quizCorrect");
+    } else if (p.screen === "playing" || p.status === "playing") {
+      state.screen = "playing";
+      state.group.status = "playing";
+      if (!isActiveLocalClient()) {
+        state.modal = null;
+      } else if (p.surpriseQuiz) {
+        state.modal = {
+          type: "quiz",
+          quiz: p.surpriseQuiz,
+          factorBonus: 0,
+          isSurprise: true,
+          resumeTurnAfterQuiz: true,
+        };
+      }
+    }
+    renderQuantStarsView();
+  }
+
+  function animateRemoteDiceAndSteps(payload) {
+    if (!payload) return;
+    const myId = getQsIdentity().id;
+    if (payload.rollerId === myId || payload.senderId === myId) return;
+    if (state.screen !== "playing" || state.playMode !== "group") return;
+
+    const pIdx = Number(payload.turnIdx);
+    const player = state.players[pIdx];
+    if (!player) return;
+
+    const d1 = Number(payload.d1) || 1;
+    const d2 = Number(payload.d2) || 1;
+    const sum = Number(payload.sum) || d1 + d2;
+    const isRestFail = Boolean(payload.isRest && !payload.isDouble);
+    const totalMs = 1020 + (isRestFail ? 0 : sum * 290) + 140;
+
+    state._remoteAnimUntil = Date.now() + totalMs;
+    state.isBusy = true;
+    state.dice1 = d1;
+    state.dice2 = d2;
+    state.diceSpinCount = Math.max(state.diceSpinCount + 1, Number(payload.spinCount) || 1);
+    if (payload.diceText) state.diceText = payload.diceText;
+
+    const root = document.getElementById(ROOT_ID);
+    const bounce1 = root ? root.querySelector("#qsDiceBounce1") : null;
+    const bounce2 = root ? root.querySelector("#qsDiceBounce2") : null;
+    const slot1 = root ? root.querySelector("#qsDiceSlot1") : null;
+    const slot2 = root ? root.querySelector("#qsDiceSlot2") : null;
+    const cube1 = root ? root.querySelector("#starsDice1") : null;
+    const cube2 = root ? root.querySelector("#starsDice2") : null;
+    const resLine = root ? root.querySelector("#qsDiceResultText") : null;
+
+    if (resLine) resLine.textContent = `🎲 ${player.name}님이 3D 주사위 2개를 굴립니다...`;
+    QuantStarsAudio.playSfx("diceRoll");
+
+    if (bounce1 && bounce2 && slot1 && slot2 && cube1 && cube2) {
+      bounce1.classList.remove("rolling-a");
+      bounce2.classList.remove("rolling-b");
+      slot1.classList.remove("rolling-a");
+      slot2.classList.remove("rolling-b");
+      void bounce1.offsetWidth;
+      bounce1.classList.add("rolling-a");
+      bounce2.classList.add("rolling-b");
+      slot1.classList.add("rolling-a");
+      slot2.classList.add("rolling-b");
+
+      const baseSpin = state.diceSpinCount * 1080;
+      const r1 = FACE_ROTATIONS[d1];
+      const r2 = FACE_ROTATIONS[d2];
+      cube1.style.transform = `rotateX(${baseSpin + r1.x}deg) rotateY(${baseSpin + r1.y}deg)`;
+      cube2.style.transform = `rotateX(${baseSpin + r2.x}deg) rotateY(${-baseSpin + r2.y}deg)`;
+    }
+
+    setTimeout(() => {
+      if (resLine) resLine.textContent = payload.diceText || `[${d1}] + [${d2}] = ${sum}칸 이동`;
+      if (isRestFail) {
+        state._remoteAnimUntil = 0;
+        state.isBusy = false;
+        if (state._pendingSyncPayload) {
+          const pending = state._pendingSyncPayload;
+          state._pendingSyncPayload = null;
+          applyIncomingQsSnapshot(pending);
+        }
+        return;
+      }
+
+      let remaining = sum;
+      function hopRemote() {
+        if (remaining <= 0) {
+          player.animState = "is-idle";
+          state._remoteAnimUntil = 0;
+          state.isBusy = false;
+          syncTokenPositionsDOM();
+          if (state._pendingSyncPayload) {
+            const pending = state._pendingSyncPayload;
+            state._pendingSyncPayload = null;
+            applyIncomingQsSnapshot(pending);
+          }
+          return;
+        }
+        remaining -= 1;
+        const nextPos = (player.pos + 1) % TOTAL_TILES;
+        player.pos = nextPos;
+        player.facing = getFacingByPos(nextPos);
+        player.animState = "is-moving";
+        QuantStarsAudio.playSfx("stepJump");
+        syncTokenPositionsDOM();
+        spawnLandRipple(nextPos);
+        setTimeout(hopRemote, 290);
+      }
+      hopRemote();
+    }, 1020);
+  }
+
+  async function connectQsRealtimeRoom(rawCode, isHost) {
+    const code = String(rawCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    if (!code || code.length !== 6) {
+      state.group.errorMsg = "6자리 방 코드(예: QS4821)를 정확히 입력해 주세요!";
+      renderQuantStarsView();
+      return;
+    }
+
+    if (!window.sbClient && window.sbAuth && typeof window.sbAuth.initSupabaseAuth === "function") {
+      state.group.loading = true;
+      state.group.errorMsg = "";
+      renderQuantStarsView();
+      try {
+        await window.sbAuth.initSupabaseAuth();
+      } catch (e) {}
+      state.group.loading = false;
+    }
+
+    if (!window.sbClient || typeof window.sbClient.channel !== "function") {
+      try { sessionStorage.setItem("qs_pending_room", code); } catch (e) {}
+      state.group.code = code;
+      state.group.errorMsg = "실시간 서버(Supabase) 연결을 준비할 수 없습니다. 인터넷 연결 확인 후 새로고침해 주세요.";
+      renderQuantStarsView();
+      return;
+    }
+
+    const prof = getQsIdentity();
+    leaveQsGroupChannel();
+    const g = state.group;
+    g.code = code;
+    g.isHost = Boolean(isHost);
+    g.joined = true;
+    g.status = "waiting";
+    g.errorMsg = "";
+
+    const meMem = {
+      userId: prof.id,
+      nickname: prof.name,
+      charId: isHost ? (state.selectedCharId || "lumi") : "",
+      isReady: false,
+      isHost: Boolean(isHost),
+      joinedAt: new Date().toISOString(),
+    };
+    g.members = [meMem];
+    g.statusMsg = isHost
+      ? `방(${code})이 생성되었어요! 친구들에게 QR코드 또는 초대 링크를 공유해 주세요.`
+      : `방(${code})에 입장했어요! 아래 5등신 우주 캐릭터를 고르고 [준비 완료]를 눌러 주세요.`;
+
+    try { sessionStorage.removeItem("qs_pending_room"); } catch (e) {}
+
+    const ch = window.sbClient.channel(`quant_stars_live_${code}`, {
+      config: { presence: { key: prof.id } },
+    });
+
+    ch.on("presence", { event: "sync" }, () => {
+      const st = ch.presenceState();
+      const list = [];
+      Object.keys(st).forEach((k) => {
+        if (st[k] && st[k].length) list.push(st[k][0]);
+      });
+      list.sort((a, b) => String(a.joinedAt || "").localeCompare(String(b.joinedAt || "")));
+
+      if (list.length > MAX_GROUP_PLAYERS && !list.slice(0, MAX_GROUP_PLAYERS).some((m) => m.userId === prof.id)) {
+        leaveQsGroupChannel();
+        g.errorMsg = `앗! 정원(최대 ${MAX_GROUP_PLAYERS}명)이 모두 찼습니다.`;
+        renderQuantStarsView();
+        return;
+      }
+
+      if (list.length) {
+        g.members = list;
+        const myRemote = list.find((m) => m.userId === prof.id);
+        if (myRemote) g.isHost = Boolean(myRemote.isHost);
+        if (state.screen === "group_lobby") {
+          renderQuantStarsView();
+        }
+      }
+    });
+
+    ch.on("broadcast", { event: "qs_state_sync" }, (msg) => {
+      if (msg && msg.payload) {
+        applyIncomingQsSnapshot(msg.payload);
+      }
+    });
+
+    ch.on("broadcast", { event: "qs_dice_rolled" }, (msg) => {
+      if (msg && msg.payload) {
+        animateRemoteDiceAndSteps(msg.payload);
+      }
+    });
+
+    ch.on("broadcast", { event: "qs_request_state" }, () => {
+      if (g.isHost && g.status === "playing") {
+        broadcastQsState();
+      }
+    });
+
+    ch.subscribe(async (status) => {
+      if (status === "SUBSCRIBED") {
+        await ch.track(meMem);
+        if (!isHost) {
+          broadcastQsEvent("qs_request_state", {});
+        }
+      }
+    });
+
+    g.channel = ch;
+    renderQuantStarsView();
+  }
+
+  function startGroupGame() {
+    const g = state.group;
+    if (!g.isHost || g.members.length < MIN_GROUP_PLAYERS || g.members.length > MAX_GROUP_PLAYERS) return;
+    if (!g.members.every((m) => m.isReady && m.charId)) return;
+
+    const initP = initPrices();
+    state.playMode = "group";
+    state.screen = "playing";
+    state.maxTurns = 12;
+    state.currentTurn = 1;
+    state.activePlayerIdx = 0;
+    state.isBusy = false;
+    state.warpPending = false;
+    state.extraRollUsedThisTurn = false;
+    state.dice1 = 1;
+    state.dice2 = 1;
+    state.diceSpinCount = 0;
+    state.prices = initP.p;
+    state.prevPrices = initP.prev;
+    state.priceHistory = [];
+    state.restructuredFlags = initP.warn;
+    state.pendingForecast = pickNextForecast();
+    state.lastNewsOutcomeText = "";
+    state.triggeredRoundQuizzes = {};
+    state.reflectionMemo = "";
+    state.modal = null;
+    state.remoteActionHint = "";
+
+    state.players = g.members.map((m) => {
+      const ch = CHARACTERS.find((c) => c.id === m.charId) || CHARACTERS[0];
+      const nick = String(m.nickname || ch.name).trim();
+      return {
+        id: m.userId,
+        isHuman: true,
+        charId: ch.id,
+        name: `${nick}${m.isHost ? " (방장)" : ""}`,
+        shortName: nick.slice(0, 6),
+        role: ch.role,
+        aiStyle: ch.aiStyle,
+        perkType: ch.perkType,
+        color: ch.color,
+        cash: INITIAL_COINS,
+        pos: 0,
+        facing: "face-right",
+        animState: "is-idle",
+        restTurns: 0,
+        totalDividends: 0,
+        diversifyTurns: 0,
+        quizCorrectCount: 0,
+        quizAttemptedCount: 0,
+        holdings: {
+          starchip: 0,
+          botmaker: 0,
+          solarwing: 0,
+          cosmofood: 0,
+          galaxy: 0,
+          bioheal: 0,
+        },
+      };
+    });
+
+    const firstP = state.players[0];
+    state.diceText = `🎲 ${firstP.name}님 차례입니다! 3D 주사위 2개를 굴리세요.`;
+    recordRoundPriceSnapshot(1);
+    state.logs = [
+      `🚀 [모둠 1라운드 시작] ${state.players.length}명의 친구가 방 [${g.code}]에서 ${formatCoins(INITIAL_COINS)}C로 출발!`,
+      `📰 [예고 뉴스] ${state.pendingForecast.headline}`,
+    ];
+    g.status = "playing";
+
+    QuantStarsAudio.unlock();
+    QuantStarsAudio.playSfx("buyStock");
+    broadcastQsState();
+    renderQuantStarsView();
+  }
+
+  function renderQuantStarsView() {
+    if (state.screen === "group_lobby") {
+      renderGroupLobby();
+    } else if (state.screen === "playing" || state.screen === "finished") {
+      renderGame();
+    } else {
+      renderLobby();
+    }
+  }
+
+  // ── 로비 화면 렌더링 (혼자하기 vs 모둠활동 모드 선택 + 혼자하기 캐릭터 모달) ──
   function renderLobby() {
     const root = document.getElementById(ROOT_ID);
     if (!root) return;
 
-    const charCardsHtml = CHARACTERS.map((c) => {
+    const prof = getQsIdentity();
+    const authHtml = prof.loggedIn
+      ? `<span class="qs-auth-pill">🟢 ${escapeHtml(prof.name)}님</span>`
+      : `<button type="button" class="qs-auth-btn" id="qsGoogleLoginBtn">🔑 Google 로그인</button>`;
+
+    const charShowcaseHtml = CHARACTERS.map((c) => `
+      <div class="qs-char-card" style="cursor:default;">
+        <div class="qs-char-preview">${getCharacterSvg(c.id, 62)}</div>
+        <div class="qs-char-name">${c.fullName}</div>
+        <span class="qs-char-role">${c.role}</span>
+        <div class="qs-char-perk">${c.perkText}</div>
+      </div>
+    `).join("");
+
+    const soloCharCardsHtml = CHARACTERS.map((c) => {
       const selected = state.selectedCharId === c.id ? "selected" : "";
       return `
         <button type="button" class="qs-char-card ${selected}" data-char-id="${c.id}">
-          <div class="qs-char-preview">${getCharacterSvg(c.id, 66)}</div>
-          <div class="qs-char-name">${c.fullName}</div>
-          <span class="qs-char-role">${c.role}</span>
-          <div class="qs-char-perk">${c.perkText}</div>
+          <div class="qs-char-preview">${getCharacterSvg(c.id, 54)}</div>
+          <div class="qs-char-name" style="font-size:0.88rem;">${c.name}</div>
+          <span class="qs-char-role" style="font-size:0.68rem;">${selected ? "✅ 선택됨" : c.role}</span>
         </button>
       `;
     }).join("");
 
-    const aiCountChips = [2, 3]
+    const aiCountChips = [2, 3, 4]
       .map(
         (cnt) =>
           `<button type="button" class="qs-turn-chip ${state.aiCount === cnt ? "active" : ""}" data-ai-cnt="${cnt}">AI 라이벌 ${cnt}명</button>`
@@ -1283,8 +1904,51 @@
       .map((c) => c.aiTitle)
       .join(" · ");
 
+    const soloModalHtml = state.showSoloSetupModal
+      ? `
+        <div class="qs-modal-backdrop" role="dialog" aria-modal="true">
+          <div class="qs-modal-card" style="max-width:680px;max-height:92vh;overflow-y:auto;">
+            <span class="qs-quiz-tag">🎮 혼자하기 · AI 퀀트 봇 대전 설정</span>
+            <h3 class="qs-modal-title">5등신 우주 캐릭터 &amp; 라이벌을 선택하세요!</h3>
+            <p class="qs-modal-desc" style="margin-bottom:10px;">
+              초기자금 <strong>10,000C</strong> · 6대 우주 기업 <strong>1,000C</strong> · 12라운드 대결
+            </p>
+            <div class="qs-char-grid" style="margin-bottom:12px;">${soloCharCardsHtml}</div>
+            <div class="qs-lobby-start-bar" style="margin-bottom:10px;">
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <div class="qs-turn-select">
+                  <span style="font-size:0.84rem;font-weight:800;color:#bae6fd;">🤖 대전 상대:</span>
+                  ${aiCountChips}
+                  <span class="qs-pill-badge">총 12라운드</span>
+                </div>
+                <div style="font-size:0.76rem;color:#94a3b8;">함께 출발하는 라이벌: <strong style="color:#e2e8f0;">${previewRivals}</strong></div>
+              </div>
+            </div>
+            <div class="qs-modal-actions" style="justify-content:space-between;">
+              <button type="button" class="qs-btn-sm" id="qsSoloCancelBtn">⬅️ 뒤로</button>
+              <button type="button" class="qs-start-cta" id="qsStartGameBtn">🎲 12라운드 우주 투자 출발!</button>
+            </div>
+          </div>
+        </div>
+      `
+      : "";
+
     root.innerHTML = `
       <div class="qs-shell" data-i18n-skip="true">
+        <header class="qs-topbar">
+          ${renderTwoLineTitleHtml("")}
+          <div class="qs-topbar-actions">
+            <button type="button" class="qs-btn-sm" id="qsLobbyBgmBtn">
+              ${QuantStarsAudio.bgmEnabled ? "🎵 우주 BGM ON" : "🔇 우주 BGM OFF"}
+            </button>
+            <button type="button" class="qs-btn-sm" id="qsLobbySfxBtn">
+              ${QuantStarsAudio.sfxEnabled ? "🔊 효과음 ON" : "🔇 효과음 OFF"}
+            </button>
+            ${authHtml}
+            <button type="button" class="qs-btn-sm" id="qsBackToStudyBtn">⬅️ 초등 학습으로</button>
+          </div>
+        </header>
+
         <div class="qs-lobby-hero">
           <div class="qs-lobby-badge">🌌 초등 4~6학년 순수 주식·퀀트 보드게임 (초기자금 10,000C · 12라운드)</div>
           ${renderTwoLineTitleHtml("center")}
@@ -1294,46 +1958,46 @@
           </p>
         </div>
 
-        <div class="qs-char-grid">${charCardsHtml}</div>
+        <section class="qs-mode-grid">
+          <button type="button" class="qs-mode-card solo" id="qsBtnModeSolo">
+            <span style="font-size:2rem;">🎮</span>
+            <span class="qs-pill-badge">1인용 싱글 플레이</span>
+            <h4>혼자하기 (AI 퀀트 봇들과 대결)</h4>
+            <p>루미·아스트로·스텔라·코비·노바 중 내 캐릭터를 고르고 AI 라이벌 2~4명과 함께 우주 주식 대모험을 떠나요!</p>
+            <span class="qs-mode-cta">캐릭터 고르고 시작 →</span>
+          </button>
 
-        <div class="qs-lobby-start-bar">
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            <div class="qs-turn-select">
-              <span style="font-size:0.84rem;font-weight:800;color:#bae6fd;">🤖 대전 상대 설정:</span>
-              ${aiCountChips}
-              <span class="qs-pill-badge">총 12라운드</span>
-            </div>
-            <div style="font-size:0.76rem;color:#94a3b8;">함께 출발하는 라이벌: <strong style="color:#e2e8f0;">${previewRivals}</strong></div>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="qs-btn-sm" id="qsLobbyBgmBtn">
-              ${QuantStarsAudio.bgmEnabled ? "🎵 우주 BGM ON" : "🔇 우주 BGM OFF"}
-            </button>
-            <button type="button" class="qs-btn-sm" id="qsLobbySfxBtn">
-              ${QuantStarsAudio.sfxEnabled ? "🔊 효과음 ON" : "🔇 효과음 OFF"}
-            </button>
-            <button type="button" class="qs-start-cta" id="qsStartGameBtn">
-              🎲 12라운드 우주 투자 출발!
-            </button>
-          </div>
-        </div>
+          <button type="button" class="qs-mode-card group" id="qsBtnModeGroup">
+            <span style="font-size:2rem;">👨‍👩‍👧‍👦</span>
+            <span class="qs-pill-badge" style="border-color:rgba(52,211,153,0.55);color:#6ee7b7;background:rgba(16,185,129,0.16);">실시간 멀티플레이</span>
+            <h4>모둠활동 (우리 반 친구들과 2~5인 실시간 대결)</h4>
+            <p>6자리 방 코드와 QR코드 이미지를 생성해 우리 반 친구들을 초대하고 한 말판 위에서 실시간으로 대결해요!</p>
+            <span class="qs-mode-cta">모둠 대기실 입장 →</span>
+          </button>
+        </section>
+
+        <div class="qs-char-grid">${charShowcaseHtml}</div>
+        ${soloModalHtml}
       </div>
     `;
 
-    root.querySelectorAll(".qs-char-card").forEach((card) => {
-      card.addEventListener("click", () => {
-        state.selectedCharId = card.getAttribute("data-char-id") || "lumi";
-        QuantStarsAudio.playSfx("stepJump");
-        renderLobby();
+    const loginBtn = root.querySelector("#qsGoogleLoginBtn");
+    if (loginBtn) {
+      loginBtn.addEventListener("click", () => {
+        if (window.sbAuth && typeof window.sbAuth.signInWithGoogle === "function") {
+          window.sbAuth.signInWithGoogle();
+        }
       });
-    });
+    }
 
-    root.querySelectorAll("[data-ai-cnt]").forEach((chip) => {
-      chip.addEventListener("click", () => {
-        state.aiCount = Number(chip.getAttribute("data-ai-cnt")) || 3;
-        renderLobby();
+    const backStudyBtn = root.querySelector("#qsBackToStudyBtn");
+    if (backStudyBtn) {
+      backStudyBtn.addEventListener("click", () => {
+        if (typeof window.switchElemEduSubTab === "function") {
+          window.switchElemEduSubTab("study");
+        }
       });
-    });
+    }
 
     const lobbyBgmBtn = root.querySelector("#qsLobbyBgmBtn");
     if (lobbyBgmBtn) {
@@ -1351,13 +2015,348 @@
       });
     }
 
+    const modeSoloBtn = root.querySelector("#qsBtnModeSolo");
+    if (modeSoloBtn) {
+      modeSoloBtn.addEventListener("click", () => {
+        state.showSoloSetupModal = true;
+        QuantStarsAudio.playSfx("stepJump");
+        renderLobby();
+      });
+    }
+
+    const modeGroupBtn = root.querySelector("#qsBtnModeGroup");
+    if (modeGroupBtn) {
+      modeGroupBtn.addEventListener("click", () => {
+        state.showSoloSetupModal = false;
+        state.screen = "group_lobby";
+        QuantStarsAudio.playSfx("stepJump");
+        renderGroupLobby();
+      });
+    }
+
+    root.querySelectorAll("[data-char-id]").forEach((card) => {
+      card.addEventListener("click", () => {
+        state.selectedCharId = card.getAttribute("data-char-id") || "lumi";
+        QuantStarsAudio.playSfx("stepJump");
+        renderLobby();
+      });
+    });
+
+    root.querySelectorAll("[data-ai-cnt]").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        state.aiCount = Number(chip.getAttribute("data-ai-cnt")) || 3;
+        renderLobby();
+      });
+    });
+
+    const cancelSoloBtn = root.querySelector("#qsSoloCancelBtn");
+    if (cancelSoloBtn) {
+      cancelSoloBtn.addEventListener("click", () => {
+        state.showSoloSetupModal = false;
+        renderLobby();
+      });
+    }
+
     const startBtn = root.querySelector("#qsStartGameBtn");
-    if (startBtn) startBtn.addEventListener("click", startNewGame);
+    if (startBtn) {
+      startBtn.addEventListener("click", () => {
+        state.showSoloSetupModal = false;
+        startNewGame();
+      });
+    }
   }
 
-  // ── 게임 시작 ──────────────────────────────────────────────────────────
+  // ── 모둠활동 실시간 대기실 렌더링 (6자리 방 코드 · QR코드 · 링크 복사) ──
+  function renderGroupLobby() {
+    const root = document.getElementById(ROOT_ID);
+    if (!root) return;
+
+    const prof = getQsIdentity();
+    const g = state.group;
+    const count = g.members.length;
+    const readyCount = g.members.filter((m) => m.isReady && m.charId).length;
+    const canStart = g.isHost && count >= MIN_GROUP_PLAYERS && count <= MAX_GROUP_PLAYERS && readyCount === count;
+    const inviteUrl = g.joined ? getQsInviteUrl(g.code) : "";
+    const qrUrl = inviteUrl ? getQsQrUrl(inviteUrl) : "";
+    const meMem = g.members.find((m) => m.userId === prof.id);
+
+    const authHtml = prof.loggedIn
+      ? `<span class="qs-auth-pill">🟢 ${escapeHtml(prof.name)}</span>`
+      : `<button type="button" class="qs-auth-btn" id="qsGoogleLoginBtn">🔑 Google 로그인</button>`;
+
+    const charPickerHtml = CHARACTERS.map((ch) => {
+      const owner = g.members.find((m) => m.charId === ch.id);
+      const isMine = owner && owner.userId === prof.id;
+      const isTaken = Boolean(owner && !isMine);
+      return `
+        <button type="button" class="qs-char-card ${isMine ? "selected" : ""} ${isTaken ? "is-taken" : ""}"
+          data-qs-grp-char="${ch.id}" ${isTaken ? "disabled" : ""}>
+          <div class="qs-char-preview">${getCharacterSvg(ch.id, 52)}</div>
+          <div class="qs-char-name" style="font-size:0.9rem;">${ch.name}</div>
+          <span class="qs-char-role">${isMine ? "✅ 내 캐릭터" : isTaken ? `🔒 ${escapeHtml(owner.nickname)}` : ch.role}</span>
+        </button>
+      `;
+    }).join("");
+
+    const bodyHtml = g.joined
+      ? `
+        <div class="qs-grp-wait-grid">
+          <div class="qs-qr-card">
+            <span class="qs-pill-badge">6자리 방 코드</span>
+            <div class="qs-room-code-big" id="qsRoomCodeText">${escapeHtml(g.code)}</div>
+            <h3 style="margin:0;font-size:1rem;color:#f8fafc;">📱 QR코드로 친구 초대</h3>
+            <img src="${qrUrl}" data-invite="${escapeHtml(inviteUrl)}" alt="방 ${escapeHtml(g.code)} QR코드" class="qs-qr-img"
+              onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='https://quickchart.io/qr?size=200&text='+encodeURIComponent(this.dataset.invite||'');}" />
+            <input type="text" readonly class="qs-invite-inp" id="qsInviteUrlInput" value="${escapeHtml(inviteUrl)}" aria-label="방 초대 링크" />
+            <div style="display:flex;gap:8px;width:100%;">
+              <button type="button" class="qs-btn-sm primary" style="flex:1.4;" id="qsBtnCopyLink">
+                ${g.copied ? "✅ 복사 완료!" : "🔗 링크 복사"}
+              </button>
+              <button type="button" class="qs-btn-sm" style="flex:1;" id="qsBtnCopyCode">
+                ${g.codeCopied ? "✅ 코드 복사됨" : "📋 코드 복사"}
+              </button>
+            </div>
+          </div>
+
+          <div class="qs-panel-card" style="display:flex;flex-direction:column;">
+            <h3 class="qs-panel-title">
+              <span>👨‍🚀 모둠원 현황 (${count}/${MAX_GROUP_PLAYERS}명 · 준비 ${readyCount}/${count})</span>
+              <small style="color:#6ee7b7;font-weight:700;">최소 ${MIN_GROUP_PLAYERS}명</small>
+            </h3>
+            ${
+              prof.isGuest
+                ? `
+                  <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
+                    <input type="text" class="qs-nick-inp" id="qsWaitNickInp" value="${escapeHtml(prof.name)}" maxlength="14" placeholder="내 닉네임 입력" />
+                    <button type="button" class="qs-btn-sm" id="qsBtnApplyNick">닉네임 변경</button>
+                  </div>
+                `
+                : ""
+            }
+            <div class="qs-grp-member-list">
+              ${g.members
+                .map((m) => {
+                  const ch = CHARACTERS.find((c) => c.id === m.charId);
+                  return `
+                    <div class="qs-grp-member-row">
+                      <div style="display:flex;align-items:center;gap:8px;">
+                        <span>${ch ? getCharacterSvg(ch.id, 24) : "❔"}</span>
+                        <strong>${escapeHtml(m.nickname)}${m.isHost ? " (방장)" : ""}${m.userId === prof.id ? " · 나" : ""}</strong>
+                      </div>
+                      <span class="qs-ready-tag ${m.isReady ? "ok" : ""}">${m.isReady ? "✅ 준비 완료" : "⏳ 대기 중"}</span>
+                    </div>
+                  `;
+                })
+                .join("")}
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
+              <button type="button" class="qs-btn-sm primary" style="flex:1;" id="qsBtnGrpReady">
+                ${meMem && meMem.isReady ? "⏸️ 준비 취소" : "✋ 준비 완료"}
+              </button>
+              ${
+                g.isHost
+                  ? `<button type="button" class="qs-start-cta" style="flex:1.2;" id="qsBtnGrpStart" ${canStart ? "" : "disabled"}>
+                      ${canStart ? "🚀 2~5인 탐험 시작!" : `⏳ ${MIN_GROUP_PLAYERS}명+ 준비 필요`}
+                    </button>`
+                  : `<span class="qs-pill-badge" style="min-height:44px;">방장이 시작하면 자동 출발!</span>`
+              }
+              <button type="button" class="qs-btn-sm" id="qsBtnGrpLeave">🚪 방 나가기</button>
+            </div>
+          </div>
+        </div>
+
+        <section class="qs-panel-card">
+          <h3 class="qs-panel-title">
+            <span>🎭 5등신 우주 캐릭터 선택 (루미·아스트로·스텔라·코비·노바)</span>
+            <small style="color:#94a3b8;">중복 선택 불가</small>
+          </h3>
+          <div class="qs-char-grid" style="margin-bottom:0;">${charPickerHtml}</div>
+        </section>
+      `
+      : `
+        ${
+          prof.isGuest
+            ? `
+              <div class="qs-lobby-start-bar" style="margin-bottom:14px;">
+                <span style="font-size:0.86rem;font-weight:800;color:#bae6fd;">🧑‍🚀 내 교실 닉네임:</span>
+                <input type="text" id="qsLobbyNickInp" class="qs-nick-inp" style="max-width:260px;" value="${escapeHtml(prof.name)}" maxlength="14" placeholder="이름 또는 별명 입력" />
+                <span style="font-size:0.78rem;color:#94a3b8;">비로그인 학생도 닉네임으로 바로 참여할 수 있어요!</span>
+              </div>
+            `
+            : ""
+        }
+        <div class="qs-mode-grid">
+          <div class="qs-mode-card solo" style="cursor:default;">
+            <span class="qs-pill-badge">HOST · 방 만들기</span>
+            <h4>🏠 새 모둠 방 만들기 (6자리 코드 + QR)</h4>
+            <p>6자리 방 코드와 QR코드 이미지를 생성해 우리 반 친구들을 2~5명까지 실시간으로 초대해요!</p>
+            <button type="button" class="qs-start-cta" style="margin-top:auto;" id="qsBtnCreateRoom" ${g.loading ? "disabled" : ""}>
+              ✨ 6자리 방 만들기
+            </button>
+          </div>
+
+          <div class="qs-mode-card group" style="cursor:default;">
+            <span class="qs-pill-badge" style="border-color:rgba(52,211,153,0.55);color:#6ee7b7;background:rgba(16,185,129,0.16);">GUEST · 코드 입장</span>
+            <h4>🔑 방 코드로 입장하기</h4>
+            <p>친구 화면의 QR코드를 찍거나 6자리 방 코드를 직접 입력해 같은 우주 보드판에 합류해요!</p>
+            <div style="display:flex;gap:8px;margin-top:auto;width:100%;">
+              <input type="text" id="qsRoomCodeInp" class="qs-code-inp" placeholder="예: QS4821" value="${escapeHtml(g.code)}" maxlength="6" />
+              <button type="button" class="qs-btn-sm primary" style="min-width:96px;" id="qsBtnJoinRoom" ${g.loading ? "disabled" : ""}>입장하기</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+    root.innerHTML = `
+      <div class="qs-shell" data-i18n-skip="true">
+        <header class="qs-topbar">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="qs-btn-sm" id="qsGrpBackBtn">⬅️ 모드 선택으로</button>
+            ${renderTwoLineTitleHtml("")}
+          </div>
+          <div class="qs-topbar-actions">
+            <span class="qs-pill-badge">👨‍👩‍👧‍👦 모둠 실시간 대기실 (2~5인)</span>
+            <button type="button" class="qs-btn-sm" id="qsGrpBgmBtn">
+              ${QuantStarsAudio.bgmEnabled ? "🎵 BGM ON" : "🔇 BGM OFF"}
+            </button>
+            ${authHtml}
+          </div>
+        </header>
+        ${g.errorMsg ? `<div class="qs-banner-err">⚠️ ${escapeHtml(g.errorMsg)}</div>` : ""}
+        ${g.statusMsg ? `<div class="qs-banner-info">📡 ${escapeHtml(g.statusMsg)}</div>` : ""}
+        ${bodyHtml}
+      </div>
+    `;
+
+    const backBtn = root.querySelector("#qsGrpBackBtn");
+    if (backBtn) {
+      backBtn.addEventListener("click", () => {
+        leaveQsGroupChannel();
+        state.screen = "lobby";
+        state.playMode = "solo";
+        renderLobby();
+      });
+    }
+
+    const loginBtn = root.querySelector("#qsGoogleLoginBtn");
+    if (loginBtn) {
+      loginBtn.addEventListener("click", () => {
+        if (window.sbAuth && typeof window.sbAuth.signInWithGoogle === "function") {
+          window.sbAuth.signInWithGoogle();
+        }
+      });
+    }
+
+    const grpBgmBtn = root.querySelector("#qsGrpBgmBtn");
+    if (grpBgmBtn) {
+      grpBgmBtn.addEventListener("click", () => {
+        QuantStarsAudio.setBgmEnabled(!QuantStarsAudio.bgmEnabled);
+        renderGroupLobby();
+      });
+    }
+
+    const lobbyNickInp = root.querySelector("#qsLobbyNickInp");
+    if (lobbyNickInp) {
+      lobbyNickInp.addEventListener("input", () => saveGuestNick(lobbyNickInp.value));
+    }
+
+    const waitNickBtn = root.querySelector("#qsBtnApplyNick");
+    const waitNickInp = root.querySelector("#qsWaitNickInp");
+    if (waitNickBtn && waitNickInp && meMem) {
+      waitNickBtn.addEventListener("click", async () => {
+        saveGuestNick(waitNickInp.value);
+        meMem.nickname = getQsIdentity().name;
+        await syncQsPresence();
+        renderGroupLobby();
+      });
+    }
+
+    const createBtn = root.querySelector("#qsBtnCreateRoom");
+    if (createBtn) {
+      createBtn.addEventListener("click", () => {
+        if (lobbyNickInp) saveGuestNick(lobbyNickInp.value);
+        connectQsRealtimeRoom(generateRoomCode(), true);
+      });
+    }
+
+    const codeInp = root.querySelector("#qsRoomCodeInp");
+    const joinBtn = root.querySelector("#qsBtnJoinRoom");
+    if (joinBtn) {
+      joinBtn.addEventListener("click", () => {
+        if (lobbyNickInp) saveGuestNick(lobbyNickInp.value);
+        connectQsRealtimeRoom(codeInp ? codeInp.value : "", false);
+      });
+    }
+    if (codeInp) {
+      codeInp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          if (lobbyNickInp) saveGuestNick(lobbyNickInp.value);
+          connectQsRealtimeRoom(codeInp.value, false);
+        }
+      });
+    }
+
+    const copyBtn = root.querySelector("#qsBtnCopyLink");
+    if (copyBtn && inviteUrl) {
+      copyBtn.addEventListener("click", async () => {
+        await copyTextSafe(inviteUrl);
+        g.copied = true;
+        renderGroupLobby();
+      });
+    }
+
+    const copyCodeBtn = root.querySelector("#qsBtnCopyCode");
+    if (copyCodeBtn && g.code) {
+      copyCodeBtn.addEventListener("click", async () => {
+        await copyTextSafe(g.code);
+        g.codeCopied = true;
+        renderGroupLobby();
+      });
+    }
+
+    root.querySelectorAll("[data-qs-grp-char]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!meMem) return;
+        const cid = btn.getAttribute("data-qs-grp-char");
+        if (g.members.some((m) => m.charId === cid && m.userId !== prof.id)) return;
+        meMem.charId = cid;
+        await syncQsPresence();
+        renderGroupLobby();
+      });
+    });
+
+    const readyBtn = root.querySelector("#qsBtnGrpReady");
+    if (readyBtn && meMem) {
+      readyBtn.addEventListener("click", async () => {
+        if (!meMem.charId) {
+          g.errorMsg = "먼저 5등신 우주 캐릭터를 선택해 주세요!";
+          renderGroupLobby();
+          return;
+        }
+        g.errorMsg = "";
+        meMem.isReady = !meMem.isReady;
+        await syncQsPresence();
+        renderGroupLobby();
+      });
+    }
+
+    const startGrpBtn = root.querySelector("#qsBtnGrpStart");
+    if (startGrpBtn) startGrpBtn.addEventListener("click", startGroupGame);
+
+    const leaveBtn = root.querySelector("#qsBtnGrpLeave");
+    if (leaveBtn) {
+      leaveBtn.addEventListener("click", () => {
+        leaveQsGroupChannel();
+        renderGroupLobby();
+      });
+    }
+  }
+
+  // ── 혼자하기 게임 시작 ──────────────────────────────────────────────────
   function startNewGame() {
     const initP = initPrices();
+    state.playMode = "solo";
     state.screen = "playing";
     state.maxTurns = 12;
     state.currentTurn = 1;
@@ -1378,6 +2377,7 @@
     state.lastNewsOutcomeText = "";
     state.triggeredRoundQuizzes = {};
     state.reflectionMemo = "";
+    state.remoteActionHint = "";
     recordRoundPriceSnapshot(1);
     state.logs = [
       `🚀 [1라운드 시작] 전원 ${formatCoins(INITIAL_COINS)}C, 6개 기업 ${formatCoins(INITIAL_STOCK_PRICE)}C로 출발!`,
@@ -1395,8 +2395,10 @@
     if (!root) return;
 
     const activeP = state.players[state.activePlayerIdx];
-    const isHumanTurn = activeP && activeP.isHuman && state.screen === "playing";
+    const human = getLocalHumanPlayer() || state.players[0];
+    const isHumanTurn = isActiveLocalClient();
     const canRoll = isHumanTurn && !state.isBusy && !state.modal && !state.warpPending;
+    const isGroup = state.playMode === "group";
 
     const tilesHtml = BOARD_TILES.map((t) => {
       const gp = getGridPos(t.idx);
@@ -1411,7 +2413,7 @@
         : `<span class="qs-tile-sub">${t.sub}</span>`;
       const focusCls = activeP && activeP.pos === t.idx ? "is-current-focus" : "";
       const warnCls = isWarn ? "is-restructured" : "";
-      const warpCls = state.warpPending && isCompany ? "warp-selectable" : "";
+      const warpCls = state.warpPending && isHumanTurn && isCompany ? "warp-selectable" : "";
 
       return `
         <div class="qs-tile ${focusCls} ${warnCls} ${warpCls}" data-tile-idx="${t.idx}" style="grid-row:${gp.row};grid-column:${gp.col};">
@@ -1428,7 +2430,7 @@
       .map(
         (p, idx) => `
       <div class="qs-token ${p.animState} ${idx === state.activePlayerIdx ? "is-active-turn" : ""}" data-pidx="${idx}">
-        <span class="qs-token-tag" style="border-color:${p.color};">${p.shortName}</span>
+        <span class="qs-token-tag" style="border-color:${p.color};">${escapeHtml(p.shortName)}</span>
         <div class="qs-token-motion">
           <div class="qs-token-facing ${p.facing}">
             ${getCharacterSvg(p.charId, 40)}
@@ -1444,12 +2446,13 @@
         const total = getTotalWealth(p);
         const divCnt = getDiversifiedCount(p);
         const restBadge = p.restTurns > 0 ? ` · ❄️휴식(${p.restTurns})` : "";
+        const isMeTag = human && p.id === human.id && isGroup ? " ⭐" : "";
         return `
           <div class="qs-player-row ${idx === state.activePlayerIdx ? "active" : ""}">
             <div class="qs-player-left">
               <div class="qs-player-mini-svg">${getCharacterSvg(p.charId, 26)}</div>
               <div class="qs-player-meta">
-                <span class="qs-player-name">${p.name}</span>
+                <span class="qs-player-name">${escapeHtml(p.name)}${isMeTag}</span>
                 <span class="qs-player-sub">분산 ${divCnt}종목 · 배당누적 ${formatCoins(p.totalDividends)}C${restBadge}</span>
               </div>
             </div>
@@ -1462,7 +2465,6 @@
       })
       .join("");
 
-    const human = state.players[0];
     const stocksHtml = Object.values(COMPANIES)
       .map((c) => {
         const price = state.prices[c.id];
@@ -1471,7 +2473,7 @@
         const diffText = diffPct > 0 ? `+${diffPct.toFixed(0)}%` : `${diffPct.toFixed(0)}%`;
         const qty = human ? human.holdings[c.id] || 0 : 0;
         const isWarn = state.restructuredFlags[c.id];
-        const canBuy = isHumanTurn && !state.isBusy && !state.warpPending && human.cash >= price;
+        const canBuy = isHumanTurn && !state.isBusy && !state.warpPending && human && human.cash >= price;
         const canSell = isHumanTurn && !state.isBusy && !state.warpPending && qty > 0;
         return `
           <div class="qs-stock-row">
@@ -1494,23 +2496,29 @@
       : "";
 
     const centerAnalyticsHtml = renderCenterAnalyticsHtml(human);
-    const logsHtml = state.logs.map((l) => `<div class="qs-log-item">${l}</div>`).join("");
+    const logsHtml = state.logs.map((l) => `<div class="qs-log-item">${escapeHtml(l)}</div>`).join("");
+    const statusLabel = state.warpPending && isHumanTurn
+      ? "🌀 보드 위 원하는 기업 칸을 클릭하세요!"
+      : !isHumanTurn && isGroup && state.remoteActionHint
+        ? escapeHtml(state.remoteActionHint)
+        : `🛸 ${activeP ? escapeHtml(activeP.name) : ""}의 턴`;
 
     root.innerHTML = `
       <div class="qs-shell" data-i18n-skip="true">
         <header class="qs-topbar">
           ${renderTwoLineTitleHtml("")}
           <div class="qs-topbar-actions">
+            ${isGroup && state.group.code ? `<span class="qs-pill-badge">🟢 방 ${escapeHtml(state.group.code)} (${state.players.length}인 모둠)</span>` : ""}
             <span class="qs-pill-badge">🪐 라운드 ${Math.min(state.currentTurn, state.maxTurns)} / ${state.maxTurns}</span>
-            <span class="qs-pill-badge">🎯 차례: ${activeP ? activeP.name : "-"}</span>
+            <span class="qs-pill-badge">🎯 차례: ${activeP ? escapeHtml(activeP.name) : "-"}</span>
             <button type="button" class="qs-btn-sm" id="qsToggleBgmBtn">
               ${QuantStarsAudio.bgmEnabled ? "🎵 우주 BGM ON" : "🔇 우주 BGM OFF"}
             </button>
             <button type="button" class="qs-btn-sm" id="qsToggleSfxBtn">
               ${QuantStarsAudio.sfxEnabled ? "🔊 효과음 ON" : "🔇 효과음 OFF"}
             </button>
-            <button type="button" class="qs-btn-sm" id="qsBackLobbyBtn">캐릭터 선택</button>
-            <button type="button" class="qs-btn-sm primary" id="qsRestartBtn">새 게임</button>
+            <button type="button" class="qs-btn-sm" id="qsBackLobbyBtn">${isGroup ? "🚪 모둠 나가기" : "모드 선택"}</button>
+            ${(!isGroup || state.group.isHost) ? `<button type="button" class="qs-btn-sm primary" id="qsRestartBtn">새 게임</button>` : ""}
           </div>
         </header>
 
@@ -1521,8 +2529,8 @@
 
               <div class="qs-center-plaza">
                 <div class="qs-plaza-status">
-                  <span>${state.warpPending ? "🌀 보드 위 원하는 기업 칸을 클릭하세요!" : `🛸 ${activeP ? activeP.name : ""}의 턴`}</span>
-                  <span style="color:#fde047;">분산투자 ${human ? getDiversifiedCount(human) : 0}/6</span>
+                  <span>${statusLabel}</span>
+                  <span style="color:#fde047;">내 분산 ${human ? getDiversifiedCount(human) : 0}/6</span>
                 </div>
 
                 ${forecastBanner}
@@ -1542,9 +2550,9 @@
                       <div class="qs-dice-shadow"></div>
                     </div>
                   </div>
-                  <div class="qs-dice-result-line" id="qsDiceResultText">${state.diceText}</div>
+                  <div class="qs-dice-result-line" id="qsDiceResultText">${escapeHtml(state.diceText)}</div>
                   <button type="button" class="qs-roll-btn" id="qsRollDiceBtn" ${canRoll ? "" : "disabled"}>
-                    🎲 3D 주사위 굴리기
+                    ${isHumanTurn ? "🎲 3D 주사위 굴리기" : `⏳ ${activeP ? escapeHtml(activeP.shortName) : "상대"} 차례`}
                   </button>
                 </div>
 
@@ -1668,11 +2676,15 @@
   function renderModalHtml() {
     const m = state.modal;
     if (!m) return "";
+    if (m.type !== "finished" && state.playMode === "group" && !isActiveLocalClient()) {
+      return "";
+    }
+
+    const human = getLocalHumanPlayer() || state.players[0];
 
     // ── 스마트 주식 주문창 ──
     if (m.type === "company") {
       const comp = COMPANIES[m.companyId];
-      const human = state.players[0];
       const basePrice = state.prices[comp.id];
       const prev = state.prevPrices[comp.id] || INITIAL_STOCK_PRICE;
       const diffPct = prev > 0 ? ((basePrice - prev) / prev) * 100 : 0;
@@ -1765,7 +2777,6 @@
       const p1 = ranked[0];
       const p2 = ranked[1] || ranked[0];
       const p3 = ranked[2] || ranked[0];
-      const human = state.players[0];
       const humanTotal = getTotalWealth(human);
       const humanRetPct = (((humanTotal - INITIAL_COINS) / INITIAL_COINS) * 100).toFixed(1);
       const humanDivCnt = getDiversifiedCount(human);
@@ -1791,7 +2802,7 @@
               <div style="display:flex;align-items:center;gap:8px;">
                 <span style="font-size:1.15rem;">${medal}</span>
                 <div>
-                  <div style="font-weight:800;font-size:0.84rem;">${p.name}</div>
+                  <div style="font-weight:800;font-size:0.84rem;">${escapeHtml(p.name)}</div>
                   <div style="font-size:0.71rem;color:#94a3b8;">현금 ${formatCoins(p.cash)}C · 주식 ${formatCoins(getStockValue(p))}C · 누적배당 ${formatCoins(p.totalDividends)}C</div>
                 </div>
               </div>
@@ -1805,6 +2816,7 @@
         .join("");
 
       const defaultMemo = state.reflectionMemo || `나는 ${humanDivCnt}개 기업에 분산투자하며 배당과 뉴스 확률(80%)을 함께 살펴보았다.`;
+      const isGroup = state.playMode === "group";
 
       return `
         <div class="qs-modal-backdrop">
@@ -1816,18 +2828,18 @@
             <div class="qs-ceremony-stage">
               <div class="qs-podium-col">
                 ${getCharacterSvg(p2.charId, 46)}
-                <div style="font-size:0.76rem;font-weight:800;">${p2.shortName}</div>
+                <div style="font-size:0.76rem;font-weight:800;">${escapeHtml(p2.shortName)}</div>
                 <div class="qs-podium-step p2">🥈 2위<br>${formatCoins(getTotalWealth(p2))}C</div>
               </div>
               <div class="qs-podium-col">
                 <div style="font-size:1.1rem;">👑</div>
                 ${getCharacterSvg(p1.charId, 54)}
-                <div style="font-size:0.82rem;font-weight:900;color:#fde047;">${p1.shortName}</div>
+                <div style="font-size:0.82rem;font-weight:900;color:#fde047;">${escapeHtml(p1.shortName)}</div>
                 <div class="qs-podium-step p1">🥇 1위<br>${formatCoins(getTotalWealth(p1))}C</div>
               </div>
               <div class="qs-podium-col">
                 ${getCharacterSvg(p3.charId, 44)}
-                <div style="font-size:0.76rem;font-weight:800;">${p3.shortName}</div>
+                <div style="font-size:0.76rem;font-weight:800;">${escapeHtml(p3.shortName)}</div>
                 <div class="qs-podium-step p3">🥉 3위<br>${formatCoins(getTotalWealth(p3))}C</div>
               </div>
             </div>
@@ -1838,19 +2850,19 @@
             <div class="qs-awards-grid">
               <div class="qs-award-card">
                 <div class="qs-award-title">🏆 최고 수익왕</div>
-                <div class="qs-award-winner">${topReturnWinner.name} (${formatCoins(getTotalWealth(topReturnWinner))}C)</div>
+                <div class="qs-award-winner">${escapeHtml(topReturnWinner.name)} (${formatCoins(getTotalWealth(topReturnWinner))}C)</div>
               </div>
               <div class="qs-award-card">
                 <div class="qs-award-title">🛡️ 최고의 분산투자 퀀트상</div>
-                <div class="qs-award-winner">${bestDiversifyWinner.name} (${getDiversifiedCount(bestDiversifyWinner)}종목 보유)</div>
+                <div class="qs-award-winner">${escapeHtml(bestDiversifyWinner.name)} (${getDiversifiedCount(bestDiversifyWinner)}종목 보유)</div>
               </div>
               <div class="qs-award-card">
                 <div class="qs-award-title">🍯 꾸준한 배당 수집가상</div>
-                <div class="qs-award-winner">${bestDivCollectWinner.name} (배당 ${formatCoins(bestDivCollectWinner.totalDividends)}C)</div>
+                <div class="qs-award-winner">${escapeHtml(bestDivCollectWinner.name)} (배당 ${formatCoins(bestDivCollectWinner.totalDividends)}C)</div>
               </div>
               <div class="qs-award-card">
                 <div class="qs-award-title">🧮 수학·경제 퀴즈 마스터상</div>
-                <div class="qs-award-winner">${quizMasterWinner.name} (${quizMasterWinner.quizCorrectCount}문제 정답)</div>
+                <div class="qs-award-winner">${escapeHtml(quizMasterWinner.name)} (${quizMasterWinner.quizCorrectCount}문제 정답)</div>
               </div>
             </div>
 
@@ -1875,7 +2887,7 @@
                 </div>
               </div>
               <label for="qsReflectionInput" style="display:block;font-size:0.75rem;font-weight:700;color:#bae6fd;margin-bottom:4px;">✍️ 한 줄 투자 성찰 메모 (수정 가능):</label>
-              <textarea id="qsReflectionInput" class="qs-inquiry-memo">${defaultMemo}</textarea>
+              <textarea id="qsReflectionInput" class="qs-inquiry-memo">${escapeHtml(defaultMemo)}</textarea>
               <div class="qs-inquiry-actions">
                 <button type="button" class="qs-btn-sm" id="qsCopyInquiryBtn">📋 탐구 요약 복사</button>
                 <button type="button" class="qs-btn-sm" id="qsPrintInquiryBtn">🖨️ 탐구 카드 인쇄/저장</button>
@@ -1884,8 +2896,8 @@
             </section>
 
             <div class="qs-modal-actions">
-              <button type="button" class="qs-btn-sm" id="qsFinishLobbyBtn">캐릭터 선택으로</button>
-              <button type="button" class="qs-btn-sm primary" id="qsFinishRestartBtn">다시 플레이</button>
+              <button type="button" class="qs-btn-sm" id="qsFinishLobbyBtn">${isGroup ? "모둠 나가기" : "모드 선택으로"}</button>
+              ${(!isGroup || state.group.isHost) ? `<button type="button" class="qs-btn-sm primary" id="qsFinishRestartBtn">다시 플레이</button>` : ""}
             </div>
           </div>
         </div>
@@ -1918,6 +2930,10 @@
     const backBtn = root.querySelector("#qsBackLobbyBtn");
     if (backBtn) {
       backBtn.addEventListener("click", () => {
+        if (state.playMode === "group") {
+          leaveQsGroupChannel();
+          state.playMode = "solo";
+        }
         state.screen = "lobby";
         state.modal = null;
         state.isBusy = false;
@@ -1926,24 +2942,40 @@
     }
 
     const restartBtn = root.querySelector("#qsRestartBtn");
-    if (restartBtn) restartBtn.addEventListener("click", startNewGame);
+    if (restartBtn) {
+      restartBtn.addEventListener("click", () => {
+        if (state.playMode === "group") {
+          if (state.group.isHost) startGroupGame();
+        } else {
+          startNewGame();
+        }
+      });
+    }
 
     root.querySelectorAll("[data-quick-buy]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (!isActiveLocalClient()) return;
+        const human = getLocalHumanPlayer();
         const cid = btn.getAttribute("data-quick-buy");
-        executeBuy(state.players[0], cid, 1);
-        renderGame();
+        if (human && executeBuy(human, cid, 1)) {
+          if (state.playMode === "group") broadcastQsState();
+          renderGame();
+        }
       });
     });
     root.querySelectorAll("[data-quick-sell]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (!isActiveLocalClient()) return;
+        const human = getLocalHumanPlayer();
         const cid = btn.getAttribute("data-quick-sell");
-        executeSell(state.players[0], cid, 1);
-        renderGame();
+        if (human && executeSell(human, cid, 1)) {
+          if (state.playMode === "group") broadcastQsState();
+          renderGame();
+        }
       });
     });
 
-    if (state.warpPending) {
+    if (state.warpPending && isActiveLocalClient()) {
       root.querySelectorAll(".qs-tile.warp-selectable").forEach((tileEl) => {
         tileEl.addEventListener("click", () => {
           handleWarpSelection(Number(tileEl.getAttribute("data-tile-idx")));
@@ -1956,8 +2988,10 @@
       closeBtn.addEventListener("click", () => {
         const resumeHumanRoll = state.modal && state.modal.resumeTurnAfterQuiz;
         state.modal = null;
+        state.remoteActionHint = "";
         if (resumeHumanRoll) {
           state.isBusy = false;
+          if (state.playMode === "group") broadcastQsState();
           renderGame();
         } else {
           finishOrExtraRollTurn();
@@ -1967,10 +3001,12 @@
 
     root.querySelectorAll("[data-qs-buy]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const human = getLocalHumanPlayer();
         const qty = Number(btn.getAttribute("data-qs-buy")) || 1;
-        if (state.modal && state.modal.companyId && qty > 0) {
-          executeBuy(state.players[0], state.modal.companyId, qty);
+        if (human && state.modal && state.modal.companyId && qty > 0) {
+          executeBuy(human, state.modal.companyId, qty);
           state.modal = null;
+          state.remoteActionHint = "";
           finishOrExtraRollTurn();
         }
       });
@@ -1978,10 +3014,12 @@
 
     root.querySelectorAll("[data-qs-sell]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const human = getLocalHumanPlayer();
         const qty = Number(btn.getAttribute("data-qs-sell")) || 1;
-        if (state.modal && state.modal.companyId && qty > 0) {
-          executeSell(state.players[0], state.modal.companyId, qty);
+        if (human && state.modal && state.modal.companyId && qty > 0) {
+          executeSell(human, state.modal.companyId, qty);
           state.modal = null;
+          state.remoteActionHint = "";
           finishOrExtraRollTurn();
         }
       });
@@ -1996,6 +3034,10 @@
     const finLobby = root.querySelector("#qsFinishLobbyBtn");
     if (finLobby) {
       finLobby.addEventListener("click", () => {
+        if (state.playMode === "group") {
+          leaveQsGroupChannel();
+          state.playMode = "solo";
+        }
         state.screen = "lobby";
         state.modal = null;
         renderLobby();
@@ -2003,7 +3045,15 @@
     }
 
     const finRestart = root.querySelector("#qsFinishRestartBtn");
-    if (finRestart) finRestart.addEventListener("click", startNewGame);
+    if (finRestart) {
+      finRestart.addEventListener("click", () => {
+        if (state.playMode === "group") {
+          if (state.group.isHost) startGroupGame();
+        } else {
+          startNewGame();
+        }
+      });
+    }
 
     const memoInput = root.querySelector("#qsReflectionInput");
     if (memoInput) {
@@ -2015,7 +3065,7 @@
     const copyBtn = root.querySelector("#qsCopyInquiryBtn");
     if (copyBtn) {
       copyBtn.addEventListener("click", () => {
-        const human = state.players[0];
+        const human = getLocalHumanPlayer() || state.players[0];
         const total = getTotalWealth(human);
         const retPct = (((total - INITIAL_COINS) / INITIAL_COINS) * 100).toFixed(1);
         const divCnt = getDiversifiedCount(human);
@@ -2032,22 +3082,16 @@
         ].join("\n");
 
         const statusEl = root.querySelector("#qsCopyStatusMsg");
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(() => {
-            if (statusEl) statusEl.textContent = "✅ 클립보드에 복사되었습니다!";
-          }).catch(() => {
-            if (statusEl) statusEl.textContent = "✅ 요약 텍스트 생성 완료!";
-          });
-        } else {
-          if (statusEl) statusEl.textContent = "✅ 요약 텍스트가 준비되었습니다!";
-        }
+        copyTextSafe(text).then((ok) => {
+          if (statusEl) statusEl.textContent = ok ? "✅ 클립보드에 복사되었습니다!" : "✅ 요약 텍스트가 준비되었습니다!";
+        });
       });
     }
 
     const printBtn = root.querySelector("#qsPrintInquiryBtn");
     if (printBtn) {
       printBtn.addEventListener("click", () => {
-        const human = state.players[0];
+        const human = getLocalHumanPlayer() || state.players[0];
         const total = getTotalWealth(human);
         const retPct = (((total - INITIAL_COINS) / INITIAL_COINS) * 100).toFixed(1);
         const divCnt = getDiversifiedCount(human);
@@ -2072,13 +3116,13 @@
           </style></head><body>
           <div class="box">
             <h1>🚀 퀀트 스타즈: 우주 주식 투자 대모험 · 탐구 활동 요약</h1>
-            <p>2022 개정 교육과정 연계 초등 4~6학년 퀀트 탐구 활동 기록 (${human.name})</p>
+            <p>2022 개정 교육과정 연계 초등 4~6학년 퀀트 탐구 활동 기록 (${escapeHtml(human.name)})</p>
             <div class="grid">
               <div class="stat"><span>최종 수익률</span><strong>${Number(retPct) >= 0 ? "+" : ""}${retPct}% (${formatCoins(total)}C)</strong></div>
               <div class="stat"><span>분산투자 종목</span><strong>${divCnt} / 6종목</strong></div>
               <div class="stat"><span>수학·사회 정답률</span><strong>${human.quizCorrectCount}/${human.quizAttemptedCount} (${accPct}%)</strong></div>
             </div>
-            <div class="memo"><strong>✍️ 한 줄 투자 성찰 메모</strong><p>${memo.replace(/</g, "&lt;")}</p></div>
+            <div class="memo"><strong>✍️ 한 줄 투자 성찰 메모</strong><p>${escapeHtml(memo)}</p></div>
           </div>
           <script>setTimeout(function(){window.print();}, 200);<\/script></body></html>
         `);
@@ -2231,24 +3275,41 @@
     stepOnce();
   }
 
-  // ── 사람 턴 굴리기 (더블 보너스 1회 포함) ───────────────────────────────
+  // ── 사람 턴 굴리기 (더블 보너스 1회 포함 · 멀티플레이 지원) ────────────────
   function handleHumanRoll() {
     if (state.isBusy || state.screen !== "playing") return;
-    const p = state.players[0];
-    if (!p || state.activePlayerIdx !== 0) return;
+    if (!isActiveLocalClient()) return;
+    const pIdx = state.activePlayerIdx;
+    const p = state.players[pIdx];
+    if (!p) return;
 
     state.isBusy = true;
 
     if (p.restTurns > 0) {
       rollTwo3DDice((d1, d2, sum, isDouble) => {
+        if (state.playMode === "group") {
+          broadcastQsEvent("qs_dice_rolled", {
+            rollerId: p.id,
+            turnIdx: pIdx,
+            d1,
+            d2,
+            spinCount: state.diceSpinCount,
+            isRest: true,
+            isDouble,
+            sum,
+            diceText: state.diceText,
+          });
+        }
         if (isDouble) {
           p.restTurns = 0;
           state.extraRollUsedThisTurn = true;
           addLog(`❄️ ${p.name} 더블(${d1},${d2})로 소행성 탈출! ${sum}칸 이동합니다.`);
-          movePlayerStepByStep(0, sum, () => handleTileLanding(0, false));
+          movePlayerStepByStep(pIdx, sum, () => handleTileLanding(pIdx, false));
         } else {
           p.restTurns -= 1;
           addLog(`❄️ ${p.name} 서킷브레이커 소행성 휴식 중 (남은 휴식 ${p.restTurns}턴)`);
+          state.remoteActionHint = `❄️ ${p.shortName}님이 소행성 휴식 알림을 확인 중...`;
+          if (state.playMode === "group") broadcastQsState();
           state.modal = {
             type: "info",
             title: "❄️ 서킷브레이커 소행성 휴식",
@@ -2269,7 +3330,20 @@
       } else {
         addLog(`🎲 ${p.name} 주사위 [${d1}] + [${d2}] = ${sum}칸 이동!`);
       }
-      movePlayerStepByStep(0, sum, () => handleTileLanding(0, bonusRoll));
+      if (state.playMode === "group") {
+        broadcastQsEvent("qs_dice_rolled", {
+          rollerId: p.id,
+          turnIdx: pIdx,
+          d1,
+          d2,
+          spinCount: state.diceSpinCount,
+          isRest: false,
+          isDouble,
+          sum,
+          diceText: state.diceText,
+        });
+      }
+      movePlayerStepByStep(pIdx, sum, () => handleTileLanding(pIdx, bonusRoll));
     });
   }
 
@@ -2278,10 +3352,13 @@
     const player = state.players[pIdx];
     const tile = BOARD_TILES[player.pos];
     player._pendingBonusRoll = Boolean(bonusRollAfter);
+    const isController = state.playMode === "group" ? (player.id === getQsIdentity().id) : player.isHuman;
 
     if (tile.type === "start") {
       const res = grantStationSalaryAndDividend(player, pIdx);
-      if (player.isHuman) {
+      if (isController) {
+        state.remoteActionHint = `🛸 ${player.shortName}님이 우주 정거장 월급·배당을 수령 중...`;
+        if (state.playMode === "group") broadcastQsState();
         state.modal = {
           type: "info",
           title: "🛸 우주 정거장 도착!",
@@ -2293,7 +3370,7 @@
         };
         state.isBusy = false;
         renderGame();
-      } else {
+      } else if (state.playMode !== "group") {
         setTimeout(() => finishOrExtraRollTurn(), 520);
       }
       return;
@@ -2301,11 +3378,13 @@
 
     if (tile.type === "company") {
       const comp = COMPANIES[tile.companyId];
-      if (player.isHuman) {
+      if (isController) {
+        state.remoteActionHint = `${comp.emoji} ${player.shortName}님이 [${comp.name}] 주문을 고민 중...`;
+        if (state.playMode === "group") broadcastQsState();
         state.modal = { type: "company", companyId: comp.id };
         state.isBusy = false;
         renderGame();
-      } else {
+      } else if (state.playMode !== "group") {
         runAiCompanyDecision(player, comp.id);
         setTimeout(() => finishOrExtraRollTurn(), 500);
       }
@@ -2313,13 +3392,14 @@
     }
 
     if (tile.type === "news") {
-      // 뉴스 칸 도착 시 현재 예고된 뉴스 즉시 결과 발동 + 새 80% 예고 공개!
       resolvePendingForecast();
       const outcomeMsg = state.lastNewsOutcomeText;
       state.pendingForecast = pickNextForecast();
       addLog(`📰 [새 예고 뉴스] ${state.pendingForecast.headline}`);
 
-      if (player.isHuman) {
+      if (isController) {
+        state.remoteActionHint = `📰 ${player.shortName}님이 우주 뉴스 속보를 확인 중...`;
+        if (state.playMode === "group") broadcastQsState();
         state.modal = {
           type: "info",
           title: "📰 우주 뉴스 속보 도착!",
@@ -2327,7 +3407,7 @@
         };
         state.isBusy = false;
         renderGame();
-      } else {
+      } else if (state.playMode !== "group") {
         setTimeout(() => finishOrExtraRollTurn(), 520);
       }
       return;
@@ -2339,12 +3419,14 @@
       player.cash += factorBonus;
       addLog(`📊 ${player.name} 퀀트 팩터 연구소 보너스 +${formatCoins(factorBonus)}C`);
 
-      if (player.isHuman) {
+      if (isController) {
         const quiz = buildCurriculumMission();
+        state.remoteActionHint = `📊 ${player.shortName}님이 퀀트 팩터 연구소 퀴즈를 푸는 중...`;
+        if (state.playMode === "group") broadcastQsState();
         state.modal = { type: "quiz", quiz, factorBonus, isSurprise: false, resumeTurnAfterQuiz: false };
         state.isBusy = false;
         renderGame();
-      } else {
+      } else if (state.playMode !== "group") {
         player.quizAttemptedCount += 1;
         if (Math.random() < 0.7) player.quizCorrectCount += 1;
         setTimeout(() => finishOrExtraRollTurn(), 500);
@@ -2357,7 +3439,9 @@
       player._pendingBonusRoll = false;
       QuantStarsAudio.playSfx("circuitBreaker");
       addLog(`❄️ ${player.name} 서킷브레이커 소행성 도착! 2턴 휴식 (더블 시 탈출)`);
-      if (player.isHuman) {
+      if (isController) {
+        state.remoteActionHint = `❄️ ${player.shortName}님이 서킷브레이커 소행성에 착륙!`;
+        if (state.playMode === "group") broadcastQsState();
         state.modal = {
           type: "info",
           title: "❄️ 서킷브레이커 소행성!",
@@ -2365,19 +3449,21 @@
         };
         state.isBusy = false;
         renderGame();
-      } else {
+      } else if (state.playMode !== "group") {
         setTimeout(() => finishOrExtraRollTurn(), 500);
       }
       return;
     }
 
     if (tile.type === "warp") {
-      if (player.isHuman) {
+      if (isController) {
         state.warpPending = true;
         state.isBusy = false;
+        state.remoteActionHint = `🌀 ${player.shortName}님이 워프 이동할 기업을 고르는 중...`;
         addLog("🌀 퀀트 워프 게이트! 보드에서 이동하고 싶은 기업 칸을 클릭하세요.");
+        if (state.playMode === "group") broadcastQsState();
         renderGame();
-      } else {
+      } else if (state.playMode !== "group") {
         const companyTiles = BOARD_TILES.filter((t) => t.type === "company");
         const pick = companyTiles[Math.floor(Math.random() * companyTiles.length)];
         player.pos = pick.idx;
@@ -2394,7 +3480,9 @@
       const fee = Math.min(player.cash, Math.max(200, Math.round((getStockValue(player) * 0.04) / 10) * 10));
       player.cash = Math.max(0, player.cash - fee);
       addLog(`💰 ${player.name} 퀀트 세금·수수료 정산소 -${formatCoins(fee)}C`);
-      if (player.isHuman) {
+      if (isController) {
+        state.remoteActionHint = `💰 ${player.shortName}님이 세금·수수료를 정산 중...`;
+        if (state.playMode === "group") broadcastQsState();
         state.modal = {
           type: "info",
           title: "💰 퀀트 세금·수수료 정산소",
@@ -2402,7 +3490,7 @@
         };
         state.isBusy = false;
         renderGame();
-      } else {
+      } else if (state.playMode !== "group") {
         setTimeout(() => finishOrExtraRollTurn(), 480);
       }
     }
@@ -2422,8 +3510,9 @@
       shouldBuy = price >= 1000 || (fc && fc.companyId === companyId && fc.direction > 0);
     } else if (ai.aiStyle === "dividend") {
       shouldBuy = comp.dividend >= 100 || ai.cash >= price * 1.6;
+    } else if (ai.aiStyle === "balanced") {
+      shouldBuy = price <= 1250 || comp.dividend >= 80 || (fc && fc.companyId === companyId && fc.direction > 0);
     } else {
-      // diversify
       shouldBuy = (ai.holdings[companyId] || 0) === 0 || ai.cash >= price * 2.2;
     }
 
@@ -2434,26 +3523,33 @@
   }
 
   function handleWarpSelection(targetIdx) {
-    if (!state.warpPending) return;
+    if (!state.warpPending || !isActiveLocalClient()) return;
     const tile = BOARD_TILES[targetIdx];
     if (!tile || tile.type !== "company") return;
 
+    const pIdx = state.activePlayerIdx;
+    const human = state.players[pIdx];
+    if (!human) return;
+
     state.warpPending = false;
     state.isBusy = true;
-    const human = state.players[0];
+    state.remoteActionHint = "";
     human.pos = targetIdx;
     human.facing = getFacingByPos(targetIdx);
     QuantStarsAudio.playSfx("buyStock");
     addLog(`🌀 ${human.name} 워프 게이트로 ${COMPANIES[tile.companyId].name}에 도착했습니다!`);
+    if (state.playMode === "group") broadcastQsState();
     renderGame();
     spawnLandRipple(targetIdx);
-    setTimeout(() => handleTileLanding(0, human._pendingBonusRoll), 420);
+    setTimeout(() => handleTileLanding(pIdx, human._pendingBonusRoll), 420);
   }
 
   function handleQuizAnswer(chosenIdx) {
     const m = state.modal;
     if (!m || m.type !== "quiz") return;
-    const human = state.players[0];
+    const pIdx = state.activePlayerIdx;
+    const human = state.players[pIdx] || getLocalHumanPlayer();
+    if (!human) return;
     human.quizAttemptedCount += 1;
     const correct = chosenIdx === m.quiz.ans;
     let reward = 0;
@@ -2463,7 +3559,7 @@
       reward = 600 + (human.perkType === "quiz_bonus" ? 200 : 0);
       human.cash += reward;
       QuantStarsAudio.playSfx("quizCorrect");
-      triggerCelebration(0, true);
+      triggerCelebration(pIdx, true);
       addLog(`🎓 [2022 미션 정답!] ${human.name} 퀀트 장학금 +${formatCoins(reward)}코인 획득!`);
     } else {
       addLog(`📘 [2022 미션 오답] 해설을 읽고 다음 라운드에 다시 도전해요!`);
@@ -2478,6 +3574,7 @@
       title: correct ? `🎉 정답입니다! (+${formatCoins(reward)}C 퀀트 장학금)` : "📘 아쉬워요! 풀이 해설을 확인해요",
       desc: `${m.quiz.explain}${baseInfo || rewardInfo ? `<br><br>${baseInfo}${rewardInfo} 지급 완료!` : ""}`,
     };
+    if (state.playMode === "group") broadcastQsState();
     renderGame();
   }
 
@@ -2488,9 +3585,11 @@
 
     if (curP && curP._pendingBonusRoll) {
       curP._pendingBonusRoll = false;
-      if (curP.isHuman) {
+      state.remoteActionHint = "";
+      if (state.playMode === "group" || curP.isHuman) {
         state.isBusy = false;
-        state.diceText = "✨ 더블 보너스! 3D 주사위를 1회 더 굴리세요!";
+        state.diceText = `✨ ${curP.shortName} 더블 보너스! 3D 주사위를 1회 더 굴리세요!`;
+        if (state.playMode === "group") broadcastQsState();
         renderGame();
         return;
       } else {
@@ -2513,8 +3612,12 @@
       if (endedP.perkType === "diversify_bonus" && getDiversifiedCount(endedP) >= 3) {
         endedP.cash += 150;
       }
+      if (endedP.perkType === "pilot_compound" && getDiversifiedCount(endedP) >= 2) {
+        endedP.cash += 100;
+      }
     }
 
+    state.remoteActionHint = "";
     const nextIdx = (state.activePlayerIdx + 1) % state.players.length;
     if (nextIdx === 0) {
       if (state.currentTurn >= state.maxTurns) {
@@ -2522,6 +3625,7 @@
         state.isBusy = false;
         state.modal = { type: "finished" };
         QuantStarsAudio.playSfx("quizCorrect");
+        if (state.playMode === "group") broadcastQsState();
         renderGame();
         return;
       }
@@ -2542,7 +3646,16 @@
         state.activePlayerIdx = nextIdx;
         state.extraRollUsedThisTurn = false;
         state.isBusy = false;
-        state.modal = { type: "quiz", quiz, factorBonus: 0, isSurprise: true, resumeTurnAfterQuiz: true };
+        const firstP = state.players[nextIdx];
+        if (state.playMode === "group") {
+          state.remoteActionHint = `⚡ ${firstP ? firstP.shortName : ""}님이 ${state.currentTurn}라운드 돌발 퀴즈 미션에 도전 중!`;
+          broadcastQsState({ surpriseQuiz: quiz });
+          state.modal = isActiveLocalClient()
+            ? { type: "quiz", quiz, factorBonus: 0, isSurprise: true, resumeTurnAfterQuiz: true }
+            : null;
+        } else {
+          state.modal = { type: "quiz", quiz, factorBonus: 0, isSurprise: true, resumeTurnAfterQuiz: true };
+        }
         renderGame();
         return;
       }
@@ -2551,16 +3664,20 @@
     state.activePlayerIdx = nextIdx;
     state.extraRollUsedThisTurn = false;
     const nextP = state.players[nextIdx];
-    state.isBusy = !nextP.isHuman;
+    state.isBusy = state.playMode === "group" ? false : !nextP.isHuman;
+    if (state.playMode === "group") {
+      state.diceText = `🎲 ${nextP ? nextP.name : ""}님 차례입니다!`;
+      broadcastQsState();
+    }
     renderGame();
 
-    if (!nextP.isHuman) {
+    if (state.playMode !== "group" && !nextP.isHuman) {
       setTimeout(() => runAiTurn(nextIdx), 480);
     }
   }
 
   function runAiTurn(aiIdx) {
-    if (state.screen !== "playing") return;
+    if (state.screen !== "playing" || state.playMode === "group") return;
     const ai = state.players[aiIdx];
     if (!ai) return;
 
@@ -2588,6 +3705,40 @@
     });
   }
 
+  function checkPendingQsInvite() {
+    let pending = "";
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get("quant_stars_room");
+      if (fromUrl) {
+        pending = fromUrl.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+        sessionStorage.setItem("qs_pending_room", pending);
+      } else {
+        pending = (sessionStorage.getItem("qs_pending_room") || "").trim().toUpperCase();
+      }
+    } catch (e) {}
+    if (!pending) return;
+
+    const eduBtn = document.getElementById("tabBtnEduElementary");
+    if (eduBtn) eduBtn.click();
+    if (typeof window.switchElemEduSubTab === "function") {
+      window.switchElemEduSubTab("quantstars");
+    }
+    if (typeof window.initQuantStarsIfNeeded === "function") {
+      window.initQuantStarsIfNeeded();
+    }
+
+    state.screen = "group_lobby";
+    state.group.code = pending;
+
+    const canAutoConnect = Boolean(window.sbClient && (window.sbUser || sessionStorage.getItem("mq_guest_mode") === "1"));
+    if (canAutoConnect && !state.group.joined) {
+      connectQsRealtimeRoom(pending, false);
+    } else {
+      renderGroupLobby();
+    }
+  }
+
   window.initQuantStarsIfNeeded = function () {
     const root = document.getElementById(ROOT_ID);
     if (!root) return;
@@ -2597,18 +3748,14 @@
     const needsRender = !state.initialized || !String(root.innerHTML || "").trim();
     if (!state.initialized) {
       state.initialized = true;
-      state.screen = "lobby";
+      state.screen = state.screen === "group_lobby" ? "group_lobby" : "lobby";
       const initP = initPrices();
       state.prices = initP.p;
       state.prevPrices = initP.prev;
       state.restructuredFlags = initP.warn;
     }
     if (needsRender) {
-      if (state.screen === "lobby") {
-        renderLobby();
-      } else {
-        renderGame();
-      }
+      renderQuantStarsView();
     } else if (state.screen === "playing") {
       requestAnimationFrame(syncTokenPositionsDOM);
     }
@@ -2617,24 +3764,34 @@
   window.QuantStarsGame = {
     init: window.initQuantStarsIfNeeded,
     renderLobby,
+    renderGroupLobby,
     startNewGame,
+    getInviteUrl: getQsInviteUrl,
     audio: QuantStarsAudio,
   };
 
   window.addEventListener("resize", () => {
-    if (state.screen === "playing") {
+    if (state.screen === "playing" || state.screen === "finished") {
       syncTokenPositionsDOM();
     }
   });
 
   window.addEventListener("mq-lang-changed", () => {
-    if (state.screen === "playing") {
+    if (state.screen === "playing" || state.screen === "finished") {
       requestAnimationFrame(syncTokenPositionsDOM);
     }
   });
 
+  window.addEventListener("sb-auth-changed", () => {
+    if (state.initialized && (state.screen === "lobby" || state.screen === "group_lobby")) {
+      renderQuantStarsView();
+    }
+    checkPendingQsInvite();
+  });
+
   document.addEventListener("DOMContentLoaded", () => {
-    if (document.getElementById(ROOT_ID)) {
+    const pane = document.getElementById("paneQuantStars");
+    if (pane && pane.style && pane.style.display !== "none") {
       window.initQuantStarsIfNeeded();
     }
 
@@ -2646,22 +3803,18 @@
       }, 30);
     };
 
-    ["tabBtnEduElementary", "elemSubBtnStudy"].forEach((id) => {
-      const btn = document.getElementById(id);
-      if (btn) btn.addEventListener("click", scheduleSync);
-    });
-    document.querySelectorAll('[data-target-tab="tabBtnEduElementary"]').forEach((btn) => {
-      btn.addEventListener("click", scheduleSync);
-    });
+    const qsBtn = document.getElementById("elemSubBtnQuantStars");
+    if (qsBtn) qsBtn.addEventListener("click", scheduleSync);
 
-    const elemPane = document.getElementById("paneQuantEduElem");
-    if (elemPane && typeof MutationObserver === "function") {
+    if (pane && typeof MutationObserver === "function") {
       const visObserver = new MutationObserver(() => {
-        if (elemPane.style && elemPane.style.display !== "none") {
+        if (pane.style && pane.style.display !== "none") {
           scheduleSync();
         }
       });
-      visObserver.observe(elemPane, { attributes: true, attributeFilter: ["style"] });
+      visObserver.observe(pane, { attributes: true, attributeFilter: ["style"] });
     }
+
+    setTimeout(checkPendingQsInvite, 350);
   });
 })();
