@@ -1941,6 +1941,10 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         if (el.paneEduElementary) el.paneEduElementary.style.display = 'block';
         if (el.tabBtnEduElementary) el.tabBtnEduElementary.classList.add('active');
         if (typeof window.switchElemEduSubTab === 'function') window.switchElemEduSubTab('richzoo');
+      } else if (tab === 'quantmarble') {
+        if (el.paneEduElementary) el.paneEduElementary.style.display = 'block';
+        if (el.tabBtnEduElementary) el.tabBtnEduElementary.classList.add('active');
+        if (typeof window.switchElemEduSubTab === 'function') window.switchElemEduSubTab('quantmarble');
       } else if (tab === 'checklist') {
         initChecklistIfNeeded();
         if (typeof window.renderHomeSeasonalPicks === 'function') {
@@ -4023,9 +4027,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
   }
 
   // 페이지 진입 즉시 저장된 선택 종목 복원 (FOUC 방지)
-  document.addEventListener('DOMContentLoaded', () => {
-    syncChecklistBulkDropdowns(loadChecklistTickerPrefs());
-  });
+  syncChecklistBulkDropdowns(loadChecklistTickerPrefs());
 
   function loadManualChecklistState() {
     try {
@@ -4592,11 +4594,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   };
 
-  document.addEventListener("DOMContentLoaded", () => {
-    document.querySelectorAll("#elemEduSubTabs .elem-edu-subbtn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        window.switchElemEduSubTab(btn.getAttribute("data-elem-sub"));
-      });
+  document.querySelectorAll("#elemEduSubTabs .elem-edu-subbtn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      window.switchElemEduSubTab(btn.getAttribute("data-elem-sub"));
     });
   });
 
