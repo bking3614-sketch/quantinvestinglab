@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-06 19:18:02",
+  "updated_at": "2026-12-06 19:21:44",
   "return_formula": "(month_close - month_open) / month_open * 100 (excluding incomplete current month)",
   "kospi_changes": [],
   "us_sp500_stats": {
@@ -133,9 +133,7 @@
     "1": [],
     "2": [],
     "3": [],
-    "4": [
-      "FERG"
-    ],
+    "4": [],
     "5": [],
     "6": [],
     "7": [],
@@ -149,7 +147,9 @@
     "1": [],
     "2": [],
     "3": [],
-    "4": [],
+    "4": [
+      "FERG"
+    ],
     "5": [],
     "6": [],
     "7": [],
