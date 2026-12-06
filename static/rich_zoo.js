@@ -1665,34 +1665,6 @@
       `;
     }
 
-    const soloCharModalHtml = richZooState.showSoloCharModal
-      ? `
-        <div class="rz-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rzSoloPickTitle">
-          <div class="rz-modal-card" style="max-width:540px;">
-            <div class="rz-modal-pill">🎭 내 동물 말 선택 (5종 중 택 1)</div>
-            <h3 class="rz-modal-title" id="rzSoloPickTitle">함께 모험할 내 캐릭터를 골라 보세요!</h3>
-            <p class="rz-modal-desc">선택하지 않은 나머지 캐릭터 중 3명이 AI 라이벌로 자동 참여해요.</p>
-            <div class="rz-token-pick-grid" style="width:100%;">
-              ${GROUP_TOKENS.map((tok) => {
-                const isSel = richZooState.selectedSoloTokenId === tok.id;
-                return `
-                  <button type="button" class="rz-token-pick-btn ${isSel ? "is-mine" : ""}" data-rz-solo-tok="${tok.id}">
-                    <span style="font-size:1.75rem;">${tok.emoji}</span>
-                    <strong>${tok.name}</strong>
-                    <small>${tok.flagColorName}</small>
-                  </button>
-                `;
-              }).join("")}
-            </div>
-            <div class="rz-modal-actions">
-              <button type="button" class="rz-btn-pass" id="rzSoloPickCancelBtn">⬅️ 뒤로</button>
-              <button type="button" class="rz-btn-confirm" id="rzSoloPickStartBtn">🚀 이 말로 탐험 시작!</button>
-            </div>
-          </div>
-        </div>
-      `
-      : "";
-
     root.innerHTML = `
       <div class="rz-world">
         <header class="rz-topbar">
@@ -2074,6 +2046,34 @@
     const authHtml = prof.loggedIn
       ? `<span class="rz-auth-pill ok">🟢 ${prof.name}님 환영합니다!</span>`
       : `<button type="button" class="rz-auth-login-btn" id="rzGoogleLoginBtn">🔑 Google 로그인하기</button>`;
+
+    const soloCharModalHtml = richZooState.showSoloCharModal
+      ? `
+        <div class="rz-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rzSoloPickTitle">
+          <div class="rz-modal-card" style="max-width:540px;">
+            <div class="rz-modal-pill">🎭 내 동물 말 선택 (5종 중 택 1)</div>
+            <h3 class="rz-modal-title" id="rzSoloPickTitle">함께 모험할 내 캐릭터를 골라 보세요!</h3>
+            <p class="rz-modal-desc">선택하지 않은 나머지 캐릭터 중 3명이 AI 라이벌로 자동 참여해요.</p>
+            <div class="rz-token-pick-grid" style="width:100%;">
+              ${GROUP_TOKENS.map((tok) => {
+                const isSel = richZooState.selectedSoloTokenId === tok.id;
+                return `
+                  <button type="button" class="rz-token-pick-btn ${isSel ? "is-mine" : ""}" data-rz-solo-tok="${tok.id}">
+                    <span style="font-size:1.75rem;">${tok.emoji}</span>
+                    <strong>${tok.name}</strong>
+                    <small>${tok.flagColorName}</small>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+            <div class="rz-modal-actions">
+              <button type="button" class="rz-btn-pass" id="rzSoloPickCancelBtn">⬅️ 뒤로</button>
+              <button type="button" class="rz-btn-confirm" id="rzSoloPickStartBtn">🚀 이 말로 탐험 시작!</button>
+            </div>
+          </div>
+        </div>
+      `
+      : "";
 
     root.innerHTML = `
       <div class="rz-world">
