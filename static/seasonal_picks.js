@@ -5177,6 +5177,15 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 72
         },
         {
+          "ticker": "FERG",
+          "name": "Ferguson Enterprises",
+          "sector": "Industrials",
+          "avgReturn": 3.06,
+          "upYears": 12,
+          "totalYears": 17,
+          "prob": 71
+        },
+        {
           "ticker": "DVN",
           "name": "Devon Energy",
           "sector": "Energy",
@@ -13305,4 +13314,64 @@ window.SEASONAL_PICKS_DATA = {
       maxSl.addEventListener('input', onSlider);
     }
   };
+
+
+  // =========================================================================
+  // 🚨 GTA 6 출시 카운트다운 & 매도 체크리스트 신호 계산
+  // =========================================================================
+  const GTA_DATE_KEY = 'mq_gta6_release_date_v1';
+
+  function updateGtaCountdown() {
+    const inp = document.getElementById('gtaReleaseDateInput');
+    const ddayEl = document.getElementById('gtaDDayText');
+    const monthsEl = document.getElementById('gtaMonthsText');
+    const badgeEl = document.getElementById('gtaSignalBadge');
+    const cardSubEl = document.getElementById('gtaCardStatusSub');
+    if (!inp || !ddayEl || !monthsEl || !badgeEl) return;
+
+    const rawVal = inp.value || '2026-11-19';
+    const parts = rawVal.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return;
+
+    const target = new Date(parts[0], parts[1] - 1, parts[2]);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.ceil((target.getTime() - today.getTime()) / 86400000);
+    const monthsLeft = (diffDays / 30.4375).toFixed(1);
+
+    if (diffDays > 0) {
+      ddayEl.textContent = `D-${diffDays}일`;
+      monthsEl.textContent = `(약 ${monthsLeft}개월 남음)`;
+    } else if (diffDays === 0) {
+      ddayEl.textContent = 'D-Day (오늘 출시!)';
+      monthsEl.textContent = '(0.0개월)';
+    } else {
+      ddayEl.textContent = `출시 +${Math.abs(diffDays)}일 경과`;
+      monthsEl.textContent = '(출시일 이후 구간)';
+    }
+
+    if (diffDays <= 60) {
+      badgeEl.className = 'sp-gta-signal-badge is-active';
+      badgeEl.textContent = '🟢 매도 체크리스트 신호 활성 (출시 2개월 이내 구간 진입!)';
+      if (cardSubEl) cardSubEl.textContent = '🟢 출시 2개월 이내 변곡점 경계 구간';
+    } else {
+      badgeEl.className = 'sp-gta-signal-badge';
+      badgeEl.textContent = `⚪ 대기 중 (출시 D-${diffDays}일 전)`;
+      if (cardSubEl) cardSubEl.textContent = `⚪ 대기 중 (D-${diffDays}일 전)`;
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const inp = document.getElementById('gtaReleaseDateInput');
+    if (!inp) return;
+    try {
+      const saved = localStorage.getItem(GTA_DATE_KEY);
+      if (saved && /^\d{4}-\d{2}-\d{2}$/.test(saved)) inp.value = saved;
+    } catch (_) {}
+    inp.addEventListener('change', () => {
+      try { localStorage.setItem(GTA_DATE_KEY, inp.value); } catch (_) {}
+      updateGtaCountdown();
+    });
+    updateGtaCountdown();
+  });
 })();

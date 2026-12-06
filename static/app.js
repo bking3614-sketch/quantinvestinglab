@@ -4090,7 +4090,27 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         `;
 
       let condHtml = item.title;
-      if (item.selectable) {
+      if (item.isGtaRow) {
+        condHtml = `
+          <div class="cl-gta-cond-cell">
+            <button type="button" class="cl-gta-info-btn" title="${item.historyTooltip || ''}">
+              <span>${item.title}</span>
+              <i class="fa-solid fa-circle-info"></i>
+            </button>
+            <div class="cl-gta-history-box" style="display:none;">
+              <strong>📜 역대 GTA 출시 vs 경제 위기 히스토리 (6회)</strong>
+              <ul>
+                <li>1997년 GTA 1 → 아시아 외환위기</li>
+                <li>1999년 GTA 2 → 닷컴 버블 형성·과열</li>
+                <li>2001년 GTA 3 → 닷컴 붕괴·미국 경기침체</li>
+                <li>2008년 GTA 4 → 글로벌 금융위기</li>
+                <li>2013년 GTA 5 → 유럽 재정위기 여파</li>
+                <li>2021년 트릴로지 → 코로나19 공급망·경제 충격</li>
+              </ul>
+            </div>
+          </div>
+        `;
+      } else if (item.selectable) {
         const optsHtml = CL_SELECTABLE_POOL.map(opt =>
           `<option value="${opt.value}" ${opt.value === item.selectedTicker ? 'selected' : ''}>${opt.label}</option>`
         ).join('');
@@ -4121,6 +4141,13 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         st[key] = chk.checked;
         saveManualChecklistState(st);
         if (typeof onManualChange === 'function') onManualChange();
+      });
+    });
+
+    tbody.querySelectorAll('.cl-gta-info-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const box = btn.parentElement && btn.parentElement.querySelector('.cl-gta-history-box');
+        if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
       });
     });
 
@@ -4158,6 +4185,55 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       title: "'이번엔 다르다.'를 3번 이상 들었는가?",
       rule: '직접 확인 후 체크',
       current: sellManualChecked ? '체크됨' : '미체크'
+    });
+
+    // GTA 6 출시 2개월(60일) 전 매크로 경계 구간 자동 연동
+    const GTA_KEY = 'mq_gta6_release_date_v1';
+    let gtaDateStr = '2026-11-19';
+    try {
+      const savedGta = localStorage.getItem(GTA_KEY);
+      if (savedGta && /^\d{4}-\d{2}-\d{2}$/.test(savedGta)) gtaDateStr = savedGta;
+    } catch (e) {}
+    const gtaDateInp = document.getElementById('clGtaDateTestInput');
+    if (gtaDateInp) {
+      if (gtaDateInp.value !== gtaDateStr) gtaDateInp.value = gtaDateStr;
+      if (!gtaDateInp.dataset.bound) {
+        gtaDateInp.dataset.bound = '1';
+        gtaDateInp.addEventListener('change', () => {
+          const v = gtaDateInp.value || '2026-11-19';
+          try { localStorage.setItem(GTA_KEY, v); } catch (e) {}
+          const spGtaInp = document.getElementById('gtaReleaseDateInput');
+          if (spGtaInp) {
+            spGtaInp.value = v;
+            spGtaInp.dispatchEvent(new Event('change'));
+          }
+          renderChecklistTables(res);
+        });
+      }
+    }
+    const gParts = gtaDateStr.split('-').map(Number);
+    let gtaDiffDays = 999;
+    if (gParts.length === 3 && !gParts.some(Number.isNaN)) {
+      const gTarget = new Date(gParts[0], gParts[1] - 1, gParts[2]);
+      const gNow = new Date();
+      const gToday = new Date(gNow.getFullYear(), gNow.getMonth(), gNow.getDate());
+      gtaDiffDays = Math.ceil((gTarget.getTime() - gToday.getTime()) / 86400000);
+    }
+    const gtaMet = gtaDiffDays >= 0 && gtaDiffDays <= 60;
+    const gtaCurrentText = gtaDiffDays < 0
+      ? `출시 경과 (+${Math.abs(gtaDiffDays)}일)`
+      : gtaDiffDays === 0
+        ? '🟢 D-Day (오늘 출시)'
+        : gtaMet
+          ? `🟢 D-${gtaDiffDays}일 (60일 이내)`
+          : `D-${gtaDiffDays}일 (60일 초과)`;
+    sellBase.push({
+      isGtaRow: true,
+      met: gtaMet,
+      title: '🎮 GTA 6 출시 2개월(60일) 전 매크로 경계 구간',
+      rule: '출시 D-60 ~ D-Day',
+      current: gtaCurrentText,
+      historyTooltip: '1997 GTA1(아시아 외환위기) · 1999 GTA2(닷컴 버블) · 2001 GTA3(닷컴 붕괴) · 2008 GTA4(금융위기) · 2013 GTA5(유럽 재정위기) · 2021 트릴로지(코로나19 충격)'
     });
 
     const buyOn = buyBase.filter(i => i.met).length;

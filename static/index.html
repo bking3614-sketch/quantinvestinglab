@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-  <link rel="stylesheet" href="style.css?v=20261205_i18n_v5">
+  <link rel="stylesheet" href="style.css?v=20261206_gta_cycle">
   <link rel="stylesheet" href="custom_quant.css?v=20261205_fold_dart_fix">
   <link rel="stylesheet" href="chart_game.css?v=20261206_mobile_fix">
   <link rel="stylesheet" href="ai_chat.css?v=20261205_i18n_fast">
@@ -34,7 +34,7 @@
       });
     }
   </script>
-  <script src="i18n.js?v=20261205_lw_1"></script>
+  <script src="i18n.js?v=20261206_gta_cycle"></script>
 </head>
 <body>
   <!-- 전용 인트로 랜딩 게이트 (비로그인 시 표시) -->
@@ -3658,6 +3658,71 @@
             </div>
           </section>
         </div>
+
+        <!-- 🚨 GTA 출시와 글로벌 경제 위기 평행이론 (The Rockstar Curse & Macro Cycle) -->
+        <section class="sp-gta-section" id="spGtaMacroSection" aria-label="GTA 출시와 글로벌 경제 위기 평행이론">
+          <div class="sp-gta-header">
+            <div>
+              <span class="sp-gta-kicker"><i class="fa-solid fa-gamepad"></i> 대중문화 · 매크로 이색 계절성 지표</span>
+              <h3>🚨 GTA 출시와 글로벌 경제 위기 평행이론 <small>(The Rockstar Curse &amp; Macro Cycle)</small></h3>
+              <p class="sp-gta-sub">역대 GTA 시리즈의 대형 타이틀 출시 연도와 글로벌 거시경제 변곡점이 맞물린 흥미로운 사이클 타임라인입니다.</p>
+            </div>
+            <div class="sp-gta-countdown-box">
+              <div class="sp-gta-date-row">
+                <label for="gtaReleaseDateInput"><i class="fa-regular fa-calendar"></i> GTA 6 예정일</label>
+                <input type="date" id="gtaReleaseDateInput" class="sp-gta-date-input" value="2026-11-19">
+              </div>
+              <div class="sp-gta-dday-row">
+                <strong id="gtaDDayText">D-Day 계산 중...</strong>
+                <span id="gtaMonthsText">-</span>
+              </div>
+              <div class="sp-gta-signal-badge" id="gtaSignalBadge">⚪ 대기 중</div>
+            </div>
+          </div>
+
+          <div class="sp-gta-timeline">
+            <article class="sp-gta-card">
+              <div class="sp-gta-year">1997년</div>
+              <div class="sp-gta-title">GTA 1</div>
+              <div class="sp-gta-event">아시아 외환위기<small>Asian Financial Crisis</small></div>
+            </article>
+            <article class="sp-gta-card">
+              <div class="sp-gta-year">1999년</div>
+              <div class="sp-gta-title">GTA 2</div>
+              <div class="sp-gta-event">닷컴 버블 형성 및 과열<small>Dot-Com Bubble</small></div>
+            </article>
+            <article class="sp-gta-card">
+              <div class="sp-gta-year">2001년</div>
+              <div class="sp-gta-title">GTA 3</div>
+              <div class="sp-gta-event">닷컴 버블 붕괴 · 미국 경기침체<small>Dot-Com Crash &amp; U.S. Recession</small></div>
+            </article>
+            <article class="sp-gta-card">
+              <div class="sp-gta-year">2008년</div>
+              <div class="sp-gta-title">GTA 4</div>
+              <div class="sp-gta-event">글로벌 금융위기<small>Global Financial Crisis</small></div>
+            </article>
+            <article class="sp-gta-card">
+              <div class="sp-gta-year">2013년</div>
+              <div class="sp-gta-title">GTA 5</div>
+              <div class="sp-gta-event">유럽 재정위기 여파<small>European Debt Crisis Aftermath</small></div>
+            </article>
+            <article class="sp-gta-card">
+              <div class="sp-gta-year">2021년</div>
+              <div class="sp-gta-title">GTA: 트릴로지 데피니티브 에디션</div>
+              <div class="sp-gta-event">코로나19 팬데믹 · 글로벌 공급망·경제 충격<small>COVID-19 &amp; Economic Disruption</small></div>
+            </article>
+            <article class="sp-gta-card is-highlight">
+              <div class="sp-gta-year">2026년 (예정) <span class="sp-gta-live-pill">LIVE 카운트다운</span></div>
+              <div class="sp-gta-title">GTA 6</div>
+              <div class="sp-gta-event">❓ 다음 매크로 변곡점은?<small id="gtaCardStatusSub">출시일 카운트다운 진행 중</small></div>
+            </article>
+          </div>
+
+          <div class="sp-gta-disclaimer">
+            <i class="fa-solid fa-circle-info"></i>
+            <span>이 지표는 대중문화와 거시경제 변곡점의 흥미로운 상관관계를 보여주는 이색 보조 지표(Meme/Cycle Indicator)이며, 실제 매도 결정은 대시보드의 매도 체크리스트 및 펀더멘털·추세 지표와 함께 종합 판단해야 합니다.</span>
+          </div>
+        </section>
       </div>
     </div>
 
@@ -4753,7 +4818,11 @@
               <i class="fa-solid fa-circle-arrow-up" style="color: #f87171;"></i>
               <span>매도 체크리스트</span>
             </div>
-            <div class="cl-header-actions">
+            <div class="cl-header-actions" style="flex-wrap:wrap; gap:6px;">
+              <label class="cl-gta-test-wrap" title="GTA 6 출시일 설정 / 60일 이내 신호 테스트">
+                <span>📅 GTA6 출시일</span>
+                <input type="date" id="clGtaDateTestInput" class="cl-gta-date-input" value="2026-11-19" aria-label="GTA 6 목표 출시일 설정 및 테스트">
+              </label>
               <select id="clSellBulkTicker" class="cl-ticker-select cl-bulk-select" aria-label="매도 체크리스트 기준 종목 일괄 선택" title="매도 체크리스트 기준 종목 일괄 변경">
                 <option value="SPY">SPY</option>
                 <option value="QQQ">QQQ</option>
@@ -5698,11 +5767,11 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
   <script src="ai_chat.js?v=20261205_settings_lang_close"></script>
-  <script src="app.js?v=20261206_stars_multi"></script>
+  <script src="app.js?v=20261206_gta_cycle"></script>
   <script src="custom_quant.js?v=20261205_fold_dart_fix"></script>
   <script src="chart_game.js?v=20261205_cg_mobile_views"></script>
   <script src="screener.js?v=20261206_restore"></script>
-  <script src="seasonal_picks.js?v=20261204_kr_seasonality_fix"></script>
+  <script src="seasonal_picks.js?v=20261206_gta_cycle"></script>
   <script src="sim_trading.js?v=20261205_dock_fix_vol"></script>
   <!-- 커스텀 컬러 피커 팝오버 (전역 공용) -->
   <div id="cgColorPickerOverlay"></div>
