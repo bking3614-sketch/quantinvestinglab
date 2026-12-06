@@ -2296,12 +2296,19 @@ body.elem-force-rotate-landscape {
   top: 0 !important;
   left: 100vw !important;
   width: 100dvh !important;
+  max-width: none !important;
   height: 100vw !important;
+  max-height: none !important;
   transform: rotate(90deg) !important;
   transform-origin: top left !important;
   z-index: 1500 !important;
   background: #0b1120 !important;
   overflow: hidden !important;
+}
+
+body.elem-game-landscape #paneChecklist,
+body.elem-game-landscape .tab-pane:not(#paneQuantEduElem) {
+  display: none !important;
 }
 
 /* 네이티브 가로 모드 및 90도 자동 회전 가로 모드 공통 스타일 */
@@ -2319,24 +2326,9 @@ body.elem-game-landscape .site-footer {
     margin: 0 !important;
   }
 
-  /* 위쪽 메뉴: 게임 전환 컴팩트 바 */
+  /* 게임 플레이 중 상단 게임 선택 메뉴(#elemEduSubTabs) 숨김 */
   body.elem-game-landscape #elemEduSubTabs {
-    position: fixed !important;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 1100;
-    margin: 0 !important;
-    padding: 4px 8px !important;
-    height: 38px;
-    border-radius: 0 !important;
-    background: rgba(11, 15, 25, 0.96) !important;
-    border: none !important;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.25) !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    gap: 6px !important;
-    scrollbar-width: none;
+    display: none !important;
   }
   body.elem-game-landscape #elemEduSubTabs::-webkit-scrollbar {
     display: none;
@@ -2392,7 +2384,7 @@ body.elem-game-landscape .site-footer {
   body.elem-game-landscape #paneQuantMarble,
   body.elem-game-landscape #paneQuantStars {
     position: fixed !important;
-    top: 38px;
+    top: 0;
     bottom: 42px;
     left: 0;
     right: 0;
@@ -2512,12 +2504,13 @@ body.elem-game-landscape .site-footer {
 #paneQuantEduElem.is-rotated-landscape #paneRichZoo,
 #paneQuantEduElem.is-rotated-landscape #paneQuantMarble,
 #paneQuantEduElem.is-rotated-landscape #paneQuantStars {
-  height: calc(100vw - 80px) !important;
+  height: calc(100vw - 42px) !important;
   width: 100dvh !important;
+  max-width: none !important;
 }
 
 #paneQuantEduElem.is-rotated-landscape #paneRichZoo[data-land-view="board"] .rz-board-wrap,
 #paneQuantEduElem.is-rotated-landscape #paneQuantMarble[data-land-view="board"] .qm-board-wrap,
 #paneQuantEduElem.is-rotated-landscape #paneQuantStars[data-land-view="board"] .qs-board-wrap {
-  max-width: min(94dvh, calc(100vw - 134px)) !important;
+  max-width: min(94dvh, calc(100vw - 96px)) !important;
 }

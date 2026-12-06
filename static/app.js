@@ -1987,6 +1987,9 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         if (window.initQuantEduElemIfNeeded) {
           window.initQuantEduElemIfNeeded();
         }
+        if (typeof window.switchElemEduSubTab === 'function') {
+          window.switchElemEduSubTab('study');
+        }
       } else if (tab === 'edumiddle') {
         if (window.initQuantEduMiddleIfNeeded) {
           window.initQuantEduMiddleIfNeeded();
@@ -4795,6 +4798,54 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
   }
+
+
+  // 가로 화면 왼쪽 1/3 영역에서 왼쪽 -> 오른쪽 슬라이드 시 게임 종료 & 세로 화면 복귀
+  (function bindElemLandscapeSwipeExit() {
+    const pane = document.getElementById("paneQuantEduElem");
+    if (!pane) return;
+    let startX = 0;
+    let startY = 0;
+    let tracking = false;
+
+    pane.addEventListener("touchstart", (e) => {
+      if (!document.body.classList.contains("elem-game-landscape") || !e.touches || e.touches.length !== 1) {
+        tracking = false;
+        return;
+      }
+      const t = e.touches[0];
+      const vw = window.innerWidth || 1;
+      const vh = window.innerHeight || 1;
+      const isRotated = pane.classList.contains("is-rotated-landscape");
+      // 회전 상태에서는 사용자가 보는 가로 화면의 왼쪽 1/3 = 물리적 상단 1/3 (clientY <= vh / 3)
+      // 네이티브 가로 상태에서는 물리적 왼쪽 1/3 (clientX <= vw / 3)
+      const inLeftThird = isRotated ? (t.clientY <= vh / 3) : (t.clientX <= vw / 3);
+      if (!inLeftThird) {
+        tracking = false;
+        return;
+      }
+      startX = t.clientX;
+      startY = t.clientY;
+      tracking = true;
+    }, { passive: true });
+
+    pane.addEventListener("touchend", (e) => {
+      if (!tracking || !document.body.classList.contains("elem-game-landscape")) return;
+      tracking = false;
+      const t = (e.changedTouches && e.changedTouches[0]) || null;
+      if (!t) return;
+      const isRotated = pane.classList.contains("is-rotated-landscape");
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+      // 회전 상태: 사용자 기준 왼쪽->오른쪽 = 물리적 위->아래 (dy > 70, |dx| < 85)
+      // 네이티브 가로: 왼쪽->오른쪽 (dx > 70, |dy| < 85)
+      const swipedRight = isRotated ? (dy > 70 && Math.abs(dx) < 85) : (dx > 70 && Math.abs(dy) < 85);
+      if (swipedRight && typeof window.switchElemEduSubTab === "function") {
+        window.switchElemEduSubTab("study");
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    }, { passive: true });
+  })();
 
   window.addEventListener("resize", syncElemLandscapeUI);
   window.addEventListener("orientationchange", () => setTimeout(syncElemLandscapeUI, 120));
