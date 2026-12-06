@@ -2276,3 +2276,213 @@
     color: #334155 !important;
   }
 }
+
+
+/* ==========================================================================
+   📱 스마트폰 가로 모드(Landscape) 4대 초등 게임 무스크롤 최적화 + 위/아래 전환 메뉴
+   ========================================================================== */
+.elem-land-bottombar {
+  display: none;
+}
+
+@media (orientation: landscape) and (max-width: 980px) and (max-height: 620px) {
+  body.elem-game-landscape .main-header,
+  body.elem-game-landscape #eduSubNavBar,
+  body.elem-game-landscape .site-footer {
+    display: none !important;
+  }
+
+  body.elem-game-landscape .app-shell,
+  body.elem-game-landscape #paneQuantEduElem {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* 위쪽 메뉴: 게임 전환 컴팩트 바 */
+  body.elem-game-landscape #elemEduSubTabs {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1100;
+    margin: 0 !important;
+    padding: 4px 8px !important;
+    height: 38px;
+    border-radius: 0 !important;
+    background: rgba(11, 15, 25, 0.96) !important;
+    border: none !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.25) !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 6px !important;
+    scrollbar-width: none;
+  }
+  body.elem-game-landscape #elemEduSubTabs::-webkit-scrollbar {
+    display: none;
+  }
+  body.elem-game-landscape .elem-edu-subbtn {
+    flex: 0 0 auto !important;
+    min-height: 28px !important;
+    height: 28px !important;
+    padding: 2px 10px !important;
+    font-size: 0.72rem !important;
+    white-space: nowrap !important;
+  }
+
+  /* 아래쪽 메뉴: 게임 화면 섹션 전환 바 */
+  body.elem-game-landscape .elem-land-bottombar {
+    position: fixed !important;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 1100;
+    height: 42px;
+    padding: 4px 10px calc(4px + env(safe-area-inset-bottom, 0px));
+    background: rgba(11, 15, 25, 0.96);
+    border-top: 1px solid rgba(99, 102, 241, 0.4);
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .elem-land-btn {
+    flex: 1 1 0;
+    max-width: 190px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(30, 41, 59, 0.85);
+    color: #cbd5e1;
+    font-size: 0.76rem;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .elem-land-btn.active {
+    background: linear-gradient(135deg, #3b82f6, #10b981);
+    border-color: #60a5fa;
+    color: #ffffff;
+  }
+
+  /* 공통 게임 뷰포트: 위(38px) + 아래(42px) 제외한 100dvh에 딱 맞춤 */
+  body.elem-game-landscape #paneZooStock,
+  body.elem-game-landscape #paneRichZoo,
+  body.elem-game-landscape #paneQuantMarble,
+  body.elem-game-landscape #paneQuantStars {
+    position: fixed !important;
+    top: 38px;
+    bottom: 42px;
+    left: 0;
+    right: 0;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 4px 8px !important;
+    margin: 0 !important;
+  }
+
+  /* 게임 내 상단 바 컴팩트화 */
+  body.elem-game-landscape .zoo-top-hud,
+  body.elem-game-landscape .rz-topbar,
+  body.elem-game-landscape .qm-topbar,
+  body.elem-game-landscape .qs-topbar {
+    padding: 4px 10px !important;
+    margin-bottom: 6px !important;
+    min-height: 36px !important;
+    gap: 6px !important;
+  }
+  body.elem-game-landscape .zoo-brand-sub,
+  body.elem-game-landscape .rz-brand-sub,
+  body.elem-game-landscape .qm-brand-sub,
+  body.elem-game-landscape .qs-brand-sub {
+    display: none !important;
+  }
+  body.elem-game-landscape .zoo-brand-title,
+  body.elem-game-landscape .rz-brand-title,
+  body.elem-game-landscape .qm-brand-title,
+  body.elem-game-landscape .qs-brand-title {
+    font-size: 0.86rem !important;
+  }
+
+  /* 1) 주린이 동물원 가로 모드 뷰 전환 */
+  body.elem-game-landscape #paneZooStock[data-land-view="board"] .zoo-leaderboard-card,
+  body.elem-game-landscape #paneZooStock[data-land-view="board"] .zoo-round-track,
+  body.elem-game-landscape #paneZooStock[data-land-view="board"] .zoo-bottom-grid {
+    display: none !important;
+  }
+  body.elem-game-landscape #paneZooStock[data-land-view="board"] .zoo-board-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  body.elem-game-landscape #paneZooStock[data-land-view="rank"] section:has(.zoo-board-grid),
+  body.elem-game-landscape #paneZooStock[data-land-view="rank"] .zoo-bottom-grid {
+    display: none !important;
+  }
+
+  body.elem-game-landscape #paneZooStock[data-land-view="holdings"] .zoo-leaderboard-card,
+  body.elem-game-landscape #paneZooStock[data-land-view="holdings"] .zoo-round-track,
+  body.elem-game-landscape #paneZooStock[data-land-view="holdings"] section:has(.zoo-board-grid),
+  body.elem-game-landscape #paneZooStock[data-land-view="holdings"] .zoo-bottom-grid > .zoo-panel-card:nth-child(2) {
+    display: none !important;
+  }
+
+  body.elem-game-landscape #paneZooStock[data-land-view="news"] .zoo-leaderboard-card,
+  body.elem-game-landscape #paneZooStock[data-land-view="news"] .zoo-round-track,
+  body.elem-game-landscape #paneZooStock[data-land-view="news"] section:has(.zoo-board-grid),
+  body.elem-game-landscape #paneZooStock[data-land-view="news"] .zoo-bottom-grid > .zoo-panel-card:nth-child(1) {
+    display: none !important;
+  }
+  body.elem-game-landscape #paneZooStock[data-land-view="holdings"] .zoo-bottom-grid,
+  body.elem-game-landscape #paneZooStock[data-land-view="news"] .zoo-bottom-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* 2) 부자 동물원 · 3) 퀀트 마블 · 4) 퀀트 스타즈 가로 모드 100dvh 보드/패널 전환 */
+  body.elem-game-landscape .rz-main-layout,
+  body.elem-game-landscape .qm-layout,
+  body.elem-game-landscape .qs-game-layout {
+    grid-template-columns: 1fr !important;
+    gap: 6px !important;
+  }
+
+  body.elem-game-landscape #paneRichZoo[data-land-view="board"] .rz-side-panel,
+  body.elem-game-landscape #paneQuantMarble[data-land-view="board"] .qm-side-panel,
+  body.elem-game-landscape #paneQuantStars[data-land-view="board"] .qs-side-panel {
+    display: none !important;
+  }
+
+  body.elem-game-landscape #paneRichZoo[data-land-view="board"] .rz-board-wrap,
+  body.elem-game-landscape #paneQuantMarble[data-land-view="board"] .qm-board-wrap,
+  body.elem-game-landscape #paneQuantStars[data-land-view="board"] .qs-board-wrap {
+    max-width: min(94vw, calc(100dvh - 132px)) !important;
+    margin: 0 auto !important;
+  }
+
+  body.elem-game-landscape #paneRichZoo[data-land-view="board"] .rz-board-grid,
+  body.elem-game-landscape #paneQuantMarble[data-land-view="board"] .qm-board-grid,
+  body.elem-game-landscape #paneQuantStars[data-land-view="board"] .qs-board-grid {
+    grid-template-rows: repeat(7, minmax(38px, 1fr)) !important;
+    gap: 3px !important;
+  }
+
+  body.elem-game-landscape #paneRichZoo:not([data-land-view="board"]) .rz-board-wrap,
+  body.elem-game-landscape #paneQuantMarble:not([data-land-view="board"]) .qm-board-wrap,
+  body.elem-game-landscape #paneQuantStars:not([data-land-view="board"]) .qs-board-wrap {
+    display: none !important;
+  }
+
+  /* 부자 동물원: rank vs log 전환 */
+  body.elem-game-landscape #paneRichZoo[data-land-view="rank"] .rz-log-card { display: none !important; }
+  body.elem-game-landscape #paneRichZoo[data-land-view="log"] .rz-side-head,
+  body.elem-game-landscape #paneRichZoo[data-land-view="log"] .rz-players-list { display: none !important; }
+
+  /* 퀀트 마블: rank vs log 전환 */
+  body.elem-game-landscape #paneQuantMarble[data-land-view="rank"] .qm-log-box { display: none !important; }
+  body.elem-game-landscape #paneQuantMarble[data-land-view="log"] .qm-side-head,
+  body.elem-game-landscape #paneQuantMarble[data-land-view="log"] .qm-rank-list { display: none !important; }
+
+  /* 퀀트 스타즈: rank vs market 전환 */
+  body.elem-game-landscape #paneQuantStars[data-land-view="rank"] .qs-side-panel > .qs-panel-card:nth-child(2) { display: none !important; }
+  body.elem-game-landscape #paneQuantStars[data-land-view="market"] .qs-side-panel > .qs-panel-card:nth-child(1) { display: none !important; }
+}

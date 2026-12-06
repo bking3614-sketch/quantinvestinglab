@@ -4686,8 +4686,80 @@ document.addEventListener("DOMContentLoaded", () => {
   const subNavBar = document.getElementById("strategySubNavBar");
   const seasSubNavBar = document.getElementById("seasonalitySubNavBar");
   const pgSubNavBar = document.getElementById("playgroundSubNavBar");
+
+  const ELEM_LAND_VIEWS = {
+    zoostock: [
+      { key: "board", label: "🌳 주가 현황판" },
+      { key: "rank", label: "🏆 순위·라운드" },
+      { key: "holdings", label: "🎒 내 보유" },
+      { key: "news", label: "📰 신문·턴종료" },
+    ],
+    richzoo: [
+      { key: "board", label: "🎲 보드게임판" },
+      { key: "rank", label: "💼 자산 현황판" },
+      { key: "log", label: "📜 실시간 중계" },
+    ],
+    quantmarble: [
+      { key: "board", label: "🎲 보드게임판" },
+      { key: "rank", label: "🏆 자산 순위표" },
+      { key: "log", label: "📜 실시간 중계" },
+    ],
+    quantstars: [
+      { key: "board", label: "🚀 우주 보드판" },
+      { key: "rank", label: "👨‍🚀 탐험대 순위" },
+      { key: "market", label: "📈 우주 거래소" },
+    ],
+  };
+  let activeElemSubKey = "study";
+  const elemLandActiveView = { zoostock: "board", richzoo: "board", quantmarble: "board", quantstars: "board" };
+
+  function syncElemLandscapeUI() {
+    const isLandscapeMobile = window.matchMedia && window.matchMedia("(orientation: landscape) and (max-width: 980px) and (max-height: 620px)").matches;
+    const eduElemPane = document.getElementById("paneQuantEduElem");
+    const isEduVisible = eduElemPane && eduElemPane.style.display !== "none";
+    const isGameActive = activeElemSubKey && activeElemSubKey !== "study";
+    document.body.classList.toggle("elem-game-landscape", Boolean(isLandscapeMobile && isEduVisible && isGameActive));
+
+    const bar = document.getElementById("elemGameLandBottomBar");
+    if (!bar) return;
+    if (!isLandscapeMobile || !isEduVisible || !isGameActive || !ELEM_LAND_VIEWS[activeElemSubKey]) {
+      bar.style.display = "none";
+      return;
+    }
+    const items = ELEM_LAND_VIEWS[activeElemSubKey];
+    const curView = elemLandActiveView[activeElemSubKey] || "board";
+    const paneMap = {
+      zoostock: document.getElementById("paneZooStock"),
+      richzoo: document.getElementById("paneRichZoo"),
+      quantmarble: document.getElementById("paneQuantMarble"),
+      quantstars: document.getElementById("paneQuantStars"),
+    };
+    const targetPane = paneMap[activeElemSubKey];
+    if (targetPane) targetPane.setAttribute("data-land-view", curView);
+
+    bar.style.display = "flex";
+    bar.innerHTML = items
+      .map(
+        (it) =>
+          `<button type="button" class="elem-land-btn ${it.key === curView ? "active" : ""}" data-land-key="${it.key}">${it.label}</button>`
+      )
+      .join("");
+    bar.querySelectorAll(".elem-land-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const k = btn.getAttribute("data-land-key") || "board";
+        elemLandActiveView[activeElemSubKey] = k;
+        syncElemLandscapeUI();
+        setTimeout(() => window.dispatchEvent(new Event("resize")), 40);
+      });
+    });
+  }
+
+  window.addEventListener("resize", syncElemLandscapeUI);
+  window.addEventListener("orientationchange", () => setTimeout(syncElemLandscapeUI, 120));
+
   window.switchElemEduSubTab = function (subKey) {
     const key = subKey || "study";
+    activeElemSubKey = key;
     const studyRoot = document.getElementById("quantEduElemRoot");
     const zooPane = document.getElementById("paneZooStock");
     const richPane = document.getElementById("paneRichZoo");
@@ -4712,6 +4784,8 @@ document.addEventListener("DOMContentLoaded", () => {
     } else if (key === "quantstars" && typeof window.initQuantStarsIfNeeded === "function") {
       window.initQuantStarsIfNeeded();
     }
+    syncElemLandscapeUI();
+    setTimeout(() => window.dispatchEvent(new Event("resize")), 60);
   };
 
   document.querySelectorAll("#elemEduSubTabs .elem-edu-subbtn").forEach((btn) => {
