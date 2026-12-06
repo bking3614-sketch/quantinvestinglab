@@ -1,6 +1,6 @@
 /* ==========================================================================
    [놀이터] 주린이 동물원: 숲속 주식 대탐험
-   (10R 최종 시상식 + 투자 성향 성적표 + 짝수R 돌발 이벤트 + AI 라이벌 + 대주주 👑 + 40개 뉴스)
+   (2022 개정 초등 5·6학년 수학 미션 + 메인 로비 + Supabase + AI 라이벌 + 10R 시상식)
    ========================================================================== */
 (function () {
   const INITIAL_CASH = 10000;
@@ -120,6 +120,280 @@
     },
   };
 
+  // =========================================================================
+  // Web Audio API 사운드 매니저 (외부 오디오 파일 없는 순수 코드 합성)
+  // =========================================================================
+  const ZooSound = (function () {
+    let ctx = null;
+    let bgmTimer = null;
+    let stepIdx = 0;
+    let bgmEnabled = false;
+
+    // 밝고 통통 튀는 동화풍 마림바/실로폰 루프 멜로디 (Hz)
+    const MELODY = [
+      523.25, 659.25, 783.99, 880.0,
+      783.99, 659.25, 587.33, 698.46,
+      659.25, 523.25, 392.0, 523.25,
+      587.33, 659.25, 783.99, 1046.5,
+    ];
+
+    function ensureCtx() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+      }
+      if (ctx.state === "suspended") {
+        ctx.resume().catch(() => {});
+      }
+      return ctx;
+    }
+
+    function playTone(freq, duration, type, volume, startDelay) {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime + (startDelay || 0);
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume || 0.14, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function playMarimbaNote(freq) {
+      playTone(freq, 0.24, "sine", 0.075, 0);
+      playTone(freq * 2, 0.12, "triangle", 0.02, 0);
+    }
+
+    function startBgm() {
+      if (bgmTimer) return;
+      ensureCtx();
+      bgmEnabled = true;
+      bgmTimer = setInterval(() => {
+        if (!bgmEnabled) return;
+        const pane = document.getElementById("paneZooStock");
+        if (pane && pane.style.display === "none") return;
+        const f = MELODY[stepIdx % MELODY.length];
+        playMarimbaNote(f);
+        stepIdx += 1;
+      }, 240);
+    }
+
+    function stopBgm() {
+      bgmEnabled = false;
+      if (bgmTimer) {
+        clearInterval(bgmTimer);
+        bgmTimer = null;
+      }
+    }
+
+    function toggleBgm() {
+      if (bgmEnabled) {
+        stopBgm();
+      } else {
+        startBgm();
+      }
+      return bgmEnabled;
+    }
+
+    function isBgmOn() {
+      return bgmEnabled;
+    }
+
+    // 효과음 1: 매수/매도 동전 소리 ("짤랑!")
+    function playCoin() {
+      playTone(987.77, 0.1, "sine", 0.16, 0);
+      playTone(1318.51, 0.22, "sine", 0.18, 0.07);
+    }
+
+    // 효과음 2: 주가 상승 밝은 화음 ("띠링~")
+    function playUp() {
+      playTone(523.25, 0.14, "triangle", 0.13, 0);
+      playTone(659.25, 0.14, "triangle", 0.13, 0.07);
+      playTone(783.99, 0.16, "triangle", 0.14, 0.14);
+      playTone(1046.5, 0.3, "sine", 0.16, 0.21);
+    }
+
+    // 효과음 3: 주가 하락 유머러스한 소리 ("띠용~")
+    function playDown() {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(320, now + 0.12);
+      osc.frequency.exponentialRampToValueAtTime(196, now + 0.36);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.16, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.4);
+    }
+
+    // 효과음 4: 수학 미션 정답 팡파르
+    function playFanfare() {
+      playTone(523.25, 0.14, "triangle", 0.16, 0);
+      playTone(659.25, 0.14, "triangle", 0.16, 0.1);
+      playTone(783.99, 0.14, "triangle", 0.16, 0.2);
+      playTone(1046.5, 0.45, "sine", 0.2, 0.3);
+      playTone(783.99, 0.42, "sine", 0.1, 0.3);
+      playTone(659.25, 0.42, "sine", 0.1, 0.3);
+    }
+
+    return {
+      toggleBgm,
+      isBgmOn,
+      playCoin,
+      playUp,
+      playDown,
+      playFanfare,
+    };
+  })();
+
+  // 2022 개정 교육과정 초등 5·6학년 4대 성취기준 수학 미션 문제 생성기
+  function buildShuffledChoices(correctLabel, wrongLabels) {
+    const arr = [
+      { label: correctLabel, isCorrect: true },
+      ...wrongLabels.map((w) => ({ label: w, isCorrect: false })),
+    ];
+    return arr.sort(() => Math.random() - 0.5);
+  }
+
+  function generateMathMission(roundNum) {
+    const bank = [
+      // 1. [5학년 1학기 - 약수와 배수 / 규칙과 대응]
+      () => ({
+        standard: "5학년 1학기 · 규칙과 대응",
+        question:
+          "도토리테크 주식이 2라운드마다 300원씩 오른다면, 6라운드 뒤에는 모두 얼마가 오를까요?",
+        choices: buildShuffledChoices("900원", ["600원", "1,200원"]),
+        explanation:
+          "6라운드 안에는 2라운드가 3번(6 ÷ 2 = 3) 들어가요! 따라서 300원 × 3 = 900원이 오릅니다.",
+      }),
+      () => ({
+        standard: "5학년 1학기 · 약수와 배수",
+        question:
+          "도토리테크는 2라운드마다, 꿀단지푸드는 3라운드마다 보너스를 줍니다. 처음으로 두 회사가 동시에 보너스를 주는 라운드는 몇 라운드일까요?",
+        choices: buildShuffledChoices("6라운드", ["5라운드", "9라운드"]),
+        explanation:
+          "2의 배수(2, 4, 6...)와 3의 배수(3, 6, 9...) 중 가장 작은 공배수(최소공배수)는 6입니다!",
+      }),
+      () => ({
+        standard: "5학년 1학기 · 규칙과 대응",
+        question:
+          "당근모빌리티 주식을 1주 살 때마다 스티커 4장을 줍니다. 스티커 20장을 모으려면 주식을 몇 주 사야 할까요?",
+        choices: buildShuffledChoices("5주", ["4주", "6주"]),
+        explanation:
+          "주식 수 × 4 = 스티커 수이므로, 20 ÷ 4 = 5주를 사야 합니다!",
+      }),
+
+      // 2. [5학년 2학기 - 평균과 가능성]
+      () => ({
+        standard: "5학년 2학기 · 평균과 가능성",
+        question:
+          "최근 3일간 꿀단지푸드의 주가가 800원, 1,000원, 1,200원이었습니다. 평균 주가는 얼마일까요?",
+        choices: buildShuffledChoices("1,000원", ["900원", "1,100원"]),
+        explanation:
+          "세 주가를 모두 더하면 800 + 1,000 + 1,200 = 3,000원! 자료 수 3으로 나누면 3,000 ÷ 3 = 1,000원이에요.",
+      }),
+      () => ({
+        standard: "5학년 2학기 · 평균과 가능성",
+        question:
+          "최근 4일간 얼음물산의 주가가 600원, 800원, 1,000원, 1,200원이었습니다. 평균 주가는 얼마일까요?",
+        choices: buildShuffledChoices("900원", ["800원", "1,000원"]),
+        explanation:
+          "모두 더하면 600 + 800 + 1,000 + 1,200 = 3,600원이고, 4일로 나누면 3,600 ÷ 4 = 900원입니다!",
+      }),
+      () => ({
+        standard: "5학년 2학기 · 평균과 가능성",
+        question:
+          "이벤트 주머니에 '황금 카드' 3장, '돌풍 카드' 1장이 들어 있습니다. 눈을 감고 1장을 뽑을 때 황금 카드가 나올 가능성은?",
+        choices: buildShuffledChoices("4분의 3 (75%)", ["2분의 1 (50%)", "4분의 1 (25%)"]),
+        explanation:
+          "전체 카드 4장 중 황금 카드가 3장이므로 나올 가능성은 4분의 3(75%)으로 '매우 높음'이에요!",
+      }),
+
+      // 3. [6학년 1학기 - 비와 비율 (백분율)]
+      () => ({
+        standard: "6학년 1학기 · 비와 비율 (백분율)",
+        question:
+          "1,000원짜리 당근모빌리티 주식이 20% 상승했습니다. 오른 금액은 얼마일까요?",
+        choices: buildShuffledChoices("200원", ["120원", "300원"]),
+        explanation:
+          "20%는 100분의 20(0.2)이에요! 1,000원 × 0.2 = 200원이 올랐습니다.",
+      }),
+      () => ({
+        standard: "6학년 1학기 · 비와 비율 (백분율)",
+        question:
+          "전체 자산 10,000원 중 2,500원을 투자했다면 투자 비율은 몇 %일까요?",
+        choices: buildShuffledChoices("25%", ["20%", "40%"]),
+        explanation:
+          "전체에 대한 비율은 2,500 ÷ 10,000 = 0.25이고, 백분율(%)로 바꾸면 0.25 × 100 = 25%입니다!",
+      }),
+      () => ({
+        standard: "6학년 1학기 · 비와 비율 (백분율)",
+        question:
+          "2,000원짜리 도토리테크 주식이 15% 올랐습니다. 오른 금액은 얼마일까요?",
+        choices: buildShuffledChoices("300원", ["150원", "400원"]),
+        explanation:
+          "1,000원의 15%가 150원이므로, 2,000원의 15%는 150원 × 2 = 300원이에요!",
+      }),
+
+      // 4. [6학년 2학기 - 비례식과 비례배분]
+      () => ({
+        standard: "6학년 2학기 · 비례식과 비례배분",
+        question:
+          "대주주 배당금 1,000원을 지분 비율 3:2로 나누어 가질 때, 더 많이 받는 사람은 얼마를 받을까요?",
+        choices: buildShuffledChoices("600원", ["400원", "700원"]),
+        explanation:
+          "전체 비는 3 + 2 = 5! 더 많이 받는 사람은 전체의 5분의 3을 가지므로 1,000원 × (3/5) = 600원을 받아요.",
+      }),
+      () => ({
+        standard: "6학년 2학기 · 비례식과 비례배분",
+        question:
+          "특별 상금 1,500원을 여우와 거북이가 2:1로 비례배분한다면, 거북이는 얼마를 받을까요?",
+        choices: buildShuffledChoices("500원", ["750원", "1,000원"]),
+        explanation:
+          "전체 비는 2 + 1 = 3이고 거북이는 3분의 1을 받아요! 1,500원 × (1/3) = 500원입니다.",
+      }),
+      () => ({
+        standard: "6학년 2학기 · 비례식과 비례배분",
+        question:
+          "도토리테크와 얼음물산 주가의 비가 2:3입니다. 도토리테크가 800원일 때 얼음물산 주가는 얼마일까요?",
+        choices: buildShuffledChoices("1,200원", ["1,000원", "1,400원"]),
+        explanation:
+          "2:3 = 800:□ 에서 전항 2가 800이 되려면 400을 곱했어요. 후항 3에도 400을 곱하면 3 × 400 = 1,200원!",
+      }),
+    ];
+
+    const picked = bank[Math.floor(Math.random() * bank.length)]();
+    return {
+      round: roundNum,
+      standard: picked.standard,
+      question: picked.question,
+      choices: picked.choices,
+      explanation: picked.explanation,
+      selectedIdx: null,
+      isCorrect: null,
+      rewardClaimed: false,
+      rewardText: "",
+    };
+  }
+
   function emptyHoldings() {
     return { acorn: 0, honey: 0, carrot: 0, ice: 0 };
   }
@@ -130,11 +404,13 @@
       totalSells: 0,
       buysByCompany: emptyHoldings(),
       majorWinsCount: 0,
+      mathCorrectCount: 0,
     };
   }
 
   const zooState = {
     initialized: false,
+    screen: "lobby", // "lobby" | "solo" | "group_lobby"
     round: 1,
     finished: false,
     showFinalModal: false,
@@ -146,15 +422,50 @@
     majorBonusReport: "",
     hintText: "",
     activeEvent: null,
+    activeMathMission: null,
+    groupRoom: {
+      code: "",
+      roomData: null,
+      prevPrices: { acorn: 1000, honey: 1000, carrot: 1000, ice: 1000 },
+      isHost: false,
+      joined: false,
+      loading: false,
+      errorMsg: "",
+      statusMsg: "",
+      copied: false,
+      members: [],
+      channel: null,
+      roundTimeLeft: 60,
+      timerHandle: null,
+      advancingRound: false,
+      lastSeenRound: 0,
+      mathMission: null,
+      showFinalModal: false,
+    },
   };
 
+  function getAuthProfile() {
+    const user = window.sbUser || null;
+    if (!user) {
+      return { loggedIn: false, name: "꼬마 투자자", email: "", avatar: "" };
+    }
+    const meta = user.user_metadata || {};
+    const name =
+      (meta.full_name && String(meta.full_name).trim()) ||
+      (meta.name && String(meta.name).trim()) ||
+      (user.email ? String(user.email).split("@")[0] : "꼬마 투자자");
+    const avatar = meta.avatar_url || meta.picture || "";
+    return { loggedIn: true, name, email: user.email || "", avatar, id: user.id };
+  }
+
   function createInitialParticipants() {
+    const prof = getAuthProfile();
     return [
       {
         id: "player",
         emoji: "🧑‍🌾",
-        name: "나 (플레이어)",
-        shortName: "나",
+        name: prof.loggedIn ? `${prof.name} (나)` : "나 (플레이어)",
+        shortName: prof.loggedIn ? prof.name : "나",
         style: "직접 투자",
         isAi: false,
         cash: INITIAL_CASH,
@@ -209,8 +520,31 @@
         name: meta.name,
         sentiment,
         text,
+        isSecret: false,
       };
     });
+  }
+
+  function grantSecretHint() {
+    const existingIds = new Set(zooState.roundHints.map((h) => h.companyId));
+    const candidates = COMPANY_META.filter((m) => !existingIds.has(m.id));
+    const meta = candidates.length
+      ? candidates[Math.floor(Math.random() * candidates.length)]
+      : COMPANY_META[Math.floor(Math.random() * COMPANY_META.length)];
+    const sentiment = Math.random() < 0.5 ? "pos" : "neg";
+    const pool = NEWS_DECK[meta.id][sentiment];
+    const text = pool[Math.floor(Math.random() * pool.length)];
+
+    zooState.roundHints.push({
+      companyId: meta.id,
+      emoji: meta.emoji,
+      name: meta.name,
+      sentiment,
+      text,
+      isSecret: true,
+    });
+
+    return `${meta.emoji} ${meta.name} 비밀 정보 힌트가 숲속 신문사에 추가되었어요!`;
   }
 
   function formatWon(n) {
@@ -229,7 +563,6 @@
     return participant.cash + stockVal;
   }
 
-  // 플레이어 투자 성향 성적표 분석
   function buildPlayerReportCard(playerTotal) {
     const stats = zooState.playerStats;
     const totalTrades = stats.totalBuys + stats.totalSells;
@@ -277,10 +610,10 @@
       profit,
       profitPct,
       majorWinsCount: stats.majorWinsCount,
+      mathCorrectCount: stats.mathCorrectCount,
     };
   }
 
-  // 짝수 라운드(2, 4, 6, 8) 시작 시 8가지 돌발 이벤트
   function triggerEvenRoundEvent(roundNum) {
     const events = [
       {
@@ -448,9 +781,645 @@
     zooState.lastTurnReport = "";
     zooState.majorBonusReport = "";
     zooState.activeEvent = null;
+    zooState.activeMathMission = generateMathMission(1);
     zooState.hintText =
-      "💡 <strong>부엉이 선생님의 힌트:</strong> 짝수 라운드(2·4·6·8R)엔 <strong>🎲 돌발 이벤트 카드</strong>가 뽑히고, 3·6·9R 종료 시엔 <strong>👑 대주주 특별 배당</strong>이 지급돼요!";
-    renderZooBoardUI();
+      "💡 <strong>부엉이 선생님의 힌트:</strong> 매 라운드 시작 전 <strong>📐 숲속 수학 미션</strong>을 맞히면 보너스 500원 또는 비밀 정보 힌트를 받을 수 있어요!";
+    renderZooView();
+  }
+
+  const MIN_GROUP_PLAYERS = 4;
+  const MAX_GROUP_PLAYERS = 5;
+  const GROUP_CHARACTERS = [
+    {
+      id: "fox",
+      emoji: "🦊",
+      name: "여우 투자왕",
+      label: "🦊 여우 투자왕",
+      ability: "매 라운드 상승 주식 예측 힌트 1개 추가 획득",
+    },
+    {
+      id: "turtle",
+      emoji: "🐢",
+      name: "거북이 현자",
+      label: "🐢 거북이 현자",
+      ability: "3, 6, 9라운드 배당금 10% 추가 보너스",
+    },
+    {
+      id: "owl",
+      emoji: "🦉",
+      name: "부엉이 분석가",
+      label: "🦉 부엉이 분석가",
+      ability: "수학 미션 정답 시 보너스 상금 2배",
+    },
+    {
+      id: "squirrel",
+      emoji: "🐿️",
+      name: "다람쥐 수집가",
+      label: "🐿️ 다람쥐 수집가",
+      ability: "주식 매수 시 100원 캐시백 할인",
+    },
+    {
+      id: "lion",
+      emoji: "🦁",
+      name: "사자 승부사",
+      label: "🦁 사자 승부사",
+      ability: "한 번에 3주 이상 매수 시 주가 상승폭 추가",
+    },
+  ];
+
+  function getInviteUrl(code) {
+    return `${window.location.origin}/?zoo_room=${encodeURIComponent(code)}`;
+  }
+
+  function stopGroupTimer() {
+    if (zooState.groupRoom.timerHandle) {
+      clearInterval(zooState.groupRoom.timerHandle);
+      zooState.groupRoom.timerHandle = null;
+    }
+  }
+
+  function leaveGroupChannel() {
+    stopGroupTimer();
+    if (zooState.groupRoom.channel && window.sbClient) {
+      try {
+        window.sbClient.removeChannel(zooState.groupRoom.channel);
+      } catch (e) {}
+    }
+    zooState.groupRoom.channel = null;
+    zooState.groupRoom.joined = false;
+    zooState.groupRoom.roomData = null;
+    zooState.groupRoom.members = [];
+    zooState.groupRoom.statusMsg = "";
+    zooState.groupRoom.errorMsg = "";
+    zooState.groupRoom.copied = false;
+  }
+
+  async function refreshRoomMembers(code) {
+    if (!window.sbClient || !code) return;
+    const { data: players, error } = await window.sbClient
+      .from("zoo_players")
+      .select("*")
+      .eq("room_id", code)
+      .order("created_at", { ascending: true });
+    if (!error && Array.isArray(players)) {
+      zooState.groupRoom.members = players;
+      renderZooView();
+    }
+  }
+
+  function startGroupRoundTimer() {
+    stopGroupTimer();
+    zooState.groupRoom.roundTimeLeft = 60;
+    zooState.groupRoom.timerHandle = setInterval(() => {
+      const gr = zooState.groupRoom;
+      if (zooState.screen !== "group_play" || !gr.roomData || gr.roomData.status !== "playing") {
+        stopGroupTimer();
+        return;
+      }
+      if (gr.roundTimeLeft > 0) {
+        gr.roundTimeLeft -= 1;
+        const timerEl = document.getElementById("zooGroupTimerVal");
+        if (timerEl) timerEl.textContent = `${gr.roundTimeLeft}초`;
+        if (gr.roundTimeLeft === 0 && gr.isHost) {
+          hostAdvanceGroupRound();
+        }
+      }
+    }, 1000);
+  }
+
+  function handleRoomRowSync(newRoom) {
+    const gr = zooState.groupRoom;
+    const oldRoom = gr.roomData;
+    const oldRound = oldRoom ? Number(oldRoom.current_round || 1) : 0;
+    const newRound = Number(newRoom.current_round || 1);
+
+    if (oldRoom && oldRoom.stock_prices && newRound > oldRound) {
+      gr.prevPrices = { ...oldRoom.stock_prices };
+      const net = COMPANY_META.reduce(
+        (sum, c) => sum + ((newRoom.stock_prices[c.id] || 1000) - (gr.prevPrices[c.id] || 1000)),
+        0
+      );
+      if (net > 0) ZooSound.playUp();
+      else if (net < 0) ZooSound.playDown();
+    }
+
+    gr.roomData = newRoom;
+
+    if (newRoom.status === "playing") {
+      if (zooState.screen !== "group_play") {
+        zooState.screen = "group_play";
+        gr.lastSeenRound = 0;
+      }
+      if (gr.lastSeenRound !== newRound) {
+        gr.lastSeenRound = newRound;
+        gr.advancingRound = false;
+        gr.mathMission = generateMathMission(newRound);
+        startGroupRoundTimer();
+      }
+    } else if (newRoom.status === "finished") {
+      stopGroupTimer();
+      zooState.screen = "group_play";
+      gr.mathMission = null;
+      if (!gr.showFinalModal) {
+        ZooSound.playFanfare();
+      }
+      gr.showFinalModal = true;
+    }
+    renderZooView();
+  }
+
+  function subscribeRoomRealtime(code) {
+    if (!window.sbClient || typeof window.sbClient.channel !== "function") return;
+    if (zooState.groupRoom.channel) {
+      try {
+        window.sbClient.removeChannel(zooState.groupRoom.channel);
+      } catch (e) {}
+    }
+
+    const ch = window.sbClient
+      .channel(`zoo_db_${code}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "zoo_players", filter: `room_id=eq.${code}` },
+        async () => {
+          await refreshRoomMembers(code);
+          const gr = zooState.groupRoom;
+          if (
+            gr.isHost &&
+            gr.roomData &&
+            gr.roomData.status === "playing" &&
+            !gr.advancingRound &&
+            gr.members.length > 0 &&
+            gr.members.every((m) => Boolean(m.turn_finished))
+          ) {
+            hostAdvanceGroupRound();
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "zoo_rooms", filter: `id=eq.${code}` },
+        (payload) => {
+          if (payload && payload.new) {
+            handleRoomRowSync(payload.new);
+          }
+        }
+      )
+      .subscribe();
+
+    zooState.groupRoom.channel = ch;
+  }
+
+  async function createSupabaseRoom() {
+    const prof = getAuthProfile();
+    if (!prof.loggedIn || !window.sbClient) {
+      zooState.groupRoom.errorMsg = "방 만들기는 Google 로그인 후 이용할 수 있어요!";
+      renderZooView();
+      return;
+    }
+
+    const code = "ZOO" + Math.floor(100 + Math.random() * 900);
+    zooState.groupRoom.loading = true;
+    zooState.groupRoom.errorMsg = "";
+    renderZooView();
+
+    try {
+      const { data: roomRow, error: roomErr } = await window.sbClient
+        .from("zoo_rooms")
+        .insert({
+          id: code,
+          host_id: prof.id,
+          status: "waiting",
+          current_round: 1,
+          stock_prices: { acorn: 1000, honey: 1000, carrot: 1000, ice: 1000 },
+          current_news: [],
+        })
+        .select()
+        .single();
+      if (roomErr) throw roomErr;
+
+      const { error: playerErr } = await window.sbClient
+        .from("zoo_players")
+        .insert({
+          room_id: code,
+          user_id: prof.id,
+          nickname: prof.name,
+          character_role: "미선택",
+          cash: INITIAL_CASH,
+          portfolio: emptyHoldings(),
+          is_ready: false,
+          turn_finished: false,
+        });
+      if (playerErr) throw playerErr;
+
+      zooState.groupRoom.code = code;
+      zooState.groupRoom.roomData = roomRow;
+      zooState.groupRoom.isHost = true;
+      zooState.groupRoom.joined = true;
+      zooState.groupRoom.statusMsg = `방(${code})이 생성되었어요! 캐릭터를 고르고 [준비 완료]를 눌러주세요.`;
+      await refreshRoomMembers(code);
+      subscribeRoomRealtime(code);
+    } catch (err) {
+      zooState.groupRoom.errorMsg = `방 생성 오류: ${err && err.message ? err.message : String(err)}`;
+    } finally {
+      zooState.groupRoom.loading = false;
+      renderZooView();
+    }
+  }
+
+  async function joinSupabaseRoom(rawCode) {
+    const code = String(rawCode || "").trim().toUpperCase();
+    if (!code || code.length !== 6) {
+      zooState.groupRoom.errorMsg = "6자리 방 코드(예: ZOO777)를 정확히 입력해 주세요!";
+      renderZooView();
+      return;
+    }
+
+    const prof = getAuthProfile();
+    if (!prof.loggedIn || !window.sbClient) {
+      try {
+        sessionStorage.setItem("zoo_pending_room", code);
+      } catch (e) {}
+      zooState.groupRoom.code = code;
+      zooState.groupRoom.errorMsg = `방(${code})에 입장하려면 먼저 Google 로그인을 해주세요!`;
+      renderZooView();
+      return;
+    }
+
+    zooState.groupRoom.loading = true;
+    zooState.groupRoom.errorMsg = "";
+    renderZooView();
+
+    try {
+      const { data: roomRow, error: roomErr } = await window.sbClient
+        .from("zoo_rooms")
+        .select("*")
+        .eq("id", code)
+        .single();
+      if (roomErr || !roomRow) {
+        throw new Error("존재하지 않는 방 코드입니다. 다시 확인해 주세요.");
+      }
+
+      const { data: existingPlayers, error: listErr } = await window.sbClient
+        .from("zoo_players")
+        .select("*")
+        .eq("room_id", code)
+        .order("created_at", { ascending: true });
+      if (listErr) throw listErr;
+
+      const players = existingPlayers || [];
+      const alreadyIn = players.find((p) => p.user_id === prof.id);
+
+      if (!alreadyIn) {
+        if (roomRow.status !== "waiting") {
+          throw new Error("이미 게임이 시작된 방입니다.");
+        }
+        if (players.length >= MAX_GROUP_PLAYERS) {
+          throw new Error(`앗! 이 방은 정원(최대 ${MAX_GROUP_PLAYERS}명)이 가득 찼어요.`);
+        }
+
+        const { error: joinErr } = await window.sbClient
+          .from("zoo_players")
+          .insert({
+            room_id: code,
+            user_id: prof.id,
+            nickname: prof.name,
+            character_role: "미선택",
+            cash: INITIAL_CASH,
+            portfolio: emptyHoldings(),
+            is_ready: false,
+            turn_finished: false,
+          });
+        if (joinErr) throw joinErr;
+      }
+
+      try {
+        sessionStorage.removeItem("zoo_pending_room");
+      } catch (e) {}
+
+      zooState.groupRoom.code = code;
+      zooState.groupRoom.roomData = roomRow;
+      zooState.groupRoom.isHost = roomRow.host_id === prof.id;
+      zooState.groupRoom.joined = true;
+      zooState.groupRoom.statusMsg = `모둠 방(${code})에 입장했습니다! 나만의 투자자 캐릭터를 선택해 주세요.`;
+      await refreshRoomMembers(code);
+      subscribeRoomRealtime(code);
+    } catch (err) {
+      zooState.groupRoom.errorMsg = err && err.message ? err.message : String(err);
+    } finally {
+      zooState.groupRoom.loading = false;
+      renderZooView();
+    }
+  }
+
+  async function selectGroupCharacter(roleLabel, customNick) {
+    const prof = getAuthProfile();
+    const gr = zooState.groupRoom;
+    if (!prof.loggedIn || !window.sbClient || !gr.joined) return;
+
+    const takenByOther = gr.members.find(
+      (m) => m.character_role === roleLabel && m.user_id !== prof.id
+    );
+    if (takenByOther) {
+      gr.errorMsg = `이미 ${takenByOther.nickname}님이 '${roleLabel}' 캐릭터를 선택했어요!`;
+      renderZooView();
+      return;
+    }
+
+    gr.errorMsg = "";
+    const nick = String(customNick || prof.name).trim() || prof.name;
+    await window.sbClient
+      .from("zoo_players")
+      .update({ character_role: roleLabel, nickname: nick })
+      .eq("room_id", gr.code)
+      .eq("user_id", prof.id);
+    await refreshRoomMembers(gr.code);
+  }
+
+  async function toggleGroupReady(customNick) {
+    const prof = getAuthProfile();
+    const gr = zooState.groupRoom;
+    if (!prof.loggedIn || !window.sbClient || !gr.joined) return;
+    const me = gr.members.find((m) => m.user_id === prof.id);
+    if (!me) return;
+
+    const hasValidChar = GROUP_CHARACTERS.some((ch) => ch.label === me.character_role);
+    if (!me.is_ready && !hasValidChar) {
+      gr.errorMsg = "준비 완료를 누르기 전에 5가지 투자자 캐릭터 중 1개를 먼저 선택해 주세요!";
+      renderZooView();
+      return;
+    }
+
+    gr.errorMsg = "";
+    const nick = String(customNick || me.nickname || prof.name).trim() || prof.name;
+    await window.sbClient
+      .from("zoo_players")
+      .update({ is_ready: !me.is_ready, nickname: nick })
+      .eq("room_id", gr.code)
+      .eq("user_id", prof.id);
+    await refreshRoomMembers(gr.code);
+  }
+
+  async function startGroupGameByHost() {
+    const gr = zooState.groupRoom;
+    if (!window.sbClient || !gr.joined || !gr.isHost) return;
+    const allReady =
+      gr.members.length >= MIN_GROUP_PLAYERS &&
+      gr.members.length <= MAX_GROUP_PLAYERS &&
+      gr.members.every((m) => m.is_ready && GROUP_CHARACTERS.some((ch) => ch.label === m.character_role));
+    if (!allReady) return;
+    const hints = pickRoundHints();
+    const { data: updated } = await window.sbClient
+      .from("zoo_rooms")
+      .update({ status: "playing", current_round: 1, current_news: hints })
+      .eq("id", gr.code)
+      .select()
+      .single();
+    if (updated) {
+      handleRoomRowSync(updated);
+    }
+  }
+
+  async function groupBuyOne(companyId) {
+    const prof = getAuthProfile();
+    const gr = zooState.groupRoom;
+    if (!prof.loggedIn || !window.sbClient || !gr.roomData || gr.roomData.status !== "playing") return;
+    const me = gr.members.find((m) => m.user_id === prof.id);
+    if (!me || me.turn_finished) return;
+
+    const prices = gr.roomData.stock_prices || {};
+    const price = Number(prices[companyId] || 1000);
+    const isSquirrel = me.character_role === "🐿️ 다람쥐 수집가";
+    const cost = isSquirrel ? Math.max(100, price - 100) : price;
+    if (me.cash < cost) return;
+
+    const pf = { acorn: 0, honey: 0, carrot: 0, ice: 0, ...(me.portfolio || {}) };
+    const delta = { acorn: 0, honey: 0, carrot: 0, ice: 0, ...(pf._round_delta || {}) };
+    const stats = { mathCorrect: 0, buys: { acorn: 0, honey: 0, carrot: 0, ice: 0 }, ...(pf._stats || {}) };
+    stats.buys = { acorn: 0, honey: 0, carrot: 0, ice: 0, ...(stats.buys || {}) };
+    pf[companyId] = (pf[companyId] || 0) + 1;
+    delta[companyId] = (delta[companyId] || 0) + 1;
+    stats.buys[companyId] = (stats.buys[companyId] || 0) + 1;
+    pf._round_delta = delta;
+    pf._stats = stats;
+
+    me.cash -= cost;
+    me.portfolio = pf;
+    ZooSound.playCoin();
+    renderZooView();
+
+    await window.sbClient
+      .from("zoo_players")
+      .update({ cash: me.cash, portfolio: pf })
+      .eq("room_id", gr.code)
+      .eq("user_id", prof.id);
+  }
+
+  async function groupSellOne(companyId) {
+    const prof = getAuthProfile();
+    const gr = zooState.groupRoom;
+    if (!prof.loggedIn || !window.sbClient || !gr.roomData || gr.roomData.status !== "playing") return;
+    const me = gr.members.find((m) => m.user_id === prof.id);
+    if (!me || me.turn_finished) return;
+
+    const pf = { acorn: 0, honey: 0, carrot: 0, ice: 0, ...(me.portfolio || {}) };
+    if ((pf[companyId] || 0) <= 0) return;
+
+    const prices = gr.roomData.stock_prices || {};
+    const price = Number(prices[companyId] || 1000);
+    const delta = { acorn: 0, honey: 0, carrot: 0, ice: 0, ...(pf._round_delta || {}) };
+    pf[companyId] -= 1;
+    delta[companyId] = (delta[companyId] || 0) - 1;
+    pf._round_delta = delta;
+
+    me.cash += price;
+    me.portfolio = pf;
+    ZooSound.playCoin();
+    renderZooView();
+
+    await window.sbClient
+      .from("zoo_players")
+      .update({ cash: me.cash, portfolio: pf })
+      .eq("room_id", gr.code)
+      .eq("user_id", prof.id);
+  }
+
+  async function groupFinishMyTurn() {
+    const prof = getAuthProfile();
+    const gr = zooState.groupRoom;
+    if (!prof.loggedIn || !window.sbClient || !gr.roomData || gr.roomData.status !== "playing") return;
+    const me = gr.members.find((m) => m.user_id === prof.id);
+    if (!me || me.turn_finished) return;
+
+    me.turn_finished = true;
+    renderZooView();
+
+    await window.sbClient
+      .from("zoo_players")
+      .update({ turn_finished: true })
+      .eq("room_id", gr.code)
+      .eq("user_id", prof.id);
+
+    await refreshRoomMembers(gr.code);
+    if (
+      gr.isHost &&
+      !gr.advancingRound &&
+      gr.members.length > 0 &&
+      gr.members.every((m) => Boolean(m.turn_finished))
+    ) {
+      hostAdvanceGroupRound();
+    }
+  }
+
+  async function hostAdvanceGroupRound() {
+    const gr = zooState.groupRoom;
+    if (!gr.isHost || gr.advancingRound || !gr.roomData || gr.roomData.status !== "playing") return;
+    gr.advancingRound = true;
+    stopGroupTimer();
+
+    try {
+      await refreshRoomMembers(gr.code);
+      const room = gr.roomData;
+      const curRound = Number(room.current_round || 1);
+      const oldPrices = { acorn: 1000, honey: 1000, carrot: 1000, ice: 1000, ...(room.stock_prices || {}) };
+      const newsList = Array.isArray(room.current_news) ? room.current_news : [];
+      const hintByComp = {};
+      newsList.forEach((h) => {
+        if (!hintByComp[h.companyId]) hintByComp[h.companyId] = h;
+      });
+
+      // 1) 모둠원 전체의 라운드 수요·공급(_round_delta) 합산 및 사자 승부사(3주 이상 매수) 체크
+      const groupNetDemand = emptyHoldings();
+      const lionSurge = emptyHoldings();
+      gr.members.forEach((m) => {
+        const delta = (m.portfolio && m.portfolio._round_delta) || {};
+        COMPANY_META.forEach((c) => {
+          const d = Number(delta[c.id] || 0);
+          groupNetDemand[c.id] += d;
+          if (m.character_role === "🦁 사자 승부사" && d >= 3) {
+            lionSurge[c.id] += 100;
+          }
+        });
+      });
+
+      // 2) 다음 라운드 주가 계산 (뉴스 80% + 모둠 수요·공급 반영 + 200원 하한선)
+      const newPrices = {};
+      COMPANY_META.forEach((c) => {
+        const oldP = Number(oldPrices[c.id] || 1000);
+        const demand = groupNetDemand[c.id];
+        const hint = hintByComp[c.id];
+
+        let isUp;
+        if (hint) {
+          const hit = Math.random() < NEWS_ACCURACY;
+          isUp = hint.sentiment === "pos" ? hit : !hit;
+        } else {
+          const shift = Math.max(-0.4, Math.min(0.4, demand * 0.1));
+          isUp = Math.random() < Math.max(0.1, Math.min(0.9, 0.5 + shift));
+        }
+
+        const baseStep = c.steps[Math.floor(Math.random() * c.steps.length)];
+        const demandBonus = Math.min(300, Math.floor(Math.abs(demand) / 2) * 100);
+        const rawNew = isUp
+          ? oldP + baseStep + (demand > 0 ? demandBonus : 0) + lionSurge[c.id]
+          : oldP - baseStep - (demand < 0 ? demandBonus : 0);
+
+        newPrices[c.id] = Math.max(MIN_PRICE, Math.round(rawNew / 100) * 100);
+      });
+
+      // 3) 3, 6, 9라운드 대주주 보너스 & 꿀단지 배당금 지급 + turn_finished / _round_delta 초기화
+      const isMajorRound = curRound === 3 || curRound === 6 || curRound === 9;
+      const majorOwnerByComp = {};
+      if (isMajorRound) {
+        COMPANY_META.forEach((c) => {
+          let maxSh = 0;
+          let leaders = [];
+          gr.members.forEach((m) => {
+            const sh = Number((m.portfolio && m.portfolio[c.id]) || 0);
+            if (sh > maxSh) {
+              maxSh = sh;
+              leaders = [m.user_id];
+            } else if (sh === maxSh && sh > 0) {
+              leaders.push(m.user_id);
+            }
+          });
+          if (leaders.length === 1 && maxSh > 0) {
+            majorOwnerByComp[c.id] = { userId: leaders[0], shares: maxSh };
+          }
+        });
+      }
+
+      for (const m of gr.members) {
+        const pf = { acorn: 0, honey: 0, carrot: 0, ice: 0, ...(m.portfolio || {}) };
+        let bonusCash = (pf.honey || 0) * 100; // 꿀단지 기본 배당
+        if (isMajorRound) {
+          COMPANY_META.forEach((c) => {
+            const mj = majorOwnerByComp[c.id];
+            if (mj && mj.userId === m.user_id) {
+              let amt = mj.shares * 200;
+              if (m.character_role === "🐢 거북이 현자") {
+                amt += Math.max(100, Math.round((amt * 0.1) / 100) * 100);
+              }
+              bonusCash += amt;
+            }
+          });
+        }
+        pf._round_delta = emptyHoldings();
+        await window.sbClient
+          .from("zoo_players")
+          .update({
+            cash: m.cash + bonusCash,
+            portfolio: pf,
+            turn_finished: false,
+          })
+          .eq("room_id", gr.code)
+          .eq("user_id", m.user_id);
+      }
+
+      // 4) zoo_rooms 업데이트 -> 모든 참가자 화면 동시 전환!
+      const nextStatus = curRound >= MAX_ROUNDS ? "finished" : "playing";
+      const nextRound = curRound >= MAX_ROUNDS ? MAX_ROUNDS : curRound + 1;
+      const nextNews = nextStatus === "playing" ? pickRoundHints() : [];
+
+      const { data: updatedRoom } = await window.sbClient
+        .from("zoo_rooms")
+        .update({
+          status: nextStatus,
+          current_round: nextRound,
+          stock_prices: newPrices,
+          current_news: nextNews,
+        })
+        .eq("id", gr.code)
+        .select()
+        .single();
+
+      if (updatedRoom) {
+        await refreshRoomMembers(gr.code);
+        handleRoomRowSync(updatedRoom);
+      }
+    } catch (e) {
+      gr.advancingRound = false;
+    }
+  }
+
+  async function leaveSupabaseRoom() {
+    const prof = getAuthProfile();
+    const gr = zooState.groupRoom;
+    const isWaiting = !gr.roomData || gr.roomData.status === "waiting";
+    if (isWaiting && prof.loggedIn && window.sbClient && gr.code) {
+      try {
+        await window.sbClient
+          .from("zoo_players")
+          .delete()
+          .eq("room_id", gr.code)
+          .eq("user_id", prof.id);
+      } catch (e) {}
+    }
+    leaveGroupChannel();
+    gr.code = "";
+    gr.showFinalModal = false;
+    gr.mathMission = null;
+    renderZooView();
   }
 
   function getPriceLevel(price) {
@@ -579,7 +1548,7 @@
   }
 
   function buyOneShare(companyId) {
-    if (zooState.finished || zooState.activeEvent) return;
+    if (zooState.finished || zooState.activeEvent || zooState.activeMathMission) return;
     const player = getPlayer();
     const comp = zooState.companies.find((c) => c.id === companyId);
     if (!comp || player.cash < comp.price) return;
@@ -591,11 +1560,12 @@
 
     zooState.playerStats.totalBuys += 1;
     zooState.playerStats.buysByCompany[companyId] += 1;
-    renderZooBoardUI();
+    ZooSound.playCoin();
+    renderZooView();
   }
 
   function sellOneShare(companyId) {
-    if (zooState.finished || zooState.activeEvent) return;
+    if (zooState.finished || zooState.activeEvent || zooState.activeMathMission) return;
     const player = getPlayer();
     const comp = zooState.companies.find((c) => c.id === companyId);
     if (!comp || player.holdings[companyId] <= 0) return;
@@ -610,7 +1580,8 @@
     comp.roundNetDemand -= 1;
 
     zooState.playerStats.totalSells += 1;
-    renderZooBoardUI();
+    ZooSound.playCoin();
+    renderZooView();
   }
 
   function runAiTurns() {
@@ -668,7 +1639,7 @@
   }
 
   function endTurn() {
-    if (zooState.finished || zooState.activeEvent) return;
+    if (zooState.finished || zooState.activeEvent || zooState.activeMathMission) return;
 
     runAiTurns();
 
@@ -693,7 +1664,9 @@
 
     const hintByCompany = {};
     zooState.roundHints.forEach((h) => {
-      hintByCompany[h.companyId] = h;
+      if (!hintByCompany[h.companyId]) {
+        hintByCompany[h.companyId] = h;
+      }
     });
 
     const newsOutcomes = [];
@@ -740,6 +1713,13 @@
       c.roundNetDemand = 0;
     });
 
+    const netMarketDiff = zooState.companies.reduce((acc, c) => acc + c.diff, 0);
+    if (netMarketDiff > 0) {
+      ZooSound.playUp();
+    } else if (netMarketDiff < 0) {
+      ZooSound.playDown();
+    }
+
     const hitSummary = newsOutcomes
       .map((o) => `${o.name}(${o.hit ? "적중 ✅" : "예측 빗나감 ⚡"})`)
       .join(", ");
@@ -751,6 +1731,7 @@
       zooState.finished = true;
       zooState.showFinalModal = true;
       zooState.roundHints = [];
+      zooState.activeMathMission = null;
       zooState.hintText =
         "🏆 <strong>10라운드 탐험 완료!</strong> 시상식과 투자 성향 성적표를 확인하고, <strong>[다시 하기]</strong>로 새 게임에 도전해 보세요!";
     } else {
@@ -759,6 +1740,8 @@
 
       if (zooState.round === 2 || zooState.round === 4 || zooState.round === 6 || zooState.round === 8) {
         triggerEvenRoundEvent(zooState.round);
+      } else {
+        zooState.activeMathMission = generateMathMission(zooState.round);
       }
 
       if (zooState.round === 3 || zooState.round === 6 || zooState.round === 9) {
@@ -771,13 +1754,348 @@
       }
     }
 
-    renderZooBoardUI();
+    renderZooView();
   }
 
-  function renderZooBoardUI() {
-    const root = document.getElementById("zooStockRoot");
-    if (!root) return;
+  function renderLobbyScreen(root) {
+    const prof = getAuthProfile();
+    const userBannerHtml = prof.loggedIn
+      ? `
+        <div class="zoo-lobby-profile is-logged-in">
+          <div class="zoo-lobby-user-left">
+            ${
+              prof.avatar
+                ? `<img src="${prof.avatar}" alt="${prof.name}" class="zoo-lobby-avatar-img">`
+                : `<span class="zoo-lobby-avatar-fb">${prof.name.charAt(0)}</span>`
+            }
+            <div>
+              <div class="zoo-lobby-welcome">✨ 반가워요, <strong>${prof.name}</strong>님! 오늘도 숲속 주식 탐험을 떠나볼까요?</div>
+              <div class="zoo-lobby-user-sub">구글 계정 연동 완료 · 모둠활동과 개인 기록에 닉네임이 사용돼요.</div>
+            </div>
+          </div>
+          <div class="zoo-lobby-right-tools">${renderSoundToggleBtnHtml()}<span class="zoo-lobby-auth-badge">🟢 Google 로그인됨</span></div>
+        </div>
+      `
+      : `
+        <div class="zoo-lobby-profile is-guest">
+          <div class="zoo-lobby-user-left">
+            <span class="zoo-lobby-avatar-fb">🐾</span>
+            <div>
+              <div class="zoo-lobby-welcome">안녕, 꼬마 투자자님! 숲속 친구들이 기다리고 있어요.</div>
+              <div class="zoo-lobby-user-sub">구글 로그인을 하면 내 이름과 프로필로 모둠활동에 참여할 수 있어요!</div>
+            </div>
+          </div>
+          <div class="zoo-lobby-right-tools">
+            ${renderSoundToggleBtnHtml()}
+            <button type="button" class="zoo-lobby-google-btn" id="zooLobbyGoogleLoginBtn">
+              🔑 Google 로그인하기
+            </button>
+          </div>
+        </div>
+      `;
 
+    root.innerHTML = `
+      <div class="zoo-world zoo-lobby-world">
+        ${userBannerHtml}
+
+        <section class="zoo-lobby-hero">
+          <div class="zoo-lobby-pill">🌳 2022 개정 초등 5·6학년 수학 &amp; 경제 융합 보드게임</div>
+          <div class="zoo-lobby-illus" aria-hidden="true">
+            <svg viewBox="0 0 420 150" width="100%" style="max-width:420px; height:auto;">
+              <rect x="8" y="10" width="404" height="130" rx="26" fill="#ecfdf5" stroke="#86efac" stroke-width="3"/>
+              <circle cx="72" cy="42" r="18" fill="#fef08a"/>
+              <path d="M12 122 Q110 88 210 112 T408 118 L408 138 L12 138 Z" fill="#bbf7d0"/>
+              <text x="58" y="104" font-size="38">🐿️</text>
+              <text x="145" y="96" font-size="40">🐻</text>
+              <text x="235" y="102" font-size="38">🐰</text>
+              <text x="318" y="98" font-size="38">🐧</text>
+              <text x="192" y="48" font-size="24">🚩📈</text>
+            </svg>
+          </div>
+          <h1 class="zoo-lobby-title">🐾 주린이 동물원: 숲속 주식 대탐험</h1>
+          <p class="zoo-lobby-desc">
+            10,000원으로 4개의 귀여운 동물 기업에 투자하고,<br>
+            매 라운드 <strong>수학 미션</strong>과 <strong>신문사 힌트</strong>를 풀어 숲속 투자왕이 되어 보세요!
+          </p>
+        </section>
+
+        <section class="zoo-lobby-choices">
+          <button type="button" class="zoo-mode-card solo" id="zooBtnGoSolo">
+            <div class="zoo-mode-emoji">🎮</div>
+            <div class="zoo-mode-body">
+              <span class="zoo-mode-tag">1인용 싱글 플레이</span>
+              <h3>혼자하기</h3>
+              <p>🦊 여우 투자왕, 🐢 거북이 현자 AI 봇과 함께 10라운드 대결을 바로 시작해요!</p>
+            </div>
+            <span class="zoo-mode-cta">바로 시작하기 →</span>
+          </button>
+
+          <button type="button" class="zoo-mode-card group" id="zooBtnGoGroup">
+            <div class="zoo-mode-emoji">👨‍👩‍👧‍👦</div>
+            <div class="zoo-mode-body">
+              <span class="zoo-mode-tag">Supabase 실시간 연동</span>
+              <h3>모둠활동</h3>
+              <p>우리 반 친구들과 같은 방 코드로 모여 실시간으로 함께 즐기는 모둠 대기실로 이동해요!</p>
+            </div>
+            <span class="zoo-mode-cta">모둠 대기실 입장 →</span>
+          </button>
+        </section>
+      </div>
+    `;
+
+    const loginBtn = document.getElementById("zooLobbyGoogleLoginBtn");
+    if (loginBtn) {
+      loginBtn.addEventListener("click", () => {
+        if (window.sbAuth && typeof window.sbAuth.signInWithGoogle === "function") {
+          window.sbAuth.signInWithGoogle();
+        }
+      });
+    }
+
+    const soloBtn = document.getElementById("zooBtnGoSolo");
+    if (soloBtn) {
+      soloBtn.addEventListener("click", () => {
+        zooState.screen = "solo";
+        resetZooGame();
+      });
+    }
+
+    const groupBtn = document.getElementById("zooBtnGoGroup");
+    if (groupBtn) {
+      groupBtn.addEventListener("click", () => {
+        zooState.screen = "group_lobby";
+        renderZooView();
+      });
+    }
+  }
+
+  function renderGroupLobbyScreen(root) {
+    const prof = getAuthProfile();
+    const gr = zooState.groupRoom;
+    const count = gr.members.length;
+    const readyCount = gr.members.filter(
+      (m) => m.is_ready && GROUP_CHARACTERS.some((ch) => ch.label === m.character_role)
+    ).length;
+    const allReady = count >= MIN_GROUP_PLAYERS && count <= MAX_GROUP_PLAYERS && readyCount === count;
+    const canStart = gr.isHost && allReady;
+
+    const inviteUrl = gr.joined ? getInviteUrl(gr.code) : "";
+    const qrUrl = inviteUrl
+      ? `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=${encodeURIComponent(inviteUrl)}`
+      : "";
+
+    const meRow = gr.members.find((m) => prof.id && m.user_id === prof.id);
+    const myNick = (meRow && meRow.nickname) || prof.name;
+
+    const charPickerHtml = GROUP_CHARACTERS.map((ch) => {
+      const owner = gr.members.find((m) => m.character_role === ch.label);
+      const isMine = owner && prof.id && owner.user_id === prof.id;
+      const isTakenByOther = Boolean(owner && !isMine);
+      return `
+        <button type="button"
+          class="zoo-char-pick-card ${isMine ? "is-mine" : ""} ${isTakenByOther ? "is-taken" : ""}"
+          data-zoo-pick-char="${ch.label}"
+          ${isTakenByOther ? "disabled" : ""}>
+          <div class="zoo-char-pick-top">
+            <span class="zoo-char-pick-emoji">${ch.emoji}</span>
+            <strong class="zoo-char-pick-name">${ch.name}</strong>
+            <span class="zoo-char-pick-status">
+              ${isMine ? "✅ 내 캐릭터" : isTakenByOther ? `🔒 ${owner.nickname} 선택됨` : "선택 가능"}
+            </span>
+          </div>
+          <p class="zoo-char-pick-ability">✨ ${ch.ability}</p>
+        </button>
+      `;
+    }).join("");
+
+    const membersHtml = count
+      ? gr.members
+          .map(
+            (m) => `
+            <div class="zoo-group-member">
+              <span>${m.character_role && m.character_role !== "미선택" ? m.character_role : "❔ 캐릭터 미선택"}</span>
+              <strong>${m.nickname}${gr.roomData && m.user_id === gr.roomData.host_id ? " (방장)" : ""}</strong>
+              <span class="zoo-member-ready ${m.is_ready ? "ready" : "wait"}">
+                ${m.is_ready ? "✅ 준비 완료" : "⏳ 대기 중"}
+              </span>
+            </div>
+          `
+          )
+          .join("")
+      : `<div class="zoo-news-bubble">아직 입장한 방이 없어요. 왼쪽에서 6자리 방을 만들거나 오른쪽에서 방 코드를 입력해 입장해 보세요!</div>`;
+
+    const waitingRoomHtml = gr.joined
+      ? `
+        <section class="zoo-qr-waiting-grid">
+          <div class="zoo-qr-card">
+            <span class="zoo-news-badge">방 코드: ${gr.code}</span>
+            <h3>📱 QR코드로 바로 입장하기</h3>
+            <div class="zoo-qr-frame">
+              <img src="${qrUrl}" alt="모둠 방 ${gr.code} QR코드" class="zoo-qr-img" />
+            </div>
+            <div class="zoo-invite-box">
+              <input type="text" readonly class="zoo-invite-url-input" value="${inviteUrl}" aria-label="초대 링크" />
+              <button type="button" class="zoo-copy-link-btn" id="zooBtnCopyInvite">
+                ${gr.copied ? "✅ 복사 완료!" : "🔗 초대 링크 복사하기"}
+              </button>
+            </div>
+          </div>
+
+          <div class="zoo-panel-card">
+            <div class="zoo-news-panel-head">
+              <h3 class="zoo-panel-title">🐾 대기실 참가자 목록</h3>
+              <span class="zoo-capacity-pill ${allReady ? "ok" : ""}">
+                👥 ${count}/${MAX_GROUP_PLAYERS}명 · 준비 ${readyCount}/${count}명 (최소 ${MIN_GROUP_PLAYERS}명)
+              </span>
+            </div>
+
+            <div class="zoo-nick-edit-row">
+              <label for="zooGroupNicknameInput">내 별명:</label>
+              <input type="text" id="zooGroupNicknameInput" class="zoo-nick-input" value="${myNick}" maxlength="16" placeholder="별명 입력" />
+            </div>
+
+            <div class="zoo-holdings-list">${membersHtml}</div>
+
+            <div class="zoo-group-action-bar">
+              <button type="button" class="zoo-ready-toggle-btn ${meRow && meRow.is_ready ? "is-ready" : ""}" id="zooBtnToggleReady">
+                ${meRow && meRow.is_ready ? "⏸️ 준비 취소" : "✋ 준비 완료"}
+              </button>
+              ${
+                gr.isHost
+                  ? `<button type="button" class="zoo-end-turn-btn" id="zooBtnStartGroupGame" ${canStart ? "" : "disabled"}>
+                      ${
+                        canStart
+                          ? "🚀 모둠 게임 시작!"
+                          : `⏳ 4명 이상 전원 준비 필요 (${readyCount}/${Math.max(MIN_GROUP_PLAYERS, count)})`
+                      }
+                    </button>`
+                  : `<span class="zoo-wait-host-pill">👑 방장이 게임을 시작할 때까지 기다려 주세요!</span>`
+              }
+              <button type="button" class="zoo-mini-reset-btn" id="zooBtnLeaveRoom">🚪 방 나가기</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="zoo-panel-card">
+          <div class="zoo-news-panel-head">
+            <h3 class="zoo-panel-title">🎭 나만의 투자자 캐릭터 선택 (중복 선택 불가)</h3>
+            <span class="zoo-section-hint">다른 친구가 고른 캐릭터는 실시간으로 비활성화돼요!</span>
+          </div>
+          <div class="zoo-char-pick-grid">
+            ${charPickerHtml}
+          </div>
+        </section>
+      `
+      : `
+        <section class="zoo-lobby-choices">
+          <div class="zoo-group-box">
+            <h3>🏠 새 모둠 방 만들기</h3>
+            <p>방장이 6자리 방 코드(예: ZOO777)와 초대 QR코드를 생성합니다. (4~5명 권장, 최대 5명)</p>
+            <button type="button" class="zoo-end-turn-btn" id="zooBtnCreateRoom" ${gr.loading ? "disabled" : ""}>
+              ${gr.loading ? "⏳ 방 만드는 중..." : "✨ 6자리 방 만들기"}
+            </button>
+          </div>
+
+          <div class="zoo-group-box">
+            <h3>🔑 방 코드로 입장하기</h3>
+            <p>친구가 알려 준 6자리 방 코드를 입력해 모둠 대기실에 들어가요.</p>
+            <div class="zoo-room-join-row">
+              <input type="text" id="zooRoomCodeInput" class="zoo-room-input" placeholder="예: ZOO777" value="${gr.code}" maxlength="6" />
+              <button type="button" class="zoo-restart-btn" id="zooBtnJoinRoom" ${gr.loading ? "disabled" : ""}>입장하기</button>
+            </div>
+          </div>
+        </section>
+      `;
+
+    root.innerHTML = `
+      <div class="zoo-world zoo-lobby-world">
+        <div class="zoo-group-topbar">
+          <button type="button" class="zoo-back-lobby-btn" id="zooBtnBackToMainLobby">⬅️ 메인 로비로</button>
+          <div class="zoo-lobby-right-tools">
+            ${renderSoundToggleBtnHtml()}
+            ${
+              prof.loggedIn
+                ? `<span class="zoo-lobby-auth-badge">🟢 ${prof.name}님 연결됨</span>`
+                : `<button type="button" class="zoo-lobby-google-btn" id="zooGroupGoogleLoginBtn">🔑 Google 로그인하기</button>`
+            }
+          </div>
+        </div>
+
+        <section class="zoo-lobby-hero" style="padding:18px 16px;">
+          <h2 class="zoo-lobby-title" style="font-size:1.5rem;">👨‍👩‍👧‍👦 숲속 모둠 대기실 (4~5명)</h2>
+          <p class="zoo-lobby-desc">5가지 투자자 캐릭터 중 하나를 고르고 [준비 완료]를 눌러 주세요!</p>
+        </section>
+
+        ${gr.errorMsg ? `<div class="zoo-group-error">${gr.errorMsg}</div>` : ""}
+        ${gr.statusMsg ? `<div class="zoo-major-bonus-banner">${gr.statusMsg}</div>` : ""}
+
+        ${waitingRoomHtml}
+      </div>
+    `;
+
+    const backBtn = document.getElementById("zooBtnBackToMainLobby");
+    if (backBtn) {
+      backBtn.addEventListener("click", () => {
+        leaveSupabaseRoom();
+        zooState.screen = "lobby";
+        renderZooView();
+      });
+    }
+
+    const gLoginBtn = document.getElementById("zooGroupGoogleLoginBtn");
+    if (gLoginBtn) {
+      gLoginBtn.addEventListener("click", () => {
+        if (window.sbAuth && typeof window.sbAuth.signInWithGoogle === "function") {
+          window.sbAuth.signInWithGoogle();
+        }
+      });
+    }
+
+    const createBtn = document.getElementById("zooBtnCreateRoom");
+    if (createBtn) createBtn.addEventListener("click", createSupabaseRoom);
+
+    const joinBtn = document.getElementById("zooBtnJoinRoom");
+    if (joinBtn) {
+      joinBtn.addEventListener("click", () => {
+        const inp = document.getElementById("zooRoomCodeInput");
+        joinSupabaseRoom(inp ? inp.value : "");
+      });
+    }
+
+    const copyBtn = document.getElementById("zooBtnCopyInvite");
+    if (copyBtn && inviteUrl) {
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(inviteUrl);
+        } catch (e) {}
+        zooState.groupRoom.copied = true;
+        renderZooView();
+      });
+    }
+
+    root.querySelectorAll("[data-zoo-pick-char]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nickInp = document.getElementById("zooGroupNicknameInput");
+        selectGroupCharacter(btn.getAttribute("data-zoo-pick-char"), nickInp ? nickInp.value : "");
+      });
+    });
+
+    const readyBtn = document.getElementById("zooBtnToggleReady");
+    if (readyBtn) {
+      readyBtn.addEventListener("click", () => {
+        const nickInp = document.getElementById("zooGroupNicknameInput");
+        toggleGroupReady(nickInp ? nickInp.value : "");
+      });
+    }
+
+    const startGroupBtn = document.getElementById("zooBtnStartGroupGame");
+    if (startGroupBtn) startGroupBtn.addEventListener("click", startGroupGameByHost);
+
+    const leaveBtn = document.getElementById("zooBtnLeaveRoom");
+    if (leaveBtn) leaveBtn.addEventListener("click", leaveSupabaseRoom);
+  }
+
+  function renderZooBoardUI(root) {
     const player = getPlayer();
     const playerTotal = getTotalAssets(player);
     const profit = playerTotal - INITIAL_CASH;
@@ -904,9 +2222,9 @@
       ? zooState.roundHints
           .map(
             (h, idx) => `
-            <div class="zoo-news-item">
+            <div class="zoo-news-item ${h.isSecret ? "is-secret" : ""}">
               <div class="zoo-news-item-head">
-                <span class="zoo-news-badge">속보 ${idx + 1}</span>
+                <span class="zoo-news-badge ${h.isSecret ? "secret" : ""}">${h.isSecret ? "🕵️ 비밀 힌트" : `속보 ${idx + 1}`}</span>
                 <span class="zoo-news-corp">${h.emoji} ${h.name}</span>
               </div>
               <p class="zoo-news-text">${h.text}</p>
@@ -948,12 +2266,75 @@
             <p class="zoo-event-desc">${ev.desc}</p>
             <div class="zoo-event-result">${ev.resultText}</div>
             <button type="button" class="zoo-event-confirm-btn" id="zooEventConfirmBtn">
-              👍 확인하고 ${ev.round}라운드 시작!
+              👍 확인하고 ${ev.round}라운드 수학 미션으로!
             </button>
           </div>
         </div>
       `
       : "";
+
+    const mm = zooState.activeMathMission;
+    const mathModalHtml =
+      !ev && mm
+        ? `
+        <div class="zoo-event-backdrop zoo-math-backdrop" id="zooMathBackdrop" role="dialog" aria-modal="true" aria-labelledby="zooMathTitle">
+          <div class="zoo-math-modal">
+            <div class="zoo-math-top-pill">📐 ${mm.round}라운드 · 오늘의 숲속 수학 미션</div>
+            <div class="zoo-math-standard">${mm.standard}</div>
+            <h3 class="zoo-math-question" id="zooMathTitle">${mm.question}</h3>
+
+            <div class="zoo-math-choices">
+              ${mm.choices
+                .map((ch, idx) => {
+                  let cls = "";
+                  if (mm.selectedIdx !== null) {
+                    if (ch.isCorrect) cls = "is-correct";
+                    else if (idx === mm.selectedIdx) cls = "is-wrong";
+                  }
+                  return `
+                    <button type="button" class="zoo-math-choice-btn ${cls}" data-math-choice="${idx}" ${
+                      mm.selectedIdx !== null ? "disabled" : ""
+                    }>
+                      <span class="zoo-choice-num">${idx + 1}</span>
+                      <span>${ch.label}</span>
+                    </button>
+                  `;
+                })
+                .join("")}
+            </div>
+
+            ${
+              mm.selectedIdx !== null
+                ? `
+                  <div class="zoo-math-feedback ${mm.isCorrect ? "ok" : "no"}">
+                    <strong>${mm.isCorrect ? "🎉 정답이에요! 수학 실력이 대단해요!" : "💡 아쉽지만 오답이에요! 풀이를 같이 볼까요?"}</strong>
+                    <p>${mm.explanation}</p>
+                  </div>
+                  ${
+                    mm.isCorrect && !mm.rewardClaimed
+                      ? `
+                        <div class="zoo-math-reward-pick">
+                          <span>🎁 아래 보상 중 1가지를 골라 받으세요!</span>
+                          <div class="zoo-math-reward-btns">
+                            <button type="button" class="zoo-reward-cash-btn" id="zooClaimCashBtn">🪙 보너스 투자금 +500원</button>
+                            <button type="button" class="zoo-reward-hint-btn" id="zooClaimHintBtn">🕵️ 비밀 정보 힌트 1개</button>
+                          </div>
+                        </div>
+                      `
+                      : `
+                        ${mm.rewardText ? `<div class="zoo-event-result">${mm.rewardText}</div>` : ""}
+                        <button type="button" class="zoo-event-confirm-btn" id="zooMathContinueBtn">
+                          🚀 ${mm.round}라운드 주식 거래 시작!
+                        </button>
+                      `
+                  }
+                `
+                : ""
+            }
+          </div>
+        </div>
+      `
+        : "";
 
     let finalModalHtml = "";
     if (zooState.finished && zooState.showFinalModal) {
@@ -1000,7 +2381,7 @@
               <div class="zoo-report-metrics">
                 <div><span>수익률</span><strong>${report.profitPct >= 0 ? "+" : ""}${report.profitPct}%</strong></div>
                 <div><span>총 거래</span><strong>${report.totalTrades}회</strong></div>
-                <div><span>투자 기업</span><strong>${report.distinctBought} / 4곳</strong></div>
+                <div><span>수학 정답</span><strong>${report.mathCorrectCount} / 10</strong></div>
                 <div><span>대주주 배당</span><strong>${report.majorWinsCount}회</strong></div>
               </div>
             </div>
@@ -1021,7 +2402,7 @@
             <div class="zoo-brand-badge">🐾</div>
             <div>
               <h2 class="zoo-brand-title">주린이 동물원: 숲속 주식 대탐험</h2>
-              <p class="zoo-brand-sub">돌발 이벤트🎲 · AI 라이벌 · 대주주👑 배당이 어우러진 턴제 보드게임</p>
+              <p class="zoo-brand-sub">초등 5·6학년 수학 미션📐 · AI 라이벌 · 대주주👑 배당 보드게임</p>
             </div>
           </div>
 
@@ -1047,6 +2428,7 @@
                 <span class="zoo-hud-val">${formatWon(playerTotal)}</span>
               </div>
             </div>
+            ${renderSoundToggleBtnHtml()}<button type="button" class="zoo-mini-reset-btn" id="zooBtnBackLobby" title="메인 로비로 돌아가기">🏠 로비로</button>
             <button type="button" class="zoo-mini-reset-btn" id="zooHeaderResetBtn" title="처음부터 다시하기">🔄 초기화</button>
           </div>
         </header>
@@ -1054,7 +2436,7 @@
         <section class="zoo-leaderboard-card" aria-label="실시간 총 자산 순위표">
           <div class="zoo-leaderboard-head">
             <h3>🏆 실시간 총 자산 순위표</h3>
-            <span>🎲 2·4·6·8R 돌발 이벤트 · 👑 3·6·9R 대주주 특별 배당</span>
+            <span>📐 매 라운드 수학 미션 · 🎲 2·4·6·8R 돌발 이벤트 · 👑 3·6·9R 대주주 배당</span>
           </div>
           <div class="zoo-leaderboard-grid">
             ${leaderboardHtml}
@@ -1087,7 +2469,7 @@
 
           <div class="zoo-panel-card">
             <div class="zoo-news-panel-head">
-              <h3 class="zoo-panel-title">📰 숲속 신문사 (다음 라운드 힌트 2개)</h3>
+              <h3 class="zoo-panel-title">📰 숲속 신문사 (다음 라운드 힌트)</h3>
               <span class="zoo-accuracy-pill">적중률 80%</span>
             </div>
             ${zooState.majorBonusReport ? `<div class="zoo-major-bonus-banner">${zooState.majorBonusReport}</div>` : ""}
@@ -1101,6 +2483,7 @@
         </section>
 
         ${eventModalHtml}
+        ${mathModalHtml}
         ${finalModalHtml}
       </div>
     `;
@@ -1114,6 +2497,14 @@
     const endBtn = document.getElementById("zooEndTurnBtn");
     if (endBtn) endBtn.addEventListener("click", endTurn);
 
+    const backLobbyBtn = document.getElementById("zooBtnBackLobby");
+    if (backLobbyBtn) {
+      backLobbyBtn.addEventListener("click", () => {
+        zooState.screen = "lobby";
+        renderZooView();
+      });
+    }
+
     const restartBtn = document.getElementById("zooRestartBtn");
     if (restartBtn) restartBtn.addEventListener("click", resetZooGame);
 
@@ -1124,7 +2515,7 @@
     if (showFinalBtn) {
       showFinalBtn.addEventListener("click", () => {
         zooState.showFinalModal = true;
-        renderZooBoardUI();
+        renderZooView();
       });
     }
 
@@ -1132,7 +2523,7 @@
     if (finalCloseBtn) {
       finalCloseBtn.addEventListener("click", () => {
         zooState.showFinalModal = false;
-        renderZooBoardUI();
+        renderZooView();
       });
     }
 
@@ -1142,8 +2533,547 @@
     const evConfirm = document.getElementById("zooEventConfirmBtn");
     if (evConfirm) {
       evConfirm.addEventListener("click", () => {
+        const evRound = zooState.activeEvent ? zooState.activeEvent.round : zooState.round;
         zooState.activeEvent = null;
-        renderZooBoardUI();
+        zooState.activeMathMission = generateMathMission(evRound);
+        renderZooView();
+      });
+    }
+
+    root.querySelectorAll("[data-math-choice]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!zooState.activeMathMission || zooState.activeMathMission.selectedIdx !== null) return;
+        const idx = Number(btn.getAttribute("data-math-choice"));
+        const picked = zooState.activeMathMission.choices[idx];
+        zooState.activeMathMission.selectedIdx = idx;
+        zooState.activeMathMission.isCorrect = Boolean(picked && picked.isCorrect);
+        if (zooState.activeMathMission.isCorrect) {
+          zooState.playerStats.mathCorrectCount += 1;
+          ZooSound.playFanfare();
+        } else {
+          ZooSound.playDown();
+        }
+        renderZooView();
+      });
+    });
+
+    const claimCashBtn = document.getElementById("zooClaimCashBtn");
+    if (claimCashBtn) {
+      claimCashBtn.addEventListener("click", () => {
+        if (!zooState.activeMathMission || zooState.activeMathMission.rewardClaimed) return;
+        getPlayer().cash += 500;
+        zooState.activeMathMission.rewardClaimed = true;
+        zooState.activeMathMission.rewardText = "🪙 보너스 투자금 +500원이 지급되었습니다!";
+        renderZooView();
+      });
+    }
+
+    const claimHintBtn = document.getElementById("zooClaimHintBtn");
+    if (claimHintBtn) {
+      claimHintBtn.addEventListener("click", () => {
+        if (!zooState.activeMathMission || zooState.activeMathMission.rewardClaimed) return;
+        const msg = grantSecretHint();
+        zooState.activeMathMission.rewardClaimed = true;
+        zooState.activeMathMission.rewardText = `🕵️ ${msg}`;
+        renderZooView();
+      });
+    }
+
+    const mathContinueBtn = document.getElementById("zooMathContinueBtn");
+    if (mathContinueBtn) {
+      mathContinueBtn.addEventListener("click", () => {
+        zooState.activeMathMission = null;
+        renderZooView();
+      });
+    }
+  }
+
+  function renderGroupPlayScreen(root) {
+    const prof = getAuthProfile();
+    const gr = zooState.groupRoom;
+    const room = gr.roomData || { current_round: 1, stock_prices: {}, current_news: [], status: "playing" };
+    const prices = { acorn: 1000, honey: 1000, carrot: 1000, ice: 1000, ...(room.stock_prices || {}) };
+    const prevPrices = gr.prevPrices || prices;
+    const curRound = Number(room.current_round || 1);
+    const isFinished = room.status === "finished";
+    const me = gr.members.find((m) => prof.id && m.user_id === prof.id) || gr.members[0];
+    const myPf = (me && me.portfolio) || emptyHoldings();
+
+    function calcMemberAssets(m) {
+      const pf = m.portfolio || {};
+      const st = COMPANY_META.reduce((s, c) => s + Number(pf[c.id] || 0) * Number(prices[c.id] || 1000), 0);
+      return Number(m.cash || 0) + st;
+    }
+
+    const ranked = gr.members
+      .map((m) => ({ ...m, totalAssets: calcMemberAssets(m) }))
+      .sort((a, b) => b.totalAssets - a.totalAssets);
+
+    const medals = ["🥇", "🥈", "🥉", "4위", "5위"];
+    const boardMembersHtml = ranked
+      .map((m, idx) => {
+        const isMe = prof.id && m.user_id === prof.id;
+        return `
+          <div class="zoo-rank-row ${isMe ? "is-player" : ""}">
+            <span class="zoo-rank-medal">${medals[idx] || `${idx + 1}위`}</span>
+            <div class="zoo-rank-who">
+              <strong>${m.nickname} (${m.character_role})</strong>
+              <span class="zoo-turn-status-pill ${m.turn_finished ? "done" : "wait"}">
+                ${m.turn_finished ? "거래 완료 ✅" : "고민 중 ⏳"}
+              </span>
+            </div>
+            <div class="zoo-rank-assets">
+              <strong>${formatWon(m.totalAssets)}</strong>
+              <span>현금 ${formatWon(m.cash)}</span>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    const cardsHtml = COMPANY_META.map((c) => {
+      const p = Number(prices[c.id] || 1000);
+      const oldP = Number(prevPrices[c.id] || p);
+      const diff = p - oldP;
+      const mood = diff > 0 ? "up" : diff < 0 ? "down" : "flat";
+      const diffText =
+        diff > 0 ? `▲ +${formatWon(diff)}` : diff < 0 ? `▼ -${formatWon(Math.abs(diff))}` : "― 0원";
+
+      const isSquirrel = me && me.character_role === "🐿️ 다람쥐 수집가";
+      const buyCost = isSquirrel ? Math.max(100, p - 100) : p;
+      const mySh = Number(myPf[c.id] || 0);
+      const canBuy = !isFinished && me && !me.turn_finished && me.cash >= buyCost;
+      const canSell = !isFinished && me && !me.turn_finished && mySh > 0;
+
+      return `
+        <article class="zoo-stock-card ${c.theme} mood-${mood}">
+          <div>
+            <div class="zoo-card-head">
+              <div class="zoo-avatar-svg mood-${mood}">${getCompanySvg(c.id, mood)}</div>
+              <div style="min-width:0; flex:1;">
+                <h4 class="zoo-corp-name">${c.emoji} ${c.name}</h4>
+                <span class="zoo-corp-tag">${c.sector} · 내 보유 ${mySh}주</span>
+              </div>
+            </div>
+          </div>
+          ${buildStairTrack(getPriceLevel(p))}
+          <div>
+            <div class="zoo-price-row" style="margin-bottom:10px;">
+              <span class="zoo-price-val">${formatWon(p)}</span>
+              <span class="zoo-price-diff ${mood}">${diffText}</span>
+            </div>
+            <div class="zoo-card-actions">
+              <button type="button" class="zoo-btn-buy" data-grp-buy="${c.id}" ${canBuy ? "" : "disabled"}>
+                🛒 1주 사기 ${isSquirrel ? `(${formatWon(buyCost)})` : ""}
+              </button>
+              <button type="button" class="zoo-btn-sell" data-grp-sell="${c.id}" ${canSell ? "" : "disabled"}>
+                💸 1주 팔기
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    const newsItems = Array.isArray(room.current_news) ? room.current_news : [];
+    const newsHtml = newsItems.length
+      ? newsItems
+          .map(
+            (h, i) => `
+            <div class="zoo-news-item">
+              <div class="zoo-news-item-head">
+                <span class="zoo-news-badge">속보 ${i + 1}</span>
+                <span class="zoo-news-corp">${h.emoji} ${h.name}</span>
+              </div>
+              <p class="zoo-news-text">${h.text}</p>
+            </div>
+          `
+          )
+          .join("")
+      : `<div class="zoo-news-bubble">모둠 게임이 종료되었습니다!</div>`;
+
+    const mm = gr.mathMission;
+    const mathModalHtml =
+      !isFinished && mm
+        ? `
+        <div class="zoo-event-backdrop" id="zooGrpMathBackdrop" role="dialog" aria-modal="true">
+          <div class="zoo-math-modal">
+            <div class="zoo-math-top-pill">📐 ${mm.round}라운드 · 모둠 수학 미션</div>
+            <div class="zoo-math-standard">${mm.standard}</div>
+            <h3 class="zoo-math-question">${mm.question}</h3>
+            <div class="zoo-math-choices">
+              ${mm.choices
+                .map((ch, idx) => {
+                  let cls = "";
+                  if (mm.selectedIdx !== null) {
+                    if (ch.isCorrect) cls = "is-correct";
+                    else if (idx === mm.selectedIdx) cls = "is-wrong";
+                  }
+                  return `
+                    <button type="button" class="zoo-math-choice-btn ${cls}" data-grp-math="${idx}" ${
+                      mm.selectedIdx !== null ? "disabled" : ""
+                    }>
+                      <span class="zoo-choice-num">${idx + 1}</span>
+                      <span>${ch.label}</span>
+                    </button>
+                  `;
+                })
+                .join("")}
+            </div>
+            ${
+              mm.selectedIdx !== null
+                ? `
+                  <div class="zoo-math-feedback ${mm.isCorrect ? "ok" : "no"}">
+                    <strong>${mm.isCorrect ? "🎉 정답!" : "💡 아쉽지만 오답!"}</strong>
+                    <p>${mm.explanation}</p>
+                  </div>
+                  ${mm.rewardText ? `<div class="zoo-event-result">${mm.rewardText}</div>` : ""}
+                  <button type="button" class="zoo-event-confirm-btn" id="zooGrpMathCloseBtn">🚀 거래 시작하기!</button>
+                `
+                : ""
+            }
+          </div>
+        </div>
+      `
+        : "";
+
+    function computeGroupAwards(list) {
+      let maxMath = 0;
+      let mathWinnerId = null;
+      let maxCash = -1;
+      let cashWinnerId = null;
+
+      list.forEach((m) => {
+        const st = (m.portfolio && m.portfolio._stats) || {};
+        const mc = Number(st.mathCorrect || 0);
+        if (mc > maxMath) {
+          maxMath = mc;
+          mathWinnerId = m.user_id;
+        }
+        if (Number(m.cash || 0) > maxCash) {
+          maxCash = Number(m.cash || 0);
+          cashWinnerId = m.user_id;
+        }
+      });
+
+      const awards = {};
+      list.forEach((m) => {
+        const pf = m.portfolio || {};
+        const st = pf._stats || {};
+        const buys = st.buys || {};
+        const buyVals = COMPANY_META.map((c) => Number(buys[c.id] || pf[c.id] || 0));
+        const totalB = buyVals.reduce((a, b) => a + b, 0);
+        const distinctB = buyVals.filter((v) => v > 0).length;
+        const maxB = Math.max(0, ...buyVals);
+
+        if (m.user_id === mathWinnerId && maxMath > 0) {
+          awards[m.user_id] = {
+            title: "🏅 숲속의 아인슈타인상",
+            desc: `수학 미션 최다 정답 (${maxMath}회)`,
+          };
+        } else if (totalB > 0 && (distinctB <= 1 || maxB / totalB >= 0.7)) {
+          awards[m.user_id] = {
+            title: "🔨 뚝심 있는 장인상",
+            desc: "한 종목에 우직하게 집중 투자!",
+          };
+        } else if (distinctB >= 3) {
+          awards[m.user_id] = {
+            title: "🛡️ 위기관리 마스터상",
+            desc: `${distinctB}개 기업에 골고루 분산 투자!`,
+          };
+        } else if (m.user_id === cashWinnerId) {
+          awards[m.user_id] = {
+            title: "🏦 안전제일 저축왕상",
+            desc: `가장 많은 현금(${formatWon(m.cash)}) 보유!`,
+          };
+        } else {
+          awards[m.user_id] = {
+            title: "🌟 성실한 숲속 탐험가상",
+            desc: "10라운드 끝까지 멋진 완주!",
+          };
+        }
+      });
+      return awards;
+    }
+
+    const awardsByUser = isFinished ? computeGroupAwards(ranked) : {};
+    const finishedHtml = isFinished
+      ? `
+        <div class="zoo-finish-banner">
+          <div>
+            <strong>🏆 모둠 대탐험 10라운드 종료! — 1등: ${ranked[0] ? `${ranked[0].nickname} (${formatWon(ranked[0].totalAssets)})` : ""}</strong>
+            <span>1~5등 단상 시상식과 나의 특별 상장을 확인해 보세요!</span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="zoo-show-result-btn" id="zooGrpShowPodiumBtn">🏆 시상식 보기</button>
+            <button type="button" class="zoo-restart-btn" id="zooGrpBackLobbyBtn">🏠 로비로 돌아가기</button>
+          </div>
+        </div>
+      `
+      : "";
+
+    let groupFinalModalHtml = "";
+    if (isFinished && gr.showFinalModal) {
+      const podiumOrder = [1, 0, 2, 3, 4].filter((i) => i < ranked.length);
+      const podiumCardsHtml = podiumOrder
+        .map((rankIdx) => {
+          const m = ranked[rankIdx];
+          const rankNum = rankIdx + 1;
+          const isMe = prof.id && m.user_id === prof.id;
+          const aw = awardsByUser[m.user_id] || { title: "🌟 탐험가상", desc: "" };
+          const stockVal = COMPANY_META.reduce(
+            (s, c) => s + Number((m.portfolio && m.portfolio[c.id]) || 0) * Number(prices[c.id] || 1000),
+            0
+          );
+          return `
+            <div class="zoo-grp-podium-slot rank-${rankNum} ${isMe ? "is-player" : ""}">
+              <div class="zoo-grp-podium-avatar">${(m.character_role || "🐾").split(" ")[0]}</div>
+              <div class="zoo-grp-podium-rank">${medals[rankIdx] || `${rankNum}등`} ${rankNum}등</div>
+              <div class="zoo-grp-podium-nick">${m.nickname}</div>
+              <div class="zoo-grp-podium-total">${formatWon(m.totalAssets)}</div>
+              <div class="zoo-grp-podium-sub">현금 ${formatWon(m.cash)} + 주식 ${formatWon(stockVal)}</div>
+              <div class="zoo-grp-award-badge">
+                <strong>${aw.title}</strong>
+                <span>${aw.desc}</span>
+              </div>
+              <div class="zoo-grp-step step-${rankNum}">${rankNum}</div>
+            </div>
+          `;
+        })
+        .join("");
+
+      const myAward = me && awardsByUser[me.user_id];
+      groupFinalModalHtml = `
+        <div class="zoo-event-backdrop" id="zooGrpFinalBackdrop" role="dialog" aria-modal="true">
+          <div class="zoo-final-modal zoo-grp-final-modal">
+            <div class="zoo-confetti-burst" aria-hidden="true"><span>🏆</span><span>🎉</span><span>👑</span><span>✨</span><span>🎊</span></div>
+            <h2 class="zoo-final-title">🎊 모둠 대탐험 10라운드 최종 시상식 🎊</h2>
+            <p class="zoo-final-sub">1등부터 ${ranked.length}등까지 모두 수고했어요! 각자의 특별 상장을 확인해 보세요.</p>
+
+            <div class="zoo-grp-podium-stage">
+              ${podiumCardsHtml}
+            </div>
+
+            ${
+              myAward
+                ? `
+                <div class="zoo-report-card">
+                  <div class="zoo-report-head">
+                    <span class="zoo-report-badge">📜</span>
+                    <div>
+                      <span class="zoo-report-label">${me.nickname}님의 맞춤형 특별 상장</span>
+                      <h3 class="zoo-report-type">${myAward.title}</h3>
+                    </div>
+                  </div>
+                  <p class="zoo-report-comment">${myAward.desc} — 정말 멋진 10라운드 투자였어요!</p>
+                </div>
+              `
+                : ""
+            }
+
+            <div class="zoo-final-actions">
+              <button type="button" class="zoo-final-close-btn" id="zooGrpClosePodiumBtn">👀 결과판 구경하기</button>
+              <button type="button" class="zoo-final-restart-btn" id="zooGrpModalBackLobbyBtn">🏠 로비로 돌아가기</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    root.innerHTML = `
+      <div class="zoo-world">
+        <header class="zoo-top-hud">
+          <div class="zoo-brand">
+            <div class="zoo-brand-badge">👨‍👩‍👧‍👦</div>
+            <div>
+              <h2 class="zoo-brand-title">모둠 대탐험 (방 ${gr.code})</h2>
+              <p class="zoo-brand-sub">${me ? `${me.nickname} · ${me.character_role}` : ""}</p>
+            </div>
+          </div>
+          <div class="zoo-hud-pills">
+            <div class="zoo-hud-pill round">
+              <span class="zoo-hud-emoji">🚩</span>
+              <div class="zoo-hud-info">
+                <span class="zoo-hud-label">현재 라운드</span>
+                <span class="zoo-hud-val">${curRound} / ${MAX_ROUNDS} R</span>
+              </div>
+            </div>
+            <div class="zoo-hud-pill cash">
+              <span class="zoo-hud-emoji">⏱️</span>
+              <div class="zoo-hud-info">
+                <span class="zoo-hud-label">남은 시간</span>
+                <span class="zoo-hud-val" id="zooGroupTimerVal">${gr.roundTimeLeft}초</span>
+              </div>
+            </div>
+            <div class="zoo-hud-pill total">
+              <span class="zoo-hud-emoji">🪙</span>
+              <div class="zoo-hud-info">
+                <span class="zoo-hud-label">내 현금</span>
+                <span class="zoo-hud-val">${formatWon(me ? me.cash : 0)}</span>
+              </div>
+            </div>
+            ${renderSoundToggleBtnHtml()}
+            <button type="button" class="zoo-mini-reset-btn" id="zooGrpLeavePlayBtn">🚪 나가기</button>
+          </div>
+        </header>
+
+        <section class="zoo-leaderboard-card">
+          <div class="zoo-leaderboard-head">
+            <h3>🏆 실시간 모둠원 현황판 &amp; 순위</h3>
+            <span>모두 [거래 완료]를 누르거나 60초가 지나면 다음 라운드로 넘어가요!</span>
+          </div>
+          <div class="zoo-leaderboard-grid zoo-group-board-grid">
+            ${boardMembersHtml}
+          </div>
+        </section>
+
+        ${finishedHtml}
+
+        <section class="zoo-board-grid">
+          ${cardsHtml}
+        </section>
+
+        <section class="zoo-panel-card">
+          <div class="zoo-news-panel-head">
+            <h3 class="zoo-panel-title">📰 숲속 신문사 (이번 라운드 힌트)</h3>
+            <span class="zoo-accuracy-pill">모둠 수요·공급 반영</span>
+          </div>
+          <div class="zoo-news-list">${newsHtml}</div>
+          <button type="button" class="zoo-end-turn-btn" id="zooGrpFinishTurnBtn" ${
+            isFinished || (me && me.turn_finished) ? "disabled" : ""
+          }>
+            ${
+              isFinished
+                ? "🏁 게임 종료"
+                : me && me.turn_finished
+                  ? "⏳ 거래 완료! 다른 친구들을 기다리는 중..."
+                  : "✅ 이번 턴 거래 완료"
+            }
+          </button>
+        </section>
+
+        ${mathModalHtml}
+        ${groupFinalModalHtml}
+      </div>
+    `;
+
+    root.querySelectorAll("[data-grp-buy]").forEach((btn) => {
+      btn.addEventListener("click", () => groupBuyOne(btn.getAttribute("data-grp-buy")));
+    });
+    root.querySelectorAll("[data-grp-sell]").forEach((btn) => {
+      btn.addEventListener("click", () => groupSellOne(btn.getAttribute("data-grp-sell")));
+    });
+    const finishTurnBtn = document.getElementById("zooGrpFinishTurnBtn");
+    if (finishTurnBtn) finishTurnBtn.addEventListener("click", groupFinishMyTurn);
+
+    const leavePlayBtn = document.getElementById("zooGrpLeavePlayBtn");
+    if (leavePlayBtn) {
+      leavePlayBtn.addEventListener("click", () => {
+        leaveSupabaseRoom();
+        zooState.screen = "lobby";
+        renderZooView();
+      });
+    }
+
+    const backLobbyEnd = document.getElementById("zooGrpBackLobbyBtn");
+    if (backLobbyEnd) {
+      backLobbyEnd.addEventListener("click", () => {
+        leaveSupabaseRoom();
+        zooState.screen = "lobby";
+        renderZooView();
+      });
+    }
+
+    const showGrpPodiumBtn = document.getElementById("zooGrpShowPodiumBtn");
+    if (showGrpPodiumBtn) {
+      showGrpPodiumBtn.addEventListener("click", () => {
+        gr.showFinalModal = true;
+        renderZooView();
+      });
+    }
+
+    const closeGrpPodiumBtn = document.getElementById("zooGrpClosePodiumBtn");
+    if (closeGrpPodiumBtn) {
+      closeGrpPodiumBtn.addEventListener("click", () => {
+        gr.showFinalModal = false;
+        renderZooView();
+      });
+    }
+
+    const modalBackLobbyBtn = document.getElementById("zooGrpModalBackLobbyBtn");
+    if (modalBackLobbyBtn) {
+      modalBackLobbyBtn.addEventListener("click", () => {
+        leaveSupabaseRoom();
+        zooState.screen = "lobby";
+        renderZooView();
+      });
+    }
+
+    root.querySelectorAll("[data-grp-math]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!gr.mathMission || gr.mathMission.selectedIdx !== null) return;
+        const idx = Number(btn.getAttribute("data-grp-math"));
+        const picked = gr.mathMission.choices[idx];
+        gr.mathMission.selectedIdx = idx;
+        gr.mathMission.isCorrect = Boolean(picked && picked.isCorrect);
+        if (gr.mathMission.isCorrect && me) {
+          const isOwl = me.character_role === "🦉 부엉이 분석가";
+          const prize = isOwl ? 1000 : 500;
+          me.cash += prize;
+          gr.mathMission.rewardText = `🪙 보너스 +${formatWon(prize)} 지급!${isOwl ? " (🦉 부엉이 2배 보너스)" : ""}`;
+          ZooSound.playFanfare();
+          const pf = { acorn: 0, honey: 0, carrot: 0, ice: 0, ...(me.portfolio || {}) };
+          const stats = { mathCorrect: 0, buys: { acorn: 0, honey: 0, carrot: 0, ice: 0 }, ...(pf._stats || {}) };
+          stats.mathCorrect = Number(stats.mathCorrect || 0) + 1;
+          pf._stats = stats;
+          me.portfolio = pf;
+          if (window.sbClient && prof.id) {
+            await window.sbClient
+              .from("zoo_players")
+              .update({ cash: me.cash, portfolio: pf })
+              .eq("room_id", gr.code)
+              .eq("user_id", prof.id);
+          }
+        } else {
+          ZooSound.playDown();
+        }
+        renderZooView();
+      });
+    });
+
+    const closeMathBtn = document.getElementById("zooGrpMathCloseBtn");
+    if (closeMathBtn) {
+      closeMathBtn.addEventListener("click", () => {
+        gr.mathMission = null;
+        renderZooView();
+      });
+    }
+  }
+
+  function renderSoundToggleBtnHtml() {
+    const on = ZooSound.isBgmOn();
+    return `<button type="button" class="zoo-sound-toggle-btn ${on ? "is-on" : ""}" id="zooSoundToggleBtn">${
+      on ? "🔊 배경음 끄기" : "🔇 배경음 켜기"
+    }</button>`;
+  }
+
+  function renderZooView() {
+    const root = document.getElementById("zooStockRoot");
+    if (!root) return;
+    if (zooState.screen === "lobby") {
+      renderLobbyScreen(root);
+    } else if (zooState.screen === "group_lobby") {
+      renderGroupLobbyScreen(root);
+    } else if (zooState.screen === "group_play") {
+      renderGroupPlayScreen(root);
+    } else {
+      renderZooBoardUI(root);
+    }
+    const soundBtn = document.getElementById("zooSoundToggleBtn");
+    if (soundBtn) {
+      soundBtn.addEventListener("click", () => {
+        ZooSound.toggleBgm();
+        renderZooView();
       });
     }
   }
@@ -1151,20 +3081,59 @@
   window.initZooStockIfNeeded = function () {
     if (!zooState.initialized) {
       zooState.initialized = true;
+      zooState.screen = "lobby";
       zooState.companies = createInitialCompanies();
       zooState.participants = createInitialParticipants();
       zooState.playerStats = createInitialPlayerStats();
       zooState.roundHints = pickRoundHints();
-      zooState.hintText =
-        "💡 <strong>부엉이 선생님의 힌트:</strong> 짝수 라운드(2·4·6·8R)엔 <strong>🎲 돌발 이벤트 카드</strong>가 뽑히고, 3·6·9R 종료 시엔 <strong>👑 대주주 특별 배당</strong>이 지급돼요!";
-      renderZooBoardUI();
     }
+    renderZooView();
   };
+
+  function checkPendingInviteRoom() {
+    let pending = "";
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const fromUrl = urlParams.get("zoo_room");
+      if (fromUrl) {
+        pending = fromUrl.trim().toUpperCase();
+        sessionStorage.setItem("zoo_pending_room", pending);
+      } else {
+        pending = sessionStorage.getItem("zoo_pending_room") || "";
+      }
+    } catch (e) {}
+
+    if (!pending) return;
+
+    // 놀이터 > 주린이 동물원 탭으로 자동 이동 후 모둠 대기실 열기
+    const tabBtn = document.getElementById("tabBtnZooStock");
+    if (tabBtn) tabBtn.click();
+    zooState.screen = "group_lobby";
+    zooState.groupRoom.code = pending;
+    if (window.sbUser && !zooState.groupRoom.joined) {
+      joinSupabaseRoom(pending);
+    } else {
+      renderZooView();
+    }
+  }
+
+  window.addEventListener("sb-auth-changed", () => {
+    if (zooState.initialized) {
+      const prof = getAuthProfile();
+      if (zooState.participants.length && zooState.participants[0]) {
+        zooState.participants[0].name = prof.loggedIn ? `${prof.name} (나)` : "나 (플레이어)";
+        zooState.participants[0].shortName = prof.loggedIn ? prof.name : "나";
+      }
+      renderZooView();
+    }
+    checkPendingInviteRoom();
+  });
 
   document.addEventListener("DOMContentLoaded", () => {
     const pane = document.getElementById("paneZooStock");
     if (pane && pane.style.display !== "none") {
       window.initZooStockIfNeeded();
     }
+    setTimeout(checkPendingInviteRoom, 250);
   });
 })();
