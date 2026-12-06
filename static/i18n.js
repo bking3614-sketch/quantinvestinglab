@@ -544,6 +544,8 @@
     "❓ 다음 매크로 변곡점은?": "❓ Next Macro Inflection Point?",
     "이 지표는 대중문화와 거시경제 변곡점의 흥미로운 상관관계를 보여주는 이색 보조 지표(Meme/Cycle Indicator)이며, 실제 매도 결정은 대시보드의 매도 체크리스트 및 펀더멘털·추세 지표와 함께 종합 판단해야 합니다.": "This is an alternative Meme/Cycle Indicator illustrating pop-culture and macro inflection parallels; actual sell decisions should combine the Sell Checklist, fundamentals, and trend indicators.",
     "📅 GTA6 출시일": "📅 GTA6 Release",
+    "📅 10년 주기 끝자리 5년 매수 구간 (1년 전 11월~)": "📅 Decade Year-Ending-in-5 Buy Window (From Nov Prior Year)",
+    "끝자리 4년 11월 ~ 끝자리 5년 12월": "Nov (Year ending 4) ~ Dec (Year ending 5)",
     "🎮 GTA 6 출시 2개월(60일) 전 매크로 경계 구간": "🎮 GTA 6 Release Within 2 Months (60 Days) Macro Watch",
     "출시 D-60 ~ D-Day": "D-60 to D-Day",
     "📜 역대 GTA 출시 vs 경제 위기 히스토리 (6회)": "📜 Historical GTA Releases vs Economic Crises (6 Events)",

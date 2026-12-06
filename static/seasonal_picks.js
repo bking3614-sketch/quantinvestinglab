@@ -2429,15 +2429,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 73
         },
         {
-          "ticker": "SW",
-          "name": "Smurfit Westrock",
-          "sector": "Materials",
-          "avgReturn": 4.23,
-          "upYears": 13,
-          "totalYears": 18,
-          "prob": 72
-        },
-        {
           "ticker": "META",
           "name": "메타 (META)",
           "sector": "소셜·AI",
@@ -13373,5 +13364,30 @@ window.SEASONAL_PICKS_DATA = {
       updateGtaCountdown();
     });
     updateGtaCountdown();
+
+    // 인포그래픽 라이트박스 확대 보기 바인딩
+    const openBtn = document.getElementById('gtaInfographicOpenBtn');
+    const modal = document.getElementById('gtaLightboxModal');
+    const closeBtn = document.getElementById('gtaLightboxCloseBtn');
+    if (openBtn && modal) {
+      openBtn.addEventListener('click', () => {
+        modal.style.display = 'flex';
+      });
+    }
+    if (closeBtn && modal) {
+      closeBtn.addEventListener('click', () => {
+        modal.style.display = 'none';
+      });
+    }
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.style.display = 'none';
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal && modal.style.display === 'flex') {
+        modal.style.display = 'none';
+      }
+    });
   });
 })();

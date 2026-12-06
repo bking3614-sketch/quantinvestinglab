@@ -1,4 +1,4 @@
-const CACHE_NAME = "smart-assistant-v2-20261206_gta_nav_fix";
+const CACHE_NAME = "smart-assistant-v2-20261206_gta_infographic";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();

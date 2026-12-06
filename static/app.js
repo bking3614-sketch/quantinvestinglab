@@ -4174,6 +4174,27 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     syncChecklistBulkDropdowns(tickerPrefs);
 
     const buyBase = (res.buy_checklist || []).map(it => applyTickerOverride(it, tickerPrefs, tickerMetrics));
+    // 끝자리 5년 매수 사이클 (1년 전 11월부터 ~ 해당 끝자리 5년 12월까지 초록불)
+    const nowCl = new Date();
+    const curYear = nowCl.getFullYear();
+    const curMonth = nowCl.getMonth() + 1;
+    const isFiveYearWindow = (curYear % 10 === 5) || (curYear % 10 === 4 && curMonth >= 11);
+    const targetFiveYear = curYear % 10 === 4 ? curYear + 1 : curYear;
+    const buyFiveItem = {
+      met: isFiveYearWindow,
+      title: '📅 10년 주기 끝자리 5년 매수 구간 (1년 전 11월~)',
+      rule: '끝자리 4년 11월 ~ 끝자리 5년 12월',
+      current: isFiveYearWindow
+        ? `🟢 ${curYear}-${String(curMonth).padStart(2, '0')} (${targetFiveYear}년 사이클 활성)`
+        : `${curYear}-${String(curMonth).padStart(2, '0')} (비해당)`,
+    };
+    const samBuyIdx = buyBase.findIndex(it => String(it.title || '').includes('삼성전자 PBR'));
+    if (samBuyIdx >= 0) {
+      buyBase.splice(samBuyIdx + 1, 0, buyFiveItem);
+    } else {
+      buyBase.push(buyFiveItem);
+    }
+
     const buyManualChecked = !!manual.buy_ants_dry;
     buyBase.push({
       manualKey: 'buy_ants_dry',
@@ -4184,16 +4205,8 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     });
 
     const sellBase = (res.sell_checklist || []).map(it => applyTickerOverride(it, tickerPrefs, tickerMetrics));
-    const sellManualChecked = !!manual.sell_this_time_diff;
-    sellBase.push({
-      manualKey: 'sell_this_time_diff',
-      met: sellManualChecked,
-      title: "'이번엔 다르다.'를 3번 이상 들었는가?",
-      rule: '직접 확인 후 체크',
-      current: sellManualChecked ? '체크됨' : '미체크'
-    });
 
-    // GTA 6 출시 2개월(60일) 전 매크로 경계 구간 자동 연동
+    // GTA 6 출시 2개월(60일) 전 매크로 경계 구간 자동 연동 (삼성전자 PBR 고평가 과열 바로 아래 배치)
     const GTA_KEY = 'mq_gta6_release_date_v1';
     let gtaDateStr = '2026-11-19';
     try {
@@ -4233,13 +4246,28 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         : gtaMet
           ? `🟢 D-${gtaDiffDays}일 (60일 이내)`
           : `D-${gtaDiffDays}일 (60일 초과)`;
-    sellBase.push({
+    const gtaSellItem = {
       isGtaRow: true,
       met: gtaMet,
       title: '🎮 GTA 6 출시 2개월(60일) 전 매크로 경계 구간',
       rule: '출시 D-60 ~ D-Day',
       current: gtaCurrentText,
       historyTooltip: '1997 GTA1(아시아 외환위기) · 1999 GTA2(닷컴 버블) · 2001 GTA3(닷컴 붕괴) · 2008 GTA4(금융위기) · 2013 GTA5(유럽 재정위기) · 2021 트릴로지(코로나19 충격)'
+    };
+    const samSellIdx = sellBase.findIndex(it => String(it.title || '').includes('삼성전자 PBR'));
+    if (samSellIdx >= 0) {
+      sellBase.splice(samSellIdx + 1, 0, gtaSellItem);
+    } else {
+      sellBase.push(gtaSellItem);
+    }
+
+    const sellManualChecked = !!manual.sell_this_time_diff;
+    sellBase.push({
+      manualKey: 'sell_this_time_diff',
+      met: sellManualChecked,
+      title: "'이번엔 다르다.'를 3번 이상 들었는가?",
+      rule: '직접 확인 후 체크',
+      current: sellManualChecked ? '체크됨' : '미체크'
     });
 
     const buyOn = buyBase.filter(i => i.met).length;

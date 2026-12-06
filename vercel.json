@@ -25,6 +25,10 @@
       "dest": "/static/$1"
     },
     {
+      "src": "^/images/(.*)$",
+      "dest": "/static/images/$1"
+    },
+    {
       "src": "/static/(.*)",
       "dest": "/static/$1"
     },

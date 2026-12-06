@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-  <link rel="stylesheet" href="style.css?v=20261206_gta_nav_fix">
+  <link rel="stylesheet" href="style.css?v=20261206_gta_infographic">
   <link rel="stylesheet" href="custom_quant.css?v=20261205_fold_dart_fix">
   <link rel="stylesheet" href="chart_game.css?v=20261206_mobile_fix">
   <link rel="stylesheet" href="ai_chat.css?v=20261205_i18n_fast">
@@ -34,7 +34,7 @@
       });
     }
   </script>
-  <script src="i18n.js?v=20261206_gta_nav_fix"></script>
+  <script src="i18n.js?v=20261206_5yr_cycle"></script>
 </head>
 <body>
   <!-- 전용 인트로 랜딩 게이트 (비로그인 시 표시) -->
@@ -3730,7 +3730,34 @@
             <i class="fa-solid fa-circle-info"></i>
             <span>이 지표는 대중문화와 거시경제 변곡점의 흥미로운 상관관계를 보여주는 이색 보조 지표(Meme/Cycle Indicator)이며, 실제 매도 결정은 대시보드의 매도 체크리스트 및 펀더멘털·추세 지표와 함께 종합 판단해야 합니다.</span>
           </div>
+
+          <!-- 📊 GTA 평행이론 인포그래픽 카드 & 클릭 라이트박스 확대 보기 -->
+          <div class="gta-infographic-wrap">
+            <button type="button" class="gta-infographic-btn" id="gtaInfographicOpenBtn" title="클릭하여 원본 고해상도 인포그래픽 크게 보기">
+              <img src="images/gta_parallel_theory.png?v=20261206" alt="GTA 출시와 글로벌 경제 위기 평행이론 인포그래픽" class="gta-infographic-img" id="gtaInfographicImg">
+              <span class="gta-infographic-zoom-badge"><i class="fa-solid fa-magnifying-glass-plus"></i> 크게 보기</span>
+            </button>
+            <p class="gta-infographic-caption">📊 역대 GTA 시리즈 출시 연도별 글로벌 매크로 변곡점 요약 인포그래픽</p>
+          </div>
         </section>
+
+        <!-- 라이트박스 모달 -->
+        <div class="gta-lightbox-backdrop" id="gtaLightboxModal" role="dialog" aria-modal="true" aria-label="GTA 평행이론 인포그래픽 원본 보기" style="display:none;">
+          <div class="gta-lightbox-dialog">
+            <div class="gta-lightbox-toolbar">
+              <span>📊 역대 GTA 시리즈 출시 연도별 글로벌 매크로 변곡점 요약 인포그래픽</span>
+              <div style="display:flex; gap:8px; align-items:center;">
+                <a href="images/gta_parallel_theory.png?v=20261206" target="_blank" rel="noopener noreferrer" class="gta-lightbox-newtab">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i> 새 탭에서 열기
+                </a>
+                <button type="button" class="gta-lightbox-close" id="gtaLightboxCloseBtn" aria-label="닫기">&times;</button>
+              </div>
+            </div>
+            <div class="gta-lightbox-body">
+              <img src="images/gta_parallel_theory.png?v=20261206" alt="GTA 출시와 글로벌 경제 위기 평행이론 인포그래픽 원본">
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -5771,11 +5798,11 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
   <script src="ai_chat.js?v=20261205_settings_lang_close"></script>
-  <script src="app.js?v=20261206_gta_nav_fix"></script>
+  <script src="app.js?v=20261206_5yr_cycle"></script>
   <script src="custom_quant.js?v=20261205_fold_dart_fix"></script>
   <script src="chart_game.js?v=20261205_cg_mobile_views"></script>
   <script src="screener.js?v=20261206_restore"></script>
-  <script src="seasonal_picks.js?v=20261206_gta_nav_fix"></script>
+  <script src="seasonal_picks.js?v=20261206_gta_infographic"></script>
   <script src="sim_trading.js?v=20261205_dock_fix_vol"></script>
   <!-- 커스텀 컬러 피커 팝오버 (전역 공용) -->
   <div id="cgColorPickerOverlay"></div>
