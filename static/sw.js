@@ -1,4 +1,4 @@
-const CACHE_NAME = "smart-assistant-v2-20261206_pwa_landscape_fix";
+const CACHE_NAME = "smart-assistant-v2-20261206_rotated_scroll_fix";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();

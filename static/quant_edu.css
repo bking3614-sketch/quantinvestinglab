@@ -2514,3 +2514,90 @@ body.elem-game-landscape .site-footer {
 #paneQuantEduElem.is-rotated-landscape #paneQuantStars[data-land-view="board"] .qs-board-wrap {
   max-width: min(94dvh, calc(100vw - 96px)) !important;
 }
+
+
+/* [가로 모드 모달 스크롤 보장] 주린이 동물원 학년·단원 선택 등 모달 내 스크롤 */
+body.elem-game-landscape .zoo-event-backdrop,
+body.elem-game-landscape .rz-modal-backdrop,
+body.elem-game-landscape .qm-modal-backdrop,
+body.elem-game-landscape .qs-modal-backdrop {
+  z-index: 2200 !important;
+  align-items: flex-start !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  padding: 10px 12px !important;
+  touch-action: pan-y !important;
+}
+
+body.elem-game-landscape .zoo-math-modal,
+body.elem-game-landscape .zoo-setup-modal,
+body.elem-game-landscape .zoo-event-card,
+body.elem-game-landscape .zoo-final-modal,
+body.elem-game-landscape .rz-modal-card,
+body.elem-game-landscape .qm-modal-card,
+body.elem-game-landscape .qs-modal-card {
+  max-height: calc(100% - 12px) !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  margin: auto !important;
+  touch-action: pan-y !important;
+}
+
+/* [초등 퀀트 학습] 기본 뷰일 때 #quantEduElemRoot가 항상 보이도록 보장 */
+#paneQuantEduElem:not(.is-rotated-landscape) #quantEduElemRoot {
+  width: 100%;
+}
+
+
+/* [가로 모드 로비 컴팩트화] 퀀트 마블·퀀트 스타즈·부자 동물원·주린이 동물원 로비 한눈에 보기 */
+body.elem-game-landscape .qm-showcase-row,
+body.elem-game-landscape .qs-lobby-roster {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+
+body.elem-game-landscape .qm-char-showcase,
+body.elem-game-landscape .qs-char-card {
+  padding: 6px 4px !important;
+}
+
+body.elem-game-landscape .qm-char-showcase svg {
+  width: 28px !important;
+  height: 44px !important;
+}
+
+body.elem-game-landscape .qs-char-card svg {
+  width: 28px !important;
+  height: 54px !important;
+}
+
+body.elem-game-landscape .qm-lobby-card,
+body.elem-game-landscape .qs-lobby-card,
+body.elem-game-landscape .rz-lobby-card,
+body.elem-game-landscape .zoo-lobby-card {
+  padding: 12px 14px !important;
+  gap: 8px !important;
+}
+
+body.elem-game-landscape .qm-lobby-card h3,
+body.elem-game-landscape .qs-lobby-card h2 {
+  font-size: 1rem !important;
+  margin: 0 !important;
+}
+
+body.elem-game-landscape .qm-lobby-card p,
+body.elem-game-landscape .qs-lobby-card p {
+  font-size: 0.76rem !important;
+  margin: 0 !important;
+}
+
+#paneQuantEduElem.is-rotated-landscape #paneZooStock,
+#paneQuantEduElem.is-rotated-landscape #paneRichZoo,
+#paneQuantEduElem.is-rotated-landscape #paneQuantMarble,
+#paneQuantEduElem.is-rotated-landscape #paneQuantStars,
+#paneQuantEduElem.is-rotated-landscape .zoo-event-backdrop,
+#paneQuantEduElem.is-rotated-landscape .zoo-math-modal,
+#paneQuantEduElem.is-rotated-landscape .zoo-setup-modal {
+  touch-action: none !important;
+  overscroll-behavior: contain !important;
+}

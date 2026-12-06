@@ -1854,6 +1854,10 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     function activateTab(tab, updateHistory = true) {
       state.currentTab = tab;
       const isInfoTab = INFO_TABS.includes(tab);
+      document.querySelectorAll('.tab-pane').forEach((p) => {
+        p.classList.remove('active');
+        p.style.display = 'none';
+      });
 
       el.tabBtnSeasonality.classList.toggle('active', tab === 'seasonality');
       el.tabBtnPermanent.classList.toggle('active', tab === 'permanent');
@@ -1906,7 +1910,11 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (el.paneSimTrading) el.paneSimTrading.style.display = tab === 'simtrading' ? 'block' : 'none';
       if (el.paneZooStock) el.paneZooStock.style.display = tab === 'zoostock' ? 'block' : 'none';
       if (el.paneRichZoo) el.paneRichZoo.style.display = tab === 'richzoo' ? 'block' : 'none';
-      if (el.paneEduElementary) el.paneEduElementary.style.display = tab === 'eduelementary' ? 'block' : 'none';
+      if (el.paneEduElementary) {
+        const showElem = tab === 'eduelementary' || tab === 'zoostock' || tab === 'richzoo' || tab === 'quantmarble' || tab === 'quantstars';
+        el.paneEduElementary.style.display = showElem ? 'block' : 'none';
+        el.paneEduElementary.classList.toggle('active', showElem);
+      }
       if (tab !== 'eduelementary') {
         document.body.classList.remove("elem-game-landscape", "elem-force-rotate-landscape");
         if (el.paneEduElementary) el.paneEduElementary.classList.remove("is-rotated-landscape");
@@ -1915,7 +1923,10 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         setTimeout(syncElemLandscapeUI, 40);
       }
       if (el.paneEduMiddle) el.paneEduMiddle.style.display = tab === 'edumiddle' ? 'block' : 'none';
-      if (el.paneChecklist) el.paneChecklist.style.display = tab === 'checklist' ? 'block' : 'none';
+      if (el.paneChecklist) {
+        el.paneChecklist.style.display = tab === 'checklist' ? 'block' : 'none';
+        el.paneChecklist.classList.toggle('active', tab === 'checklist');
+      }
       if (el.panePrivacy) el.panePrivacy.style.display = tab === 'privacy' ? 'block' : 'none';
       if (el.paneSitemap) el.paneSitemap.style.display = tab === 'sitemap' ? 'block' : 'none';
       if (el.paneReferences) el.paneReferences.style.display = tab === 'references' ? 'block' : 'none';
@@ -4800,6 +4811,56 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
 
+
+  // 90도 CSS 회전 상태(PWA 등)에서 사용자 기준 상하 스크롤(물리적 좌우 터치 이동)을 scrollTop으로 연결
+  (function bindRotatedLandscapeTouchScroll() {
+    const pane = document.getElementById("paneQuantEduElem");
+    if (!pane) return;
+    let scrollEl = null;
+    let lastX = 0;
+    let lastY = 0;
+
+    function findScrollable(target) {
+      let cur = target;
+      while (cur && cur !== document.body) {
+        if (cur.nodeType === 1) {
+          const st = window.getComputedStyle(cur);
+          const canY = (st.overflowY === "auto" || st.overflowY === "scroll") && cur.scrollHeight > cur.clientHeight + 2;
+          if (canY) return cur;
+        }
+        cur = cur.parentElement;
+      }
+      return null;
+    }
+
+    pane.addEventListener("touchstart", (e) => {
+      if (!pane.classList.contains("is-rotated-landscape") || !e.touches || e.touches.length !== 1) {
+        scrollEl = null;
+        return;
+      }
+      scrollEl = findScrollable(e.target);
+      lastX = e.touches[0].clientX;
+      lastY = e.touches[0].clientY;
+    }, { passive: true });
+
+    pane.addEventListener("touchmove", (e) => {
+      if (!scrollEl || !pane.classList.contains("is-rotated-landscape") || !e.touches || e.touches.length !== 1) return;
+      const curX = e.touches[0].clientX;
+      const curY = e.touches[0].clientY;
+      // 시계방향 90도 회전: 사용자 기준 위로 스크롤(콘텐츠 아래로 보기) = 손가락을 물리적 왼쪽(curX 감소)으로 이동
+      // 따라서 deltaScroll = lastX - curX (단, 오른쪽->왼쪽으로 밀면 scrollTop 증가)
+      const dx = curX - lastX;
+      const dy = curY - lastY;
+      if (Math.abs(dx) > Math.abs(dy) * 0.7) {
+        scrollEl.scrollTop += dx;
+      }
+      lastX = curX;
+      lastY = curY;
+    }, { passive: true });
+
+    pane.addEventListener("touchend", () => { scrollEl = null; }, { passive: true });
+  })();
+
   // 가로 화면 왼쪽 1/3 영역에서 왼쪽 -> 오른쪽 슬라이드 시 게임 종료 & 세로 화면 복귀
   (function bindElemLandscapeSwipeExit() {
     const pane = document.getElementById("paneQuantEduElem");
@@ -4810,6 +4871,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     pane.addEventListener("touchstart", (e) => {
       if (!document.body.classList.contains("elem-game-landscape") || !e.touches || e.touches.length !== 1) {
+        tracking = false;
+        return;
+      }
+      if (e.target && e.target.closest && e.target.closest(".zoo-event-backdrop, .rz-modal-backdrop, .qm-modal-backdrop, .qs-modal-backdrop")) {
         tracking = false;
         return;
       }
@@ -4858,7 +4923,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const richPane = document.getElementById("paneRichZoo");
     const qmPane = document.getElementById("paneQuantMarble");
     const qsPane = document.getElementById("paneQuantStars");
-    if (studyRoot) studyRoot.style.display = key === "study" ? "block" : "none";
+    if (studyRoot) {
+      studyRoot.style.display = key === "study" ? "block" : "none";
+      if (key === "study" && !studyRoot.innerHTML.trim() && typeof window.initQuantEduElemIfNeeded === "function") {
+        window.initQuantEduElemIfNeeded();
+      }
+    }
     if (zooPane) zooPane.style.display = key === "zoostock" ? "block" : "none";
     if (richPane) richPane.style.display = key === "richzoo" ? "block" : "none";
     if (qmPane) qmPane.style.display = key === "quantmarble" ? "block" : "none";
