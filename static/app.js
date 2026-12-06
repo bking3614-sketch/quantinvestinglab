@@ -148,6 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tabBtnScreener: document.getElementById('tabBtnScreener'),
     tabBtnSeasonalPicks: document.getElementById('tabBtnSeasonalPicks'),
     tabBtnStockSeasonality: document.getElementById('tabBtnStockSeasonality'),
+    tabBtnGtaCycle: document.getElementById('tabBtnGtaCycle'),
     tabBtnLarryWilliams: document.getElementById('tabBtnLarryWilliams'),
     tabBtnChartGame: document.getElementById('tabBtnChartGame'),
     tabBtnSimTrading: document.getElementById('tabBtnSimTrading'),
@@ -164,6 +165,7 @@ document.addEventListener('DOMContentLoaded', () => {
     paneScreener: document.getElementById('paneScreener'),
     paneSeasonalPicks: document.getElementById('paneSeasonalPicks'),
     paneStockSeasonality: document.getElementById('paneStockSeasonality'),
+    paneGtaCycle: document.getElementById('paneGtaCycle'),
     paneLarryWilliams: document.getElementById('tab-larry-williams'),
     paneChartGame: document.getElementById('paneChartGame'),
     paneSimTrading: document.getElementById('paneSimTrading'),
@@ -1861,6 +1863,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (el.tabBtnScreener) el.tabBtnScreener.classList.toggle('active', tab === 'screener');
       if (el.tabBtnSeasonalPicks) el.tabBtnSeasonalPicks.classList.toggle('active', tab === 'seasonalpicks');
       if (el.tabBtnStockSeasonality) el.tabBtnStockSeasonality.classList.toggle('active', tab === 'stockseasonality');
+      if (el.tabBtnGtaCycle) el.tabBtnGtaCycle.classList.toggle('active', tab === 'gtacycle');
       if (el.tabBtnLarryWilliams) el.tabBtnLarryWilliams.classList.toggle('active', tab === 'larry-williams');
       if (el.tabBtnChartGame) el.tabBtnChartGame.classList.toggle('active', tab === 'chartgame');
       if (el.tabBtnSimTrading) el.tabBtnSimTrading.classList.toggle('active', tab === 'simtrading');
@@ -1897,6 +1900,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (el.paneScreener) el.paneScreener.style.display = tab === 'screener' ? 'block' : 'none';
       if (el.paneSeasonalPicks) el.paneSeasonalPicks.style.display = tab === 'seasonalpicks' ? 'block' : 'none';
       if (el.paneStockSeasonality) el.paneStockSeasonality.style.display = tab === 'stockseasonality' ? 'block' : 'none';
+      if (el.paneGtaCycle) el.paneGtaCycle.style.display = tab === 'gtacycle' ? 'block' : 'none';
       if (el.paneLarryWilliams) el.paneLarryWilliams.style.display = tab === 'larry-williams' ? 'block' : 'none';
       if (el.paneChartGame) el.paneChartGame.style.display = tab === 'chartgame' ? 'block' : 'none';
       if (el.paneSimTrading) el.paneSimTrading.style.display = tab === 'simtrading' ? 'block' : 'none';
@@ -2002,6 +2006,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     if (el.tabBtnScreener) el.tabBtnScreener.addEventListener('click', () => activateTab('screener'));
     if (el.tabBtnSeasonalPicks) el.tabBtnSeasonalPicks.addEventListener('click', () => activateTab('seasonalpicks'));
     if (el.tabBtnStockSeasonality) el.tabBtnStockSeasonality.addEventListener('click', () => activateTab('stockseasonality'));
+    if (el.tabBtnGtaCycle) el.tabBtnGtaCycle.addEventListener('click', () => activateTab('gtacycle'));
     if (el.tabBtnLarryWilliams) el.tabBtnLarryWilliams.addEventListener('click', () => activateTab('larry-williams'));
     if (el.tabBtnChartGame) el.tabBtnChartGame.addEventListener('click', () => activateTab('chartgame'));
     if (el.tabBtnSimTrading) el.tabBtnSimTrading.addEventListener('click', () => activateTab('simtrading'));
@@ -2049,6 +2054,7 @@ async function pollStatusUntilReady(maxAttempts = 30) {
           screener: 'tabBtnScreener',
           seasonalpicks: 'tabBtnSeasonalPicks',
           stockseasonality: 'tabBtnStockSeasonality',
+          gtacycle: 'tabBtnGtaCycle',
           'larry-williams': 'tabBtnLarryWilliams',
         };
         const btnId = tabBtnMap[target];
@@ -4899,7 +4905,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (strategyAccBtn) strategyAccBtn.setAttribute("aria-expanded", "true");
     }
 
-    const isSeasonalitySub = ["tabBtnSeasonalPicks", "tabBtnStockSeasonality"].includes(activeTabId);
+    const isSeasonalitySub = ["tabBtnSeasonalPicks", "tabBtnStockSeasonality", "tabBtnGtaCycle"].includes(activeTabId);
     if (seasonalityAccBtn) {
       seasonalityAccBtn.classList.toggle("active", isSeasonalitySub);
     }
@@ -4997,6 +5003,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "tabBtnScreener",
     "tabBtnSeasonalPicks",
     "tabBtnStockSeasonality",
+    "tabBtnGtaCycle",
     "tabBtnLarryWilliams",
     "tabBtnEduElementary",
     "tabBtnEduMiddle",
