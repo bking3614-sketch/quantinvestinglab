@@ -2468,7 +2468,8 @@ body.elem-game-landscape .site-footer {
   body.elem-game-landscape #paneRichZoo[data-land-view="board"] .rz-board-wrap,
   body.elem-game-landscape #paneQuantMarble[data-land-view="board"] .qm-board-wrap,
   body.elem-game-landscape #paneQuantStars[data-land-view="board"] .qs-board-wrap {
-    max-width: min(94vw, calc(100% - 62px)) !important;
+    width: 100% !important;
+    max-width: min(96vw, 780px) !important;
     margin: 0 auto !important;
   }
 
@@ -2512,7 +2513,9 @@ body.elem-game-landscape .site-footer {
 #paneQuantEduElem.is-rotated-landscape #paneRichZoo[data-land-view="board"] .rz-board-wrap,
 #paneQuantEduElem.is-rotated-landscape #paneQuantMarble[data-land-view="board"] .qm-board-wrap,
 #paneQuantEduElem.is-rotated-landscape #paneQuantStars[data-land-view="board"] .qs-board-wrap {
-  max-width: min(94dvh, calc(100vw - 96px)) !important;
+  width: 100% !important;
+  max-width: min(96dvh, 780px) !important;
+  margin: 0 auto !important;
 }
 
 
