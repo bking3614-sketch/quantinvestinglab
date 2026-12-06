@@ -9449,6 +9449,15 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 75
         },
         {
+          "ticker": "AXON",
+          "name": "Axon Enterprise",
+          "sector": "Industrials",
+          "avgReturn": 3.81,
+          "upYears": 15,
+          "totalYears": 20,
+          "prob": 75
+        },
+        {
           "ticker": "KR",
           "name": "Kroger",
           "sector": "Consumer Staples",

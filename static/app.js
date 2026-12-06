@@ -4722,9 +4722,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function tryLockMobileLandscape(shouldLock) {
     try {
+      const isStandalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
       if (shouldLock) {
         const el = document.documentElement;
-        if (!document.fullscreenElement && el && el.requestFullscreen) {
+        if (!isStandalone && !document.fullscreenElement && el && el.requestFullscreen) {
           el.requestFullscreen().catch(() => {});
         }
         if (screen.orientation && screen.orientation.lock) {

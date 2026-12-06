@@ -2305,6 +2305,8 @@ body.elem-force-rotate-landscape {
 }
 
 /* 네이티브 가로 모드 및 90도 자동 회전 가로 모드 공통 스타일 */
+body.elem-game-landscape .top-nav,
+body.elem-game-landscape header.top-nav,
 body.elem-game-landscape .main-header,
 body.elem-game-landscape #eduSubNavBar,
 body.elem-game-landscape .site-footer {
