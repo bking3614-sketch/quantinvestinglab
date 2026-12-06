@@ -1380,3 +1380,899 @@
   color: #ffffff;
   box-shadow: 0 6px 16px rgba(59, 130, 246, 0.28);
 }
+
+
+/* ==========================================================================
+   [초등 4~6학년 연구 허브] 학술 근거 · 12차시 지도안 · 4대 사고력 퀴즈 · 5대 편향
+   ========================================================================== */
+.qe-btn-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.qe-btn-mini:hover {
+  background: rgba(51, 65, 85, 0.95);
+  border-color: rgba(96, 165, 250, 0.6);
+}
+
+.qe-btn-mini.is-print {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #bfdbfe;
+}
+
+.qe-insight-banner {
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.88) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  border-radius: 18px;
+  padding: 18px 20px;
+}
+
+.qe-insight-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.qe-insight-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.qe-insight-tab {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.75);
+  color: #94a3b8;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.qe-insight-tab.active {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(59, 130, 246, 0.24));
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fef3c7;
+}
+
+.qe-insight-body {
+  margin-top: 14px;
+}
+
+.qe-insight-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.qe-evidence-card {
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.qe-ev-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  font-size: 0.72rem;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.qe-ev-badge.is-green {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.qe-evidence-card h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  color: #f8fafc;
+}
+
+.qe-ev-stat {
+  margin: 0 0 8px;
+  font-size: 0.84rem;
+  color: #fde047;
+}
+
+.qe-ev-desc {
+  margin: 0 0 12px;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.qe-bar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qe-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.qe-bar-track {
+  width: 100%;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.qe-bar-fill {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #0f172a;
+  border-radius: 999px;
+}
+
+.qe-bar-fill.is-primary { background: linear-gradient(90deg, #38bdf8, #818cf8); color: #ffffff; }
+.qe-bar-fill.is-muted { background: #475569; color: #e2e8f0; }
+.qe-bar-fill.is-emerald { background: linear-gradient(90deg, #34d399, #10b981); }
+.qe-bar-fill.is-cyan { background: linear-gradient(90deg, #22d3ee, #38bdf8); }
+.qe-bar-fill.is-amber { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+
+.qe-pedagogy-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.75);
+  border: 1px dashed rgba(148, 163, 184, 0.3);
+  font-size: 0.82rem;
+  color: #e2e8f0;
+  margin-bottom: 12px;
+}
+
+.qe-loop-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.qe-loop-card {
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.qe-loop-step {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(99, 102, 241, 0.22);
+  color: #a5b4fc;
+  font-size: 0.68rem;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.qe-loop-card h4 {
+  margin: 0 0 6px;
+  font-size: 0.88rem;
+  color: #f8fafc;
+}
+
+.qe-loop-card p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+
+/* 12차시 표준 수업 지도안 아코디언 */
+.qe-c12-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.qe-c12-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qe-c12-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qe-c12-item {
+  border-radius: 13px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.75);
+  overflow: hidden;
+}
+
+.qe-c12-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: transparent;
+  border: none;
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+}
+
+.qe-c12-head:hover {
+  background: rgba(30, 41, 59, 0.6);
+}
+
+.qe-c12-step {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.24);
+  color: #c7d2fe;
+  font-size: 0.74rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.qe-c12-unit {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.qe-c12-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  flex: 1 1 auto;
+}
+
+.qe-c12-std-preview {
+  font-size: 0.74rem;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.qe-c12-arrow {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  transition: transform 0.2s ease;
+}
+
+.qe-c12-item.is-open .qe-c12-arrow {
+  transform: rotate(180deg);
+}
+
+.qe-c12-body {
+  display: none;
+  padding: 0 14px 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.qe-c12-item.is-open .qe-c12-body {
+  display: block;
+}
+
+.qe-c12-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.qe-c12-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.qe-c12-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.qe-c12-box.is-mission {
+  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(52, 211, 153, 0.28);
+}
+
+.qe-c12-box strong {
+  display: block;
+  font-size: 0.78rem;
+  color: #e2e8f0;
+  margin-bottom: 4px;
+}
+
+.qe-c12-box p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.qe-c12-tip {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.25);
+  font-size: 0.78rem;
+  color: #fde68a;
+  line-height: 1.45;
+}
+
+/* 4대 형성평가 & 사고력 퀴즈 연습장 */
+.qe-tq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.qe-tq-card {
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  border-radius: 14px;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.qe-tq-tag {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.qe-tq-q {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.5;
+}
+
+.qe-tq-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qe-tq-opt {
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(30, 41, 59, 0.75);
+  color: #e2e8f0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.qe-tq-opt:hover:not(:disabled) {
+  background: rgba(51, 65, 85, 0.9);
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.qe-tq-opt.is-correct {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #34d399;
+  color: #a7f3d0;
+  font-weight: 700;
+}
+
+.qe-tq-opt.is-wrong {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+.qe-tq-feedback {
+  display: none;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.79rem;
+  line-height: 1.5;
+}
+
+.qe-tq-feedback.show { display: block; }
+.qe-tq-feedback.correct { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(52, 211, 153, 0.35); color: #d1fae5; }
+.qe-tq-feedback.wrong { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(251, 191, 36, 0.35); color: #fef3c7; }
+
+/* 학부모·교사용 5대 편향 교정 체크리스트 */
+.qe-bias-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.qe-bias-card {
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(244, 63, 94, 0.25);
+  border-radius: 14px;
+  padding: 14px 16px;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.qe-bias-card.is-checked {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.06);
+}
+
+.qe-bias-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.qe-bias-head h4 {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #f8fafc;
+}
+
+.qe-bias-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.qe-bias-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.qe-bias-col {
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+
+.qe-bias-col.is-habit {
+  background: rgba(244, 63, 94, 0.1);
+  border: 1px solid rgba(251, 113, 133, 0.25);
+}
+
+.qe-bias-col.is-guide {
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.25);
+}
+
+.qe-bias-col small {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+  color: #e2e8f0;
+}
+
+.qe-bias-col p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .qe-insight-grid,
+  .qe-loop-grid,
+  .qe-c12-cols,
+  .qe-tq-grid,
+  .qe-bias-compare {
+    grid-template-columns: 1fr;
+  }
+  .qe-c12-std-preview {
+    display: none;
+  }
+}
+
+
+/* ==========================================================================
+   [중등 1~3학년 연구 허브] 12차시 타임라인 · 4단계 수행평가 루브릭 · 개념 사전
+   ========================================================================== */
+.qe-mid-timeline {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.qe-mid-phase-card {
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(99, 102, 241, 0.28);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qe-mid-phase-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qe-mid-phase-step {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.qe-mid-phase-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #a5b4fc;
+}
+
+.qe-mid-phase-title {
+  margin: 0;
+  font-size: 0.98rem;
+  color: #f8fafc;
+}
+
+.qe-mid-q,
+.qe-mid-guide {
+  padding: 9px 11px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.qe-mid-q {
+  background: rgba(30, 41, 59, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.qe-mid-guide {
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(52, 211, 153, 0.24);
+}
+
+.qe-rubric-score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(59, 130, 246, 0.2));
+  border: 1px solid rgba(251, 191, 36, 0.5);
+}
+
+.qe-rubric-score-pill span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.qe-rubric-score-pill strong {
+  font-size: 1.15rem;
+  color: #ffffff;
+}
+
+.qe-rubric-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.8);
+}
+
+.qe-rubric-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+}
+
+.qe-rubric-table th {
+  padding: 10px 12px;
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  text-align: center;
+}
+
+.qe-rubric-table th:first-child {
+  text-align: left;
+  width: 190px;
+}
+
+.qe-rubric-table td {
+  padding: 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  vertical-align: stretch;
+}
+
+.qe-rubric-area-name {
+  padding: 10px 12px !important;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #f8fafc;
+  vertical-align: middle !important;
+}
+
+.qe-rubric-cell {
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(30, 41, 59, 0.58);
+  color: #cbd5e1;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.qe-rubric-cell:hover {
+  border-color: rgba(96, 165, 250, 0.6);
+  background: rgba(51, 65, 85, 0.75);
+}
+
+.qe-rubric-cell.is-selected {
+  border-color: #fbbf24;
+  background: rgba(245, 158, 11, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.45);
+}
+
+.qe-rubric-lv {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.qe-rubric-desc {
+  font-size: 0.74rem;
+  line-height: 1.42;
+  color: #cbd5e1;
+}
+
+.qe-rubric-feedback-box {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.78);
+  border: 1px solid rgba(99, 102, 241, 0.32);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.qe-rubric-tier {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.24);
+  color: #c7d2fe;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.qe-rubric-feedback-box p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #e2e8f0;
+  line-height: 1.45;
+  flex: 1 1 260px;
+}
+
+.qe-glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.qe-glossary-card {
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(168, 85, 247, 0.26);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qe-gl-badge {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(168, 85, 247, 0.18);
+  color: #e9d5ff;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.qe-glossary-card h4 {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #f8fafc;
+}
+
+.qe-glossary-card p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  line-height: 1.45;
+  flex: 1 1 auto;
+}
+
+.qe-glossary-card code {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.9);
+  color: #7dd3fc;
+  font-size: 0.72rem;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+@media (max-width: 960px) {
+  .qe-mid-timeline,
+  .qe-glossary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ==========================================================================
+   [마무리 반응형 & A4 인쇄(@media print) 최적화]
+   ========================================================================== */
+@media (max-width: 768px) {
+  .qe-insight-banner {
+    padding: 14px 12px;
+  }
+  .qe-c12-head {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 10px 12px;
+  }
+  .qe-c12-title {
+    flex: 1 1 100%;
+    order: 3;
+    font-size: 0.86rem;
+  }
+  .qe-c12-arrow {
+    margin-left: auto;
+  }
+  .qe-rubric-table-wrap {
+    -webkit-overflow-scrolling: touch;
+  }
+  .qe-rubric-table {
+    min-width: 640px;
+  }
+  .qe-rubric-cell {
+    padding: 7px 8px;
+  }
+  .qe-btn-mini {
+    min-height: 40px;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .main-header,
+  .nav-tabs,
+  .mobile-drawer,
+  .mobile-drawer-backdrop,
+  .elem-edu-subbar,
+  .edu-mission-banner,
+  .qe-c12-actions,
+  .qe-lesson-btn,
+  .qe-quiz-reset-btn,
+  .qe-print-modal-toolbar,
+  #eduElemAiChatContainer,
+  #eduMiddleAiChatContainer,
+  #appIntroGate {
+    display: none !important;
+  }
+  .qe-container,
+  .qe-section,
+  .qe-c12-item,
+  .qe-mid-phase-card,
+  .qe-evidence-card,
+  .qe-bias-card,
+  .qe-rubric-table-wrap {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
+  }
+  .qe-c12-body {
+    display: block !important;
+  }
+  .qe-section-title,
+  .qe-c12-title,
+  .qe-mid-phase-title,
+  .qe-evidence-card h3,
+  .qe-bias-head h4,
+  .qe-rubric-area-name {
+    color: #0f172a !important;
+  }
+  .qe-section-desc,
+  .qe-c12-box p,
+  .qe-mid-q,
+  .qe-mid-guide,
+  .qe-rubric-desc,
+  .qe-bias-col p {
+    color: #334155 !important;
+  }
+}
