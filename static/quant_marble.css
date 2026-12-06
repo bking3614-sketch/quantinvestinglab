@@ -533,16 +533,69 @@
   }
 }
 
-/* === CSS 3D 입체 주사위 · 포물선 점프 · 방향전환 · 세계여행 모달 스타일 === */
+/* === CSS 3D 던지기 주사위 · 4등신 포물선 점프 & 팔다리 스윙 · 방향전환 === */
 @keyframes qmArcJump {
-  0% { transform: translateY(0) scale(1); }
-  45% { transform: translateY(-14px) scale(1.16); }
-  100% { transform: translateY(0) scale(1); }
+  0% { transform: translateY(0) scale(1, 0.94); }
+  45% { transform: translateY(-16px) scale(0.96, 1.1); }
+  100% { transform: translateY(0) scale(1.03, 0.95); }
 }
 
 .qm-figure-wrap.is-jumping {
-  animation: qmArcJump 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: none;
   z-index: 4;
+}
+
+.qm-figure-motion {
+  display: inline-flex;
+  transform-origin: bottom center;
+}
+
+.qm-figure-wrap.is-jumping .qm-figure-motion {
+  animation: qmArcJump 0.24s cubic-bezier(0.32, 0.9, 0.45, 1) infinite;
+}
+
+.qm-figure-wrap.is-jumping .qm-char-arm-l {
+  transform-box: fill-box;
+  transform-origin: 70% 15%;
+  animation: qmArmSwingA 0.24s ease-in-out infinite;
+}
+
+.qm-figure-wrap.is-jumping .qm-char-arm-r {
+  transform-box: fill-box;
+  transform-origin: 30% 15%;
+  animation: qmArmSwingB 0.24s ease-in-out infinite;
+}
+
+.qm-figure-wrap.is-jumping .qm-char-leg-l {
+  transform-box: fill-box;
+  transform-origin: 50% 8%;
+  animation: qmLegSwingA 0.24s ease-in-out infinite;
+}
+
+.qm-figure-wrap.is-jumping .qm-char-leg-r {
+  transform-box: fill-box;
+  transform-origin: 50% 8%;
+  animation: qmLegSwingB 0.24s ease-in-out infinite;
+}
+
+@keyframes qmArmSwingA {
+  0%, 100% { transform: rotate(-28deg); }
+  50% { transform: rotate(28deg); }
+}
+
+@keyframes qmArmSwingB {
+  0%, 100% { transform: rotate(28deg); }
+  50% { transform: rotate(-28deg); }
+}
+
+@keyframes qmLegSwingA {
+  0%, 100% { transform: rotate(24deg); }
+  50% { transform: rotate(-24deg); }
+}
+
+@keyframes qmLegSwingB {
+  0%, 100% { transform: rotate(-24deg); }
+  50% { transform: rotate(24deg); }
 }
 
 .qm-figure-flip {
@@ -563,52 +616,108 @@
 }
 
 .qm-dice-stage {
+  width: 84px;
+  height: 82px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 800px;
+  margin: 2px 0;
+}
+
+.qm-dice-slot {
+  position: relative;
   width: 64px;
-  height: 64px;
-  perspective: 420px;
-  margin: 4px 0;
+  height: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  perspective: 800px;
+}
+
+.qm-dice-shadow {
+  position: absolute;
+  bottom: 0;
+  width: 52px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.3);
+  filter: blur(3px);
+  transform: scale(1);
+}
+
+.qm-dice-bounce {
+  width: 58px;
+  height: 58px;
+  transform-style: preserve-3d;
+}
+
+.qm-dice-bounce.is-throwing {
+  animation: qmDiceBounce 1s cubic-bezier(0.22, 0.8, 0.35, 1) forwards;
+}
+
+.qm-dice-slot.is-throwing .qm-dice-shadow {
+  animation: qmDiceShadow 1s ease-in-out forwards;
+}
+
+@keyframes qmDiceBounce {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  24% { transform: translate3d(-14px, -44px, 36px) scale(1.12); }
+  54% { transform: translate3d(9px, -5px, 8px) scale(0.96); }
+  76% { transform: translate3d(-5px, -18px, 14px) scale(1.04); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes qmDiceShadow {
+  0%, 100% { transform: scale(1); opacity: 0.68; }
+  24% { transform: translateX(-12px) scale(0.52); opacity: 0.25; }
+  54% { transform: translateX(7px) scale(0.95); opacity: 0.62; }
+  76% { transform: translateX(-4px) scale(0.72); opacity: 0.44; }
 }
 
 .qm-dice-cube {
-  width: 60px;
-  height: 60px;
+  width: 58px;
+  height: 58px;
   position: relative;
   transform-style: preserve-3d;
-  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-  margin: 2px auto;
+  transition: transform 1s cubic-bezier(0.2, 0.82, 0.25, 1);
 }
 
 .qm-face {
   position: absolute;
-  width: 60px;
-  height: 60px;
+  inset: 0;
   border-radius: 12px;
-  background: linear-gradient(145deg, #ffffff, #fefce8);
-  border: 2.5px solid #60a5fa;
-  box-shadow: inset 0 0 10px rgba(59, 130, 246, 0.14);
+  background: linear-gradient(145deg, #ffffff 0%, #e0f2fe 100%);
+  border: 2px solid #60a5fa;
+  box-shadow: inset 0 0 10px rgba(59, 130, 246, 0.2);
   display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
   padding: 8px;
-  backface-visibility: visible;
+  place-items: center;
+  backface-visibility: hidden;
 }
 
-.qm-face.face-1 { transform: rotateY(0deg) translateZ(30px); place-items: center; }
-.qm-face.face-2 { transform: rotateY(90deg) translateZ(30px); grid-template-columns: 1fr 1fr; place-items: center; }
-.qm-face.face-3 { transform: rotateX(90deg) translateZ(30px); grid-template-columns: 1fr 1fr 1fr; place-items: center; }
-.qm-face.face-4 { transform: rotateX(-90deg) translateZ(30px); grid-template-columns: 1fr 1fr; place-items: center; }
-.qm-face.face-5 { transform: rotateY(-90deg) translateZ(30px); grid-template-columns: 1fr 1fr 1fr; place-items: center; }
-.qm-face.face-6 { transform: rotateY(180deg) translateZ(30px); grid-template-columns: 1fr 1fr; place-items: center; }
+.qm-face.face-1 { transform: rotateY(0deg) translateZ(29px); }
+.qm-face.face-2 { transform: rotateY(90deg) translateZ(29px); }
+.qm-face.face-3 { transform: rotateX(90deg) translateZ(29px); }
+.qm-face.face-4 { transform: rotateX(-90deg) translateZ(29px); }
+.qm-face.face-5 { transform: rotateY(-90deg) translateZ(29px); }
+.qm-face.face-6 { transform: rotateY(180deg) translateZ(29px); }
 
 .qm-dot {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: #1e3a8a;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 .qm-face.face-1 .qm-dot {
   width: 14px;
   height: 14px;
-  background: #dc2626;
+  background: radial-gradient(circle at 35% 35%, #f43f5e, #be123c);
 }
 
 .qm-roll-btn {

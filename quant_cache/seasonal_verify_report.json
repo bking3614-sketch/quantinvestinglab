@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-06 15:18:07",
+  "updated_at": "2026-12-06 18:25:29",
   "return_formula": "(month_close - month_open) / month_open * 100 (excluding incomplete current month)",
   "kospi_changes": [],
   "us_sp500_stats": {
@@ -130,11 +130,15 @@
     "12": []
   },
   "us_added_above_70": {
-    "1": [],
+    "1": [
+      "SW"
+    ],
     "2": [],
     "3": [],
     "4": [],
-    "5": [],
+    "5": [
+      "AMCR"
+    ],
     "6": [],
     "7": [],
     "8": [],

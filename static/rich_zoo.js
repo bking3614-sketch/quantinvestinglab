@@ -438,6 +438,278 @@
     ];
   }
 
+  const RZ_FACE_ROTATIONS = {
+    1: { x: 0, y: 0 },
+    2: { x: 0, y: -90 },
+    3: { x: -90, y: 0 },
+    4: { x: 90, y: 0 },
+    5: { x: 0, y: 90 },
+    6: { x: 0, y: 180 },
+  };
+
+  const RZ_PIP_LAYOUT = {
+    1: [5],
+    2: [1, 9],
+    3: [1, 5, 9],
+    4: [1, 3, 7, 9],
+    5: [1, 3, 5, 7, 9],
+    6: [1, 3, 4, 6, 7, 9],
+  };
+
+  function getRzFacingByPos(pos) {
+    return pos >= 12 ? -1 : 1;
+  }
+
+  function renderRzDiceCubeHtml(diceDomId, value, spinCount, isLeft) {
+    const rot = RZ_FACE_ROTATIONS[value] || RZ_FACE_ROTATIONS[1];
+    const baseSpin = (spinCount || 1) * 1080;
+    const extraY = isLeft ? baseSpin : -baseSpin;
+    const tx = baseSpin + rot.x;
+    const ty = extraY + rot.y;
+    const facesHtml = [1, 2, 3, 4, 5, 6]
+      .map((faceNum) => {
+        const activeCells = RZ_PIP_LAYOUT[faceNum];
+        const cells = [];
+        for (let cell = 1; cell <= 9; cell += 1) {
+          cells.push(activeCells.includes(cell) ? '<span class="rz-pip"></span>' : "<span></span>");
+        }
+        return `<div class="rz-dice-face face-${faceNum}">${cells.join("")}</div>`;
+      })
+      .join("");
+    return `
+      <div class="rz-dice-cube" id="${diceDomId}" style="transform: rotateX(${tx}deg) rotateY(${ty}deg);">
+        ${facesHtml}
+      </div>
+    `;
+  }
+
+  function triggerRzDiceThrow(d1, d2) {
+    richZooState.dice = [d1, d2];
+    richZooState.diceSpinCount = (richZooState.diceSpinCount || 1) + 1;
+    richZooState.rolling = true;
+    const root = document.getElementById("richZooRoot");
+    const bounce1 = root ? root.querySelector("#rzDiceBounce1") : null;
+    const bounce2 = root ? root.querySelector("#rzDiceBounce2") : null;
+    const slot1 = root ? root.querySelector("#rzDiceSlot1") : null;
+    const slot2 = root ? root.querySelector("#rzDiceSlot2") : null;
+    const cube1 = root ? root.querySelector("#rzDiceCube1") : null;
+    const cube2 = root ? root.querySelector("#rzDiceCube2") : null;
+    const sumEl = root ? root.querySelector("#rzDiceSumPill") : null;
+
+    if (bounce1 && bounce2 && slot1 && slot2 && cube1 && cube2) {
+      bounce1.classList.remove("rolling-a");
+      bounce2.classList.remove("rolling-b");
+      slot1.classList.remove("rolling-a");
+      slot2.classList.remove("rolling-b");
+      void bounce1.offsetWidth;
+      bounce1.classList.add("rolling-a");
+      bounce2.classList.add("rolling-b");
+      slot1.classList.add("rolling-a");
+      slot2.classList.add("rolling-b");
+
+      const baseSpin = richZooState.diceSpinCount * 1080;
+      const r1 = RZ_FACE_ROTATIONS[d1] || RZ_FACE_ROTATIONS[1];
+      const r2 = RZ_FACE_ROTATIONS[d2] || RZ_FACE_ROTATIONS[1];
+      cube1.style.transform = `rotateX(${baseSpin + r1.x}deg) rotateY(${baseSpin + r1.y}deg)`;
+      cube2.style.transform = `rotateX(${baseSpin + r2.x}deg) rotateY(${-baseSpin + r2.y}deg)`;
+      if (sumEl) sumEl.innerHTML = `= <strong>${d1 + d2}칸</strong>`;
+    } else {
+      renderRichZooUI();
+    }
+  }
+
+  // 4등신(1:4 비율, viewBox="0 0 80 128") 전신 동물 캐릭터 SVG 5종 (머리·몸통·팔·다리)
+  function getRzCharacterSvg(tokenId, widthPx) {
+    const w = widthPx || 36;
+    const h = Math.round((w * 128) / 80);
+
+    if (tokenId === "fox") {
+      return `
+        <svg viewBox="0 0 80 128" width="${w}" height="${h}" aria-label="여우">
+          <ellipse cx="40" cy="121" rx="22" ry="5" fill="rgba(15,23,42,0.2)"/>
+          <ellipse cx="40" cy="118" rx="18" ry="4" fill="#fed7aa" stroke="#ea580c" stroke-width="1.5"/>
+          <path d="M53 68 Q71 62 67 84 Q60 92 49 81 Z" fill="#f97316" stroke="#c2410c" stroke-width="1.4"/>
+          <path d="M62 68 Q67 66 66 76 Q61 77 58 72 Z" fill="#fff7ed"/>
+          <g class="rz-char-leg-l">
+            <rect x="28" y="79" width="10" height="27" rx="4.5" fill="#c2410c"/>
+            <rect x="24" y="102" width="15" height="12" rx="5.5" fill="#1e293b" stroke="#0f172a" stroke-width="1.3"/>
+          </g>
+          <g class="rz-char-leg-r">
+            <rect x="42" y="79" width="10" height="27" rx="4.5" fill="#c2410c"/>
+            <rect x="41" y="102" width="15" height="12" rx="5.5" fill="#1e293b" stroke="#0f172a" stroke-width="1.3"/>
+          </g>
+          <rect x="24" y="42" width="32" height="40" rx="12" fill="#fb923c" stroke="#c2410c" stroke-width="1.6"/>
+          <ellipse cx="40" cy="63" rx="10" ry="15" fill="#fff7ed"/>
+          <rect x="25" y="42" width="30" height="7" rx="3.5" fill="#38bdf8"/>
+          <g class="rz-char-arm-l">
+            <rect x="13" y="46" width="11" height="26" rx="5.5" fill="#f97316" stroke="#c2410c" stroke-width="1.4"/>
+            <circle cx="18.5" cy="72" r="4.5" fill="#fff7ed" stroke="#c2410c" stroke-width="1.2"/>
+          </g>
+          <g class="rz-char-arm-r">
+            <rect x="56" y="46" width="11" height="26" rx="5.5" fill="#f97316" stroke="#c2410c" stroke-width="1.4"/>
+            <circle cx="61.5" cy="72" r="4.5" fill="#fff7ed" stroke="#c2410c" stroke-width="1.2"/>
+          </g>
+          <polygon points="22,22 17,6 32,14" fill="#f97316" stroke="#c2410c" stroke-width="1.5"/>
+          <polygon points="58,22 63,6 48,14" fill="#f97316" stroke="#c2410c" stroke-width="1.5"/>
+          <polygon points="21,19 20,10 29,15" fill="#fed7aa"/>
+          <polygon points="59,19 60,10 51,15" fill="#fed7aa"/>
+          <ellipse cx="40" cy="26" rx="16.5" ry="14" fill="#f97316" stroke="#c2410c" stroke-width="1.6"/>
+          <path d="M25 28 Q40 41 55 28 Q47 39 40 39 Q33 39 25 28 Z" fill="#fff7ed"/>
+          <circle cx="34" cy="24" r="2.2" fill="#0f172a"/>
+          <circle cx="46" cy="24" r="2.2" fill="#0f172a"/>
+          <polygon points="38,29 42,29 40,32" fill="#0f172a"/>
+          <path d="M37 34 Q40 37 43 34" fill="none" stroke="#9a3412" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    if (tokenId === "bear") {
+      return `
+        <svg viewBox="0 0 80 128" width="${w}" height="${h}" aria-label="곰">
+          <ellipse cx="40" cy="121" rx="22" ry="5" fill="rgba(15,23,42,0.2)"/>
+          <ellipse cx="40" cy="118" rx="18" ry="4" fill="#fde68a" stroke="#92400e" stroke-width="1.5"/>
+          <g class="rz-char-leg-l">
+            <rect x="27" y="79" width="11" height="27" rx="5" fill="#1e40af"/>
+            <rect x="23" y="102" width="16" height="12" rx="5.5" fill="#78350f" stroke="#451a03" stroke-width="1.3"/>
+          </g>
+          <g class="rz-char-leg-r">
+            <rect x="42" y="79" width="11" height="27" rx="5" fill="#1e40af"/>
+            <rect x="41" y="102" width="16" height="12" rx="5.5" fill="#78350f" stroke="#451a03" stroke-width="1.3"/>
+          </g>
+          <rect x="23" y="42" width="34" height="40" rx="12" fill="#a16207" stroke="#78350f" stroke-width="1.6"/>
+          <rect x="25" y="54" width="30" height="28" rx="9" fill="#2563eb" stroke="#1e40af" stroke-width="1.4"/>
+          <rect x="29" y="42" width="5" height="14" rx="2" fill="#3b82f6"/>
+          <rect x="46" y="42" width="5" height="14" rx="2" fill="#3b82f6"/>
+          <circle cx="40" cy="65" r="4.5" fill="#fde047"/>
+          <g class="rz-char-arm-l">
+            <rect x="12" y="46" width="11" height="26" rx="5.5" fill="#a16207" stroke="#78350f" stroke-width="1.4"/>
+            <circle cx="17.5" cy="72" r="4.5" fill="#fde68a" stroke="#78350f" stroke-width="1.2"/>
+          </g>
+          <g class="rz-char-arm-r">
+            <rect x="57" y="46" width="11" height="26" rx="5.5" fill="#a16207" stroke="#78350f" stroke-width="1.4"/>
+            <circle cx="62.5" cy="72" r="4.5" fill="#fde68a" stroke="#78350f" stroke-width="1.2"/>
+          </g>
+          <circle cx="24" cy="14" r="6.5" fill="#a16207" stroke="#78350f" stroke-width="1.5"/>
+          <circle cx="56" cy="14" r="6.5" fill="#a16207" stroke="#78350f" stroke-width="1.5"/>
+          <circle cx="24" cy="14" r="3.2" fill="#fde68a"/>
+          <circle cx="56" cy="14" r="3.2" fill="#fde68a"/>
+          <ellipse cx="40" cy="26" rx="16.5" ry="14" fill="#b45309" stroke="#78350f" stroke-width="1.6"/>
+          <ellipse cx="40" cy="31" rx="7.5" ry="5.5" fill="#fef3c7"/>
+          <circle cx="33.5" cy="23.5" r="2.2" fill="#0f172a"/>
+          <circle cx="46.5" cy="23.5" r="2.2" fill="#0f172a"/>
+          <ellipse cx="40" cy="29.5" rx="3" ry="2" fill="#451a03"/>
+          <path d="M37 33 Q40 36 43 33" fill="none" stroke="#451a03" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    if (tokenId === "rabbit") {
+      return `
+        <svg viewBox="0 0 80 128" width="${w}" height="${h}" aria-label="토끼">
+          <ellipse cx="40" cy="121" rx="22" ry="5" fill="rgba(15,23,42,0.2)"/>
+          <ellipse cx="40" cy="118" rx="18" ry="4" fill="#fbcfe8" stroke="#db2777" stroke-width="1.5"/>
+          <g class="rz-char-leg-l">
+            <rect x="29" y="80" width="9" height="26" rx="4.5" fill="#fff1f2" stroke="#f472b6" stroke-width="1.2"/>
+            <ellipse cx="32.5" cy="109" rx="7.5" ry="5" fill="#ec4899" stroke="#be185d" stroke-width="1.3"/>
+          </g>
+          <g class="rz-char-leg-r">
+            <rect x="42" y="80" width="9" height="26" rx="4.5" fill="#fff1f2" stroke="#f472b6" stroke-width="1.2"/>
+            <ellipse cx="47.5" cy="109" rx="7.5" ry="5" fill="#ec4899" stroke="#be185d" stroke-width="1.3"/>
+          </g>
+          <path d="M26 44 L54 44 L59 82 L21 82 Z" fill="#f472b6" stroke="#db2777" stroke-width="1.6"/>
+          <circle cx="40" cy="54" r="4" fill="#fde047"/>
+          <g class="rz-char-arm-l">
+            <rect x="13" y="47" width="10" height="25" rx="5" fill="#ffffff" stroke="#ec4899" stroke-width="1.3"/>
+            <circle cx="18" cy="72" r="4.2" fill="#fbcfe8"/>
+          </g>
+          <g class="rz-char-arm-r">
+            <rect x="57" y="47" width="10" height="25" rx="5" fill="#ffffff" stroke="#ec4899" stroke-width="1.3"/>
+            <circle cx="62" cy="72" r="4.2" fill="#fbcfe8"/>
+          </g>
+          <rect x="26" y="4" width="9" height="22" rx="4.5" fill="#ffffff" stroke="#ec4899" stroke-width="1.5"/>
+          <rect x="45" y="4" width="9" height="22" rx="4.5" fill="#ffffff" stroke="#ec4899" stroke-width="1.5"/>
+          <rect x="28.5" y="7" width="4" height="14" rx="2" fill="#fbcfe8"/>
+          <rect x="47.5" y="7" width="4" height="14" rx="2" fill="#fbcfe8"/>
+          <ellipse cx="40" cy="30" rx="15.5" ry="13.5" fill="#ffffff" stroke="#ec4899" stroke-width="1.6"/>
+          <circle cx="31" cy="33" r="3" fill="#fbcfe8"/>
+          <circle cx="49" cy="33" r="3" fill="#fbcfe8"/>
+          <circle cx="34.5" cy="29" r="2.2" fill="#0f172a"/>
+          <circle cx="45.5" cy="29" r="2.2" fill="#0f172a"/>
+          <ellipse cx="40" cy="33" rx="2.2" ry="1.6" fill="#ec4899"/>
+          <path d="M37 36 Q40 39 43 36" fill="none" stroke="#db2777" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    if (tokenId === "penguin") {
+      return `
+        <svg viewBox="0 0 80 128" width="${w}" height="${h}" aria-label="펭귄">
+          <ellipse cx="40" cy="121" rx="22" ry="5" fill="rgba(15,23,42,0.2)"/>
+          <ellipse cx="40" cy="118" rx="18" ry="4" fill="#bae6fd" stroke="#0284c7" stroke-width="1.5"/>
+          <g class="rz-char-leg-l">
+            <rect x="29" y="81" width="9" height="24" rx="4" fill="#1e293b"/>
+            <ellipse cx="32" cy="108" rx="8.5" ry="5" fill="#f97316" stroke="#c2410c" stroke-width="1.3"/>
+          </g>
+          <g class="rz-char-leg-r">
+            <rect x="42" y="81" width="9" height="24" rx="4" fill="#1e293b"/>
+            <ellipse cx="48" cy="108" rx="8.5" ry="5" fill="#f97316" stroke="#c2410c" stroke-width="1.3"/>
+          </g>
+          <rect x="23" y="42" width="34" height="41" rx="14" fill="#1e293b" stroke="#0f172a" stroke-width="1.6"/>
+          <ellipse cx="40" cy="64" rx="12" ry="16" fill="#f8fafc"/>
+          <rect x="24" y="41" width="32" height="8" rx="4" fill="#38bdf8" stroke="#0284c7" stroke-width="1.2"/>
+          <g class="rz-char-arm-l">
+            <path d="M23 47 Q10 58 16 74 Q22 72 24 58 Z" fill="#1e293b" stroke="#0f172a" stroke-width="1.3"/>
+          </g>
+          <g class="rz-char-arm-r">
+            <path d="M57 47 Q70 58 64 74 Q58 72 56 58 Z" fill="#1e293b" stroke="#0f172a" stroke-width="1.3"/>
+          </g>
+          <circle cx="40" cy="26" r="15.5" fill="#1e293b" stroke="#0f172a" stroke-width="1.6"/>
+          <path d="M28 24 Q34 19 40 24 Q46 19 52 24 Q52 38 40 39 Q28 38 28 24 Z" fill="#ffffff"/>
+          <circle cx="34.5" cy="26" r="2.2" fill="#0f172a"/>
+          <circle cx="45.5" cy="26" r="2.2" fill="#0f172a"/>
+          <polygon points="36,30 44,30 40,35" fill="#f59e0b" stroke="#b45309" stroke-width="1.1"/>
+        </svg>
+      `;
+    }
+
+    // tiger
+    return `
+      <svg viewBox="0 0 80 128" width="${w}" height="${h}" aria-label="호랑이">
+        <ellipse cx="40" cy="121" rx="22" ry="5" fill="rgba(15,23,42,0.2)"/>
+        <ellipse cx="40" cy="118" rx="18" ry="4" fill="#fde047" stroke="#ca8a04" stroke-width="1.5"/>
+        <path d="M53 71 Q70 67 66 86" fill="none" stroke="#f59e0b" stroke-width="5.5" stroke-linecap="round"/>
+        <g class="rz-char-leg-l">
+          <rect x="28" y="79" width="10" height="27" rx="4.5" fill="#d97706"/>
+          <rect x="24" y="102" width="15" height="12" rx="5.5" fill="#dc2626" stroke="#991b1b" stroke-width="1.3"/>
+        </g>
+        <g class="rz-char-leg-r">
+          <rect x="42" y="79" width="10" height="27" rx="4.5" fill="#d97706"/>
+          <rect x="41" y="102" width="15" height="12" rx="5.5" fill="#dc2626" stroke="#991b1b" stroke-width="1.3"/>
+        </g>
+        <rect x="24" y="42" width="32" height="40" rx="12" fill="#f59e0b" stroke="#b45309" stroke-width="1.6"/>
+        <rect x="26" y="44" width="28" height="28" rx="8" fill="#fef08a"/>
+        <path d="M27 52 L35 52 M45 52 L53 52 M27 60 L34 60 M46 60 L53 60" stroke="#78350f" stroke-width="2" stroke-linecap="round"/>
+        <g class="rz-char-arm-l">
+          <rect x="13" y="46" width="11" height="26" rx="5.5" fill="#f59e0b" stroke="#b45309" stroke-width="1.4"/>
+          <circle cx="18.5" cy="72" r="4.5" fill="#fef3c7" stroke="#b45309" stroke-width="1.2"/>
+        </g>
+        <g class="rz-char-arm-r">
+          <rect x="56" y="46" width="11" height="26" rx="5.5" fill="#f59e0b" stroke="#b45309" stroke-width="1.4"/>
+          <circle cx="61.5" cy="72" r="4.5" fill="#fef3c7" stroke="#b45309" stroke-width="1.2"/>
+        </g>
+        <circle cx="25" cy="14" r="6" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/>
+        <circle cx="55" cy="14" r="6" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/>
+        <ellipse cx="40" cy="26" rx="16.5" ry="14" fill="#f59e0b" stroke="#b45309" stroke-width="1.6"/>
+        <path d="M36 14 L44 14 M38 18 L42 18 M25 24 L30 24 M50 24 L55 24" stroke="#78350f" stroke-width="2" stroke-linecap="round"/>
+        <ellipse cx="40" cy="32" rx="8" ry="5.5" fill="#fffbeb"/>
+        <circle cx="34" cy="24" r="2.2" fill="#0f172a"/>
+        <circle cx="46" cy="24" r="2.2" fill="#0f172a"/>
+        <polygon points="38,29 42,29 40,32" fill="#dc2626"/>
+        <path d="M36 34 Q40 37 44 34" fill="none" stroke="#78350f" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    `;
+  }
+
   const GROUP_TOKENS = [
     { id: "fox", emoji: "🦊", name: "여우", colorClass: "token-fox", flagClass: "flag-fox", flagColorName: "코랄주황 깃발" },
     { id: "bear", emoji: "🐻", name: "곰", colorClass: "token-bear", flagClass: "flag-bear", flagColorName: "초코갈색 깃발" },
@@ -465,6 +737,7 @@
     busy: false,
     rolling: false,
     dice: [1, 1],
+    diceSpinCount: 1,
     hoppingPlayerId: null,
     noticeBanner: "🎲 내 차례예요! 주사위를 굴려 숲속 부자 마을을 탐험해 보세요.",
     logs: [],
@@ -570,22 +843,18 @@
     const p = richZooState.players[turnIdx];
     if (!p) return;
     richZooState.busy = true;
-    richZooState.rolling = true;
     RichZooSound.playDiceRoll();
-    for (let i = 0; i < 5; i += 1) {
-      richZooState.dice = [Math.floor(Math.random() * 6) + 1, Math.floor(Math.random() * 6) + 1];
-      renderRichZooUI();
-      await sleep(65);
-    }
-    richZooState.dice = [d1, d2];
+    triggerRzDiceThrow(d1, d2);
+    await sleep(1020);
     richZooState.rolling = false;
     richZooState.hoppingPlayerId = p.id;
     const steps = d1 + d2;
     for (let s = 0; s < steps; s += 1) {
       p.pos = (p.pos + 1) % TOTAL_TILES;
+      p.facing = getRzFacingByPos(p.pos);
       RichZooSound.playStepHop();
       renderRichZooUI();
-      await sleep(170);
+      await sleep(210);
     }
     richZooState.hoppingPlayerId = null;
     richZooState.busy = false;
@@ -713,6 +982,8 @@
       const tok = GROUP_TOKENS.find((t) => t.id === m.tokenId) || GROUP_TOKENS[0];
       return {
         id: m.userId,
+        tokenId: tok.id,
+        facing: 1,
         emoji: tok.emoji,
         name: m.nickname,
         badge: m.isHost ? "방장" : "친구",
@@ -773,6 +1044,8 @@
 
     const buildPlayer = (id, tok, name, badge, isAi) => ({
       id,
+      tokenId: tok.id,
+      facing: 1,
       emoji: tok.emoji,
       name,
       badge,
@@ -1142,30 +1415,22 @@
       return;
     }
 
-    richZooState.rolling = true;
-    RichZooSound.playDiceRoll();
-    richZooState.noticeBanner = `🎲 ${p.emoji} ${p.name}님이 주사위를 굴리는 중...`;
-    for (let i = 0; i < 6; i += 1) {
-      richZooState.dice = [
-        Math.floor(Math.random() * 6) + 1,
-        Math.floor(Math.random() * 6) + 1,
-      ];
-      renderRichZooUI();
-      await sleep(70);
-    }
-
     const d1 = Math.floor(Math.random() * 6) + 1;
     const d2 = Math.floor(Math.random() * 6) + 1;
     const steps = d1 + d2;
-    richZooState.dice = [d1, d2];
+    RichZooSound.playDiceRoll();
+    richZooState.noticeBanner = `🎲 ${p.emoji} ${p.name}님이 3D 주사위를 던지는 중...`;
+    triggerRzDiceThrow(d1, d2);
+    await sleep(1020);
     richZooState.rolling = false;
     addLog(`🎲 ${p.emoji} ${p.name}: 주사위 ${d1} + ${d2} = ${steps}칸 이동!`);
     renderRichZooUI();
-    await sleep(200);
+    await sleep(160);
 
     richZooState.hoppingPlayerId = p.id;
     for (let s = 0; s < steps; s += 1) {
       p.pos = (p.pos + 1) % TOTAL_TILES;
+      p.facing = getRzFacingByPos(p.pos);
       RichZooSound.playStepHop();
       if (p.pos === 0) {
         p.cash += SALARY_BONUS;
@@ -1195,22 +1460,18 @@
           richZooState.noticeBanner = `🏝️ ${curP.emoji} ${curP.name}님은 무인도 휴식 중이에요!`;
           addLog(`${curP.emoji} ${curP.name}: 무인도 1턴 휴식`);
         } else {
-          richZooState.rolling = true;
-          RichZooSound.playDiceRoll();
-          for (let i = 0; i < 6; i += 1) {
-            richZooState.dice = [Math.floor(Math.random() * 6) + 1, Math.floor(Math.random() * 6) + 1];
-            renderRichZooUI();
-            await sleep(70);
-          }
           const d1 = Math.floor(Math.random() * 6) + 1;
           const d2 = Math.floor(Math.random() * 6) + 1;
-          richZooState.dice = [d1, d2];
-          richZooState.rolling = false;
+          RichZooSound.playDiceRoll();
           broadcastRzState("rz_dice_rolled", { rollerId: prof.id, turnIdx: richZooState.turnIndex, d1, d2 });
+          triggerRzDiceThrow(d1, d2);
+          await sleep(1020);
+          richZooState.rolling = false;
           addLog(`🎲 ${curP.emoji} ${curP.name}: 주사위 ${d1} + ${d2} = ${d1 + d2}칸 이동!`);
           richZooState.hoppingPlayerId = curP.id;
           for (let s = 0; s < d1 + d2; s += 1) {
             curP.pos = (curP.pos + 1) % TOTAL_TILES;
+            curP.facing = getRzFacingByPos(curP.pos);
             RichZooSound.playStepHop();
             if (curP.pos === 0) {
               curP.cash += SALARY_BONUS;
@@ -1308,12 +1569,15 @@
         const tokensHere = richZooState.players.filter((p) => p.pos === t.id);
         const tokensHtml = tokensHere.length
           ? `<div class="rz-tile-tokens">${tokensHere
-              .map(
-                (p) =>
-                  `<span class="rz-token ${p.colorClass} ${
-                    richZooState.hoppingPlayerId === p.id ? "is-hopping" : ""
-                  }" title="${p.name}">${p.emoji}</span>`
-              )
+              .map((p) => {
+                const tokId = p.tokenId || (GROUP_TOKENS.find((tk) => tk.colorClass === p.colorClass) || GROUP_TOKENS[0]).id;
+                const isHop = richZooState.hoppingPlayerId === p.id;
+                return `<span class="rz-token ${p.colorClass} ${isHop ? "is-hopping" : ""}" title="${p.name}">
+                  <span class="rz-token-flip" style="transform:scaleX(${p.facing || 1});">
+                    <span class="rz-token-motion">${getRzCharacterSvg(tokId, 24)}</span>
+                  </span>
+                </span>`;
+              })
               .join("")}</div>`
           : "";
 
@@ -1343,7 +1607,7 @@
           <div class="rz-player-card ${p.id === "p1" ? "is-me" : ""} ${isActive ? "is-active-turn" : ""}">
             <div class="rz-player-head">
               <div class="rz-player-identity">
-                <span class="rz-player-token ${p.colorClass}">${p.emoji}</span>
+                <span class="rz-player-token ${p.colorClass}">${getRzCharacterSvg(p.tokenId || (GROUP_TOKENS.find((tk) => tk.colorClass === p.colorClass) || GROUP_TOKENS[0]).id, 28)}</span>
                 <div>
                   <strong>${p.name} ${isActive ? "⭐" : ""}</strong>
                   <span class="rz-player-role">${p.badge} (${p.flagColorName}) · ${curTile ? `${curTile.icon} ${curTile.name}` : "출발"}</span>
@@ -1700,10 +1964,20 @@
                 </div>
 
                 <div class="rz-dice-pair ${richZooState.rolling ? "is-rolling" : ""}">
-                  <div class="rz-die-cube">${diceFaceEmoji(richZooState.dice[0])}<span>${richZooState.dice[0]}</span></div>
+                  <div class="rz-dice-slot" id="rzDiceSlot1">
+                    <div class="rz-dice-bounce" id="rzDiceBounce1">
+                      ${renderRzDiceCubeHtml("rzDiceCube1", richZooState.dice[0], richZooState.diceSpinCount, true)}
+                    </div>
+                    <div class="rz-dice-shadow"></div>
+                  </div>
                   <span class="rz-dice-plus">+</span>
-                  <div class="rz-die-cube">${diceFaceEmoji(richZooState.dice[1])}<span>${richZooState.dice[1]}</span></div>
-                  <div class="rz-dice-sum">= <strong>${diceSum}칸</strong></div>
+                  <div class="rz-dice-slot" id="rzDiceSlot2">
+                    <div class="rz-dice-bounce" id="rzDiceBounce2">
+                      ${renderRzDiceCubeHtml("rzDiceCube2", richZooState.dice[1], richZooState.diceSpinCount, false)}
+                    </div>
+                    <div class="rz-dice-shadow"></div>
+                  </div>
+                  <div class="rz-dice-sum" id="rzDiceSumPill">= <strong>${diceSum}칸</strong></div>
                 </div>
 
                 <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
@@ -2059,7 +2333,7 @@
                 const isSel = richZooState.selectedSoloTokenId === tok.id;
                 return `
                   <button type="button" class="rz-token-pick-btn ${isSel ? "is-mine" : ""}" data-rz-solo-tok="${tok.id}">
-                    <span style="font-size:1.75rem;">${tok.emoji}</span>
+                    <span class="rz-pick-svg">${getRzCharacterSvg(tok.id, 42)}</span>
                     <strong>${tok.name}</strong>
                     <small>${tok.flagColorName}</small>
                   </button>
@@ -2199,7 +2473,7 @@
       return `
         <button type="button" class="rz-token-pick-btn ${isMine ? "is-mine" : ""} ${isTaken ? "is-taken" : ""}"
           data-rz-pick-tok="${tok.id}" ${isTaken ? "disabled" : ""}>
-          <span style="font-size:1.75rem;">${tok.emoji}</span>
+          <span class="rz-pick-svg">${getRzCharacterSvg(tok.id, 42)}</span>
           <strong>${tok.name}</strong>
           <small>${isMine ? "✅ 내 말" : isTaken ? `🔒 ${owner.nickname}` : tok.flagColorName}</small>
         </button>

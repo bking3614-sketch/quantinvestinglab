@@ -29,145 +29,239 @@
     return pos >= 12 ? -1 : 1;
   }
 
-  // 3.5등신(SD 비율) 전신 캐릭터 5종 SVG 일러스트
+  const QM_PIP_LAYOUT = {
+    1: [5],
+    2: [1, 9],
+    3: [1, 5, 9],
+    4: [1, 3, 7, 9],
+    5: [1, 3, 5, 7, 9],
+    6: [1, 3, 4, 6, 7, 9],
+  };
+
+  function renderQmDiceCubeHtml(value, spinCount) {
+    const rot = FACE_ROTATIONS[value] || FACE_ROTATIONS[1];
+    const baseSpin = (spinCount || 0) * 1080;
+    const tx = baseSpin + rot.x;
+    const ty = baseSpin + rot.y;
+    const facesHtml = [1, 2, 3, 4, 5, 6]
+      .map((faceNum) => {
+        const activeCells = QM_PIP_LAYOUT[faceNum];
+        const cells = [];
+        for (let cell = 1; cell <= 9; cell += 1) {
+          cells.push(activeCells.includes(cell) ? '<span class="qm-dot"></span>' : "<span></span>");
+        }
+        return `<div class="qm-face face-${faceNum}">${cells.join("")}</div>`;
+      })
+      .join("");
+    return `
+      <div class="qm-dice-cube" id="qmDiceCube" style="transform: rotateX(${tx}deg) rotateY(${ty}deg);">
+        ${facesHtml}
+      </div>
+    `;
+  }
+
+  function triggerQmDiceThrow(rolled) {
+    quantMarbleState.diceVal = rolled;
+    quantMarbleState.spinCount = (quantMarbleState.spinCount || 0) + 1;
+    const baseSpin = quantMarbleState.spinCount * 1080;
+    const target = FACE_ROTATIONS[rolled] || FACE_ROTATIONS[1];
+    quantMarbleState.cubeTransform = `rotateX(${baseSpin + target.x}deg) rotateY(${baseSpin + target.y}deg)`;
+
+    const root = document.getElementById("quantMarbleRoot");
+    const bounce = root ? root.querySelector("#qmDiceBounce") : null;
+    const slot = root ? root.querySelector("#qmDiceSlot") : null;
+    const cube = root ? root.querySelector("#qmDiceCube") : null;
+    if (bounce && slot && cube) {
+      bounce.classList.remove("is-throwing");
+      slot.classList.remove("is-throwing");
+      void bounce.offsetWidth;
+      bounce.classList.add("is-throwing");
+      slot.classList.add("is-throwing");
+      cube.style.transform = quantMarbleState.cubeTransform;
+    } else {
+      renderQuantMarbleUI();
+    }
+  }
+
+  // 4등신(1:4 비율, viewBox="0 0 80 128") 전신 캐릭터 5종 SVG 일러스트 (머리·몸통·팔·다리)
   function getCharacterSvg(charId, size) {
     const w = size || 44;
-    const h = Math.round((w * 110) / 80);
+    const h = Math.round((w * 128) / 80);
 
     if (charId === "bitty") {
       return `
-        <svg viewBox="0 0 80 110" width="${w}" height="${h}" aria-label="비티">
-          <ellipse cx="40" cy="102" rx="22" ry="6" fill="rgba(15,23,42,0.18)"/>
-          <ellipse cx="40" cy="99" rx="19" ry="5" fill="#93c5fd" stroke="#2563eb" stroke-width="1.8"/>
-          <line x1="40" y1="16" x2="40" y2="7" stroke="#64748b" stroke-width="2.6" stroke-linecap="round"/>
-          <circle cx="40" cy="6" r="4.2" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.2"/>
-          <rect x="16" y="54" width="10" height="20" rx="5" fill="#e2e8f0" stroke="#64748b" stroke-width="1.6"/>
-          <rect x="54" y="54" width="10" height="20" rx="5" fill="#e2e8f0" stroke="#64748b" stroke-width="1.6"/>
-          <circle cx="21" cy="75" r="4.5" fill="#3b82f6"/>
-          <circle cx="59" cy="75" r="4.5" fill="#3b82f6"/>
-          <rect x="27" y="77" width="10" height="12" rx="3" fill="#1e40af"/>
-          <rect x="43" y="77" width="10" height="12" rx="3" fill="#1e40af"/>
-          <rect x="23" y="86" width="16" height="11" rx="5" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.5"/>
-          <rect x="41" y="86" width="16" height="11" rx="5" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.5"/>
-          <rect x="25" y="50" width="30" height="30" rx="9" fill="#f8fafc" stroke="#64748b" stroke-width="1.6"/>
-          <rect x="26" y="61" width="28" height="20" rx="6" fill="#2563eb" stroke="#1d4ed8" stroke-width="1.5"/>
-          <rect x="29" y="50" width="5" height="14" rx="2" fill="#3b82f6"/>
-          <rect x="46" y="50" width="5" height="14" rx="2" fill="#3b82f6"/>
-          <rect x="34" y="66" width="12" height="8" rx="2" fill="#60a5fa"/>
-          <rect x="19" y="15" width="42" height="34" rx="16" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
-          <rect x="24" y="22" width="32" height="20" rx="9" fill="#0f172a"/>
-          <circle cx="33" cy="31" r="3" fill="#38bdf8"/>
-          <circle cx="47" cy="31" r="3" fill="#38bdf8"/>
-          <path d="M35 37 Q40 40 45 37" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+        <svg viewBox="0 0 80 128" width="${w}" height="${h}" aria-label="비티">
+          <ellipse cx="40" cy="121" rx="22" ry="5" fill="rgba(15,23,42,0.18)"/>
+          <ellipse cx="40" cy="118" rx="19" ry="4.5" fill="#93c5fd" stroke="#2563eb" stroke-width="1.6"/>
+          <line x1="40" y1="12" x2="40" y2="5" stroke="#64748b" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="40" cy="4.5" r="3.8" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.2"/>
+          <g class="qm-char-leg-l">
+            <rect x="27" y="79" width="10" height="26" rx="3.5" fill="#1e40af"/>
+            <rect x="23" y="102" width="16" height="12" rx="5" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.4"/>
+          </g>
+          <g class="qm-char-leg-r">
+            <rect x="43" y="79" width="10" height="26" rx="3.5" fill="#1e40af"/>
+            <rect x="41" y="102" width="16" height="12" rx="5" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.4"/>
+          </g>
+          <rect x="25" y="42" width="30" height="39" rx="9" fill="#f8fafc" stroke="#64748b" stroke-width="1.6"/>
+          <rect x="26" y="55" width="28" height="26" rx="6" fill="#2563eb" stroke="#1d4ed8" stroke-width="1.5"/>
+          <rect x="29" y="42" width="5" height="16" rx="2" fill="#3b82f6"/>
+          <rect x="46" y="42" width="5" height="16" rx="2" fill="#3b82f6"/>
+          <rect x="34" y="61" width="12" height="9" rx="2.5" fill="#60a5fa"/>
+          <g class="qm-char-arm-l">
+            <rect x="14" y="45" width="10" height="27" rx="5" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/>
+            <circle cx="19" cy="73" r="4.5" fill="#3b82f6"/>
+          </g>
+          <g class="qm-char-arm-r">
+            <rect x="56" y="45" width="10" height="27" rx="5" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/>
+            <circle cx="61" cy="73" r="4.5" fill="#3b82f6"/>
+          </g>
+          <rect x="20" y="11" width="40" height="30" rx="14" fill="#ffffff" stroke="#64748b" stroke-width="1.8"/>
+          <rect x="25" y="17" width="30" height="18" rx="8" fill="#0f172a"/>
+          <circle cx="33" cy="25" r="2.8" fill="#38bdf8"/>
+          <circle cx="47" cy="25" r="2.8" fill="#38bdf8"/>
+          <path d="M35 31 Q40 34 45 31" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>
         </svg>
       `;
     }
 
     if (charId === "connie") {
       return `
-        <svg viewBox="0 0 80 110" width="${w}" height="${h}" aria-label="코니">
-          <ellipse cx="40" cy="102" rx="22" ry="6" fill="rgba(15,23,42,0.18)"/>
-          <ellipse cx="40" cy="99" rx="19" ry="5" fill="#fde047" stroke="#ca8a04" stroke-width="1.8"/>
-          <path d="M24 52 L13 84 Q40 90 67 84 L56 52 Z" fill="#fef08a" stroke="#eab308" stroke-width="1.5"/>
-          <circle cx="20" cy="74" r="1.8" fill="#ffffff"/>
-          <circle cx="60" cy="70" r="1.8" fill="#ffffff"/>
-          <rect x="30" y="78" width="7" height="13" rx="3" fill="#fde68a"/>
-          <rect x="43" y="78" width="7" height="13" rx="3" fill="#fde68a"/>
-          <ellipse cx="33" cy="94" rx="7" ry="4.5" fill="#eab308" stroke="#a16207" stroke-width="1.3"/>
-          <ellipse cx="47" cy="94" rx="7" ry="4.5" fill="#eab308" stroke="#a16207" stroke-width="1.3"/>
-          <path d="M26 55 L16 70" stroke="#fde68a" stroke-width="6" stroke-linecap="round"/>
-          <path d="M54 55 L64 70" stroke="#fde68a" stroke-width="6" stroke-linecap="round"/>
-          <path d="M27 51 L53 51 L59 81 L21 81 Z" fill="#facc15" stroke="#ca8a04" stroke-width="1.8"/>
-          <circle cx="40" cy="59" r="3.5" fill="#fb7185"/>
-          <circle cx="40" cy="31" r="18" fill="#a16207"/>
-          <circle cx="40" cy="34" r="15" fill="#ffedd5" stroke="#d97706" stroke-width="1.4"/>
-          <path d="M25 30 Q40 16 55 30 Q48 22 40 24 Q32 22 25 30 Z" fill="#a16207"/>
-          <polygon points="53,16 55,21 60,21 56,24 58,29 53,26 48,29 50,24 46,21 51,21" fill="#fde047" stroke="#ca8a04" stroke-width="1"/>
-          <circle cx="34" cy="34" r="2.2" fill="#1e293b"/>
-          <circle cx="46" cy="34" r="2.2" fill="#1e293b"/>
-          <path d="M36 40 Q40 43 44 40" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-linecap="round"/>
+        <svg viewBox="0 0 80 128" width="${w}" height="${h}" aria-label="코니">
+          <ellipse cx="40" cy="121" rx="22" ry="5" fill="rgba(15,23,42,0.18)"/>
+          <ellipse cx="40" cy="118" rx="19" ry="4.5" fill="#fde047" stroke="#ca8a04" stroke-width="1.6"/>
+          <path d="M24 44 L13 86 Q40 93 67 86 L56 44 Z" fill="#fef08a" stroke="#eab308" stroke-width="1.4"/>
+          <circle cx="20" cy="72" r="1.8" fill="#ffffff"/>
+          <circle cx="60" cy="68" r="1.8" fill="#ffffff"/>
+          <g class="qm-char-leg-l">
+            <rect x="30" y="80" width="7" height="25" rx="3.5" fill="#fde68a"/>
+            <ellipse cx="33" cy="109" rx="7.5" ry="5" fill="#eab308" stroke="#a16207" stroke-width="1.3"/>
+          </g>
+          <g class="qm-char-leg-r">
+            <rect x="43" y="80" width="7" height="25" rx="3.5" fill="#fde68a"/>
+            <ellipse cx="47" cy="109" rx="7.5" ry="5" fill="#eab308" stroke="#a16207" stroke-width="1.3"/>
+          </g>
+          <path d="M27 43 L53 43 L59 83 L21 83 Z" fill="#facc15" stroke="#ca8a04" stroke-width="1.7"/>
+          <circle cx="40" cy="54" r="3.5" fill="#fb7185"/>
+          <g class="qm-char-arm-l">
+            <path d="M26 47 L15 69" stroke="#fde68a" stroke-width="6.5" stroke-linecap="round"/>
+          </g>
+          <g class="qm-char-arm-r">
+            <path d="M54 47 L65 69" stroke="#fde68a" stroke-width="6.5" stroke-linecap="round"/>
+          </g>
+          <circle cx="40" cy="24" r="16" fill="#a16207"/>
+          <circle cx="40" cy="27" r="13.5" fill="#ffedd5" stroke="#d97706" stroke-width="1.4"/>
+          <path d="M26 24 Q40 12 54 24 Q48 17 40 19 Q32 17 26 24 Z" fill="#a16207"/>
+          <polygon points="53,11 55,16 60,16 56,19 58,24 53,21 48,24 50,19 46,16 51,16" fill="#fde047" stroke="#ca8a04" stroke-width="1"/>
+          <circle cx="35" cy="27" r="2.1" fill="#1e293b"/>
+          <circle cx="45" cy="27" r="2.1" fill="#1e293b"/>
+          <path d="M36 33 Q40 36 44 33" fill="none" stroke="#e11d48" stroke-width="1.7" stroke-linecap="round"/>
         </svg>
       `;
     }
 
     if (charId === "charty") {
       return `
-        <svg viewBox="0 0 80 110" width="${w}" height="${h}" aria-label="차티">
-          <ellipse cx="40" cy="102" rx="22" ry="6" fill="rgba(15,23,42,0.18)"/>
-          <ellipse cx="40" cy="99" rx="19" ry="5" fill="#86efac" stroke="#16a34a" stroke-width="1.8"/>
-          <path d="M23 50 L14 82 L64 82 L55 50 Z" fill="#22c55e" stroke="#15803d" stroke-width="1.6"/>
-          <rect x="29" y="76" width="8" height="14" rx="3" fill="#334155"/>
-          <rect x="43" y="76" width="8" height="14" rx="3" fill="#334155"/>
-          <rect x="26" y="88" width="13" height="8" rx="4" fill="#14532d"/>
-          <rect x="41" y="88" width="13" height="8" rx="4" fill="#14532d"/>
-          <rect x="27" y="51" width="26" height="27" rx="7" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
-          <polygon points="40,51 35,62 45,62" fill="#fef9c3"/>
-          <path d="M27 56 L17 69" stroke="#22c55e" stroke-width="6" stroke-linecap="round"/>
-          <path d="M53 56 L62 64" stroke="#22c55e" stroke-width="6" stroke-linecap="round"/>
-          <line x1="62" y1="64" x2="66" y2="54" stroke="#78350f" stroke-width="3.5" stroke-linecap="round"/>
-          <circle cx="67" cy="46" r="9" fill="#bae6fd" stroke="#475569" stroke-width="2.8"/>
-          <path d="M63 43 Q65 40 69 41" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
-          <circle cx="40" cy="34" r="15" fill="#ffedd5" stroke="#d97706" stroke-width="1.4"/>
-          <path d="M23 26 Q40 12 57 26 Z" fill="#15803d" stroke="#14532d" stroke-width="1.6"/>
-          <ellipse cx="40" cy="26" rx="20" ry="4" fill="#16a34a" stroke="#14532d" stroke-width="1.4"/>
-          <circle cx="34" cy="34" r="2.1" fill="#1e293b"/>
-          <circle cx="46" cy="34" r="2.1" fill="#1e293b"/>
-          <path d="M36 40 Q40 43 44 40" fill="none" stroke="#9a3412" stroke-width="1.8" stroke-linecap="round"/>
+        <svg viewBox="0 0 80 128" width="${w}" height="${h}" aria-label="차티">
+          <ellipse cx="40" cy="121" rx="22" ry="5" fill="rgba(15,23,42,0.18)"/>
+          <ellipse cx="40" cy="118" rx="19" ry="4.5" fill="#86efac" stroke="#16a34a" stroke-width="1.6"/>
+          <path d="M23 43 L14 84 L64 84 L55 43 Z" fill="#22c55e" stroke="#15803d" stroke-width="1.5"/>
+          <g class="qm-char-leg-l">
+            <rect x="29" y="79" width="8" height="26" rx="3.5" fill="#334155"/>
+            <rect x="25" y="103" width="14" height="10" rx="4.5" fill="#14532d"/>
+          </g>
+          <g class="qm-char-leg-r">
+            <rect x="43" y="79" width="8" height="26" rx="3.5" fill="#334155"/>
+            <rect x="41" y="103" width="14" height="10" rx="4.5" fill="#14532d"/>
+          </g>
+          <rect x="27" y="43" width="26" height="38" rx="8" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+          <polygon points="40,43 35,55 45,55" fill="#fef9c3"/>
+          <g class="qm-char-arm-l">
+            <path d="M27 48 L15 69" stroke="#22c55e" stroke-width="6.5" stroke-linecap="round"/>
+          </g>
+          <g class="qm-char-arm-r">
+            <path d="M53 48 L63 62" stroke="#22c55e" stroke-width="6.5" stroke-linecap="round"/>
+            <line x1="63" y1="62" x2="67" y2="51" stroke="#78350f" stroke-width="3.2" stroke-linecap="round"/>
+            <circle cx="68" cy="43" r="8.5" fill="#bae6fd" stroke="#475569" stroke-width="2.5"/>
+            <path d="M64 40 Q66 37 70 38" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+          </g>
+          <circle cx="40" cy="27" r="13.5" fill="#ffedd5" stroke="#d97706" stroke-width="1.4"/>
+          <path d="M24 20 Q40 7 56 20 Z" fill="#15803d" stroke="#14532d" stroke-width="1.5"/>
+          <ellipse cx="40" cy="20" rx="19" ry="3.8" fill="#16a34a" stroke="#14532d" stroke-width="1.3"/>
+          <circle cx="35" cy="27" r="2" fill="#1e293b"/>
+          <circle cx="45" cy="27" r="2" fill="#1e293b"/>
+          <path d="M36 33 Q40 36 44 33" fill="none" stroke="#9a3412" stroke-width="1.7" stroke-linecap="round"/>
         </svg>
       `;
     }
 
     if (charId === "magi") {
       return `
-        <svg viewBox="0 0 80 110" width="${w}" height="${h}" aria-label="매지">
-          <ellipse cx="40" cy="102" rx="22" ry="6" fill="rgba(15,23,42,0.18)"/>
-          <ellipse cx="40" cy="99" rx="19" ry="5" fill="#c4b5fd" stroke="#7c3aed" stroke-width="1.8"/>
-          <rect x="30" y="81" width="7" height="10" rx="2" fill="#4c1d95"/>
-          <rect x="43" y="81" width="7" height="10" rx="2" fill="#4c1d95"/>
-          <ellipse cx="33" cy="94" rx="7" ry="4.5" fill="#5b21b6"/>
-          <ellipse cx="47" cy="94" rx="7" ry="4.5" fill="#5b21b6"/>
-          <path d="M26 51 L54 51 L60 85 L20 85 Z" fill="#7c3aed" stroke="#4c1d95" stroke-width="1.8"/>
-          <rect x="26" y="65" width="28" height="4" fill="#fde047"/>
-          <path d="M26 55 L16 68" stroke="#8b5cf6" stroke-width="6" stroke-linecap="round"/>
-          <path d="M54 55 L65 65" stroke="#8b5cf6" stroke-width="6" stroke-linecap="round"/>
-          <line x1="66" y1="88" x2="66" y2="42" stroke="#92400e" stroke-width="3" stroke-linecap="round"/>
-          <polygon points="66,32 68,38 74,38 69,41 71,47 66,44 61,47 63,41 58,38 64,38" fill="#fde047" stroke="#ca8a04" stroke-width="1.1"/>
-          <circle cx="40" cy="36" r="14" fill="#ffedd5" stroke="#d97706" stroke-width="1.4"/>
-          <circle cx="35" cy="36" r="2.1" fill="#1e293b"/>
-          <circle cx="45" cy="36" r="2.1" fill="#1e293b"/>
-          <path d="M36 42 Q40 44 44 42" fill="none" stroke="#9333ea" stroke-width="1.8" stroke-linecap="round"/>
-          <ellipse cx="40" cy="25" rx="22" ry="4.5" fill="#6d28d9" stroke="#4c1d95" stroke-width="1.5"/>
-          <path d="M24 25 L40 4 L56 25 Z" fill="#7c3aed" stroke="#4c1d95" stroke-width="1.6"/>
-          <circle cx="40" cy="14" r="2.2" fill="#fde047"/>
-          <circle cx="34" cy="20" r="1.6" fill="#fde047"/>
-          <circle cx="46" cy="20" r="1.6" fill="#fde047"/>
+        <svg viewBox="0 0 80 128" width="${w}" height="${h}" aria-label="매지">
+          <ellipse cx="40" cy="121" rx="22" ry="5" fill="rgba(15,23,42,0.18)"/>
+          <ellipse cx="40" cy="118" rx="19" ry="4.5" fill="#c4b5fd" stroke="#7c3aed" stroke-width="1.6"/>
+          <g class="qm-char-leg-l">
+            <rect x="30" y="82" width="7" height="23" rx="3" fill="#4c1d95"/>
+            <ellipse cx="33" cy="109" rx="7.5" ry="5" fill="#5b21b6"/>
+          </g>
+          <g class="qm-char-leg-r">
+            <rect x="43" y="82" width="7" height="23" rx="3" fill="#4c1d95"/>
+            <ellipse cx="47" cy="109" rx="7.5" ry="5" fill="#5b21b6"/>
+          </g>
+          <path d="M26 43 L54 43 L60 88 L20 88 Z" fill="#7c3aed" stroke="#4c1d95" stroke-width="1.7"/>
+          <rect x="25" y="61" width="30" height="4.5" fill="#fde047"/>
+          <g class="qm-char-arm-l">
+            <path d="M26 48 L15 68" stroke="#8b5cf6" stroke-width="6.5" stroke-linecap="round"/>
+          </g>
+          <g class="qm-char-arm-r">
+            <path d="M54 48 L65 62" stroke="#8b5cf6" stroke-width="6.5" stroke-linecap="round"/>
+            <line x1="66" y1="88" x2="66" y2="39" stroke="#92400e" stroke-width="3" stroke-linecap="round"/>
+            <polygon points="66,29 68,35 74,35 69,38 71,44 66,41 61,44 63,38 58,35 64,35" fill="#fde047" stroke="#ca8a04" stroke-width="1.1"/>
+          </g>
+          <circle cx="40" cy="29" r="13" fill="#ffedd5" stroke="#d97706" stroke-width="1.4"/>
+          <circle cx="35.5" cy="29" r="2" fill="#1e293b"/>
+          <circle cx="44.5" cy="29" r="2" fill="#1e293b"/>
+          <path d="M36 35 Q40 37 44 35" fill="none" stroke="#9333ea" stroke-width="1.7" stroke-linecap="round"/>
+          <ellipse cx="40" cy="19" rx="20" ry="4" fill="#6d28d9" stroke="#4c1d95" stroke-width="1.4"/>
+          <path d="M25 19 L40 2 L55 19 Z" fill="#7c3aed" stroke="#4c1d95" stroke-width="1.5"/>
+          <circle cx="40" cy="10" r="2" fill="#fde047"/>
+          <circle cx="35" cy="15" r="1.5" fill="#fde047"/>
+          <circle cx="45" cy="15" r="1.5" fill="#fde047"/>
         </svg>
       `;
     }
 
     return `
-      <svg viewBox="0 0 80 110" width="${w}" height="${h}" aria-label="루나">
-        <ellipse cx="40" cy="102" rx="22" ry="6" fill="rgba(15,23,42,0.18)"/>
-        <ellipse cx="40" cy="99" rx="19" ry="5" fill="#fdba74" stroke="#ea580c" stroke-width="1.8"/>
-        <rect x="19" y="50" width="42" height="26" rx="8" fill="#94a3b8" stroke="#475569" stroke-width="1.5"/>
-        <rect x="28" y="76" width="9" height="14" rx="4" fill="#ea580c"/>
-        <rect x="43" y="76" width="9" height="14" rx="4" fill="#ea580c"/>
-        <rect x="25" y="87" width="14" height="9" rx="4.5" fill="#c2410c" stroke="#7c2d12" stroke-width="1.3"/>
-        <rect x="41" y="87" width="14" height="9" rx="4.5" fill="#c2410c" stroke="#7c2d12" stroke-width="1.3"/>
-        <rect x="25" y="50" width="30" height="29" rx="10" fill="#f97316" stroke="#c2410c" stroke-width="1.7"/>
-        <rect x="33" y="57" width="14" height="10" rx="3" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2"/>
-        <circle cx="37" cy="62" r="2" fill="#22c55e"/>
-        <circle cx="43" cy="62" r="2" fill="#38bdf8"/>
-        <path d="M25 56 L16 70" stroke="#fb923c" stroke-width="7" stroke-linecap="round"/>
-        <path d="M55 56 L66 40" stroke="#fb923c" stroke-width="7" stroke-linecap="round"/>
-        <circle cx="16" cy="71" r="4" fill="#f8fafc" stroke="#64748b" stroke-width="1.2"/>
-        <circle cx="67" cy="39" r="4" fill="#f8fafc" stroke="#64748b" stroke-width="1.2"/>
-        <circle cx="40" cy="31" r="14" fill="#ffedd5"/>
-        <circle cx="35" cy="30" r="2.1" fill="#1e293b"/>
-        <circle cx="45" cy="30" r="2.1" fill="#1e293b"/>
-        <path d="M36 36 Q40 39 44 36" fill="none" stroke="#ea580c" stroke-width="1.8" stroke-linecap="round"/>
-        <circle cx="40" cy="30" r="20" fill="rgba(186,230,253,0.34)" stroke="#f97316" stroke-width="2.4"/>
-        <path d="M26 22 Q30 16 37 15" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+      <svg viewBox="0 0 80 128" width="${w}" height="${h}" aria-label="루나">
+        <ellipse cx="40" cy="121" rx="22" ry="5" fill="rgba(15,23,42,0.18)"/>
+        <ellipse cx="40" cy="118" rx="19" ry="4.5" fill="#fdba74" stroke="#ea580c" stroke-width="1.6"/>
+        <rect x="20" y="43" width="40" height="28" rx="8" fill="#94a3b8" stroke="#475569" stroke-width="1.4"/>
+        <g class="qm-char-leg-l">
+          <rect x="28" y="79" width="9" height="26" rx="4" fill="#ea580c"/>
+          <rect x="24" y="102" width="15" height="11" rx="5" fill="#c2410c" stroke="#7c2d12" stroke-width="1.3"/>
+        </g>
+        <g class="qm-char-leg-r">
+          <rect x="43" y="79" width="9" height="26" rx="4" fill="#ea580c"/>
+          <rect x="41" y="102" width="15" height="11" rx="5" fill="#c2410c" stroke="#7c2d12" stroke-width="1.3"/>
+        </g>
+        <rect x="25" y="42" width="30" height="39" rx="10" fill="#f97316" stroke="#c2410c" stroke-width="1.6"/>
+        <rect x="33" y="51" width="14" height="11" rx="3" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2"/>
+        <circle cx="37" cy="56.5" r="2" fill="#22c55e"/>
+        <circle cx="43" cy="56.5" r="2" fill="#38bdf8"/>
+        <g class="qm-char-arm-l">
+          <path d="M25 48 L15 69" stroke="#fb923c" stroke-width="6.5" stroke-linecap="round"/>
+          <circle cx="15" cy="70" r="4" fill="#f8fafc" stroke="#64748b" stroke-width="1.2"/>
+        </g>
+        <g class="qm-char-arm-r">
+          <path d="M55 48 L66 36" stroke="#fb923c" stroke-width="6.5" stroke-linecap="round"/>
+          <circle cx="67" cy="35" r="4" fill="#f8fafc" stroke="#64748b" stroke-width="1.2"/>
+        </g>
+        <circle cx="40" cy="24" r="13" fill="#ffedd5"/>
+        <circle cx="35.5" cy="24" r="2" fill="#1e293b"/>
+        <circle cx="44.5" cy="24" r="2" fill="#1e293b"/>
+        <path d="M36 30 Q40 33 44 30" fill="none" stroke="#ea580c" stroke-width="1.7" stroke-linecap="round"/>
+        <circle cx="40" cy="24" r="18.5" fill="rgba(186,230,253,0.34)" stroke="#f97316" stroke-width="2.2"/>
+        <path d="M27 16 Q31 11 37 10" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
       </svg>
     `;
   }
@@ -1057,16 +1151,9 @@
     const p = quantMarbleState.players[turnIdx];
     if (!p) return;
     quantMarbleState.busy = true;
-    quantMarbleState.diceVal = rolled;
-    quantMarbleState.spinCount += 1;
-    const baseSpin = quantMarbleState.spinCount * 720;
-    const target = FACE_ROTATIONS[rolled];
-    quantMarbleState.cubeTransform = `rotateX(${baseSpin + target.x}deg) rotateY(${baseSpin + target.y}deg) rotateZ(${
-      quantMarbleState.spinCount * 360
-    }deg)`;
     QuantMarbleSound.playDice3D();
-    renderQuantMarbleUI();
-    await sleep(900);
+    triggerQmDiceThrow(rolled);
+    await sleep(1020);
 
     for (let s = 0; s < rolled; s += 1) {
       p.pos = (p.pos + 1) % TOTAL_TILES;
@@ -1413,19 +1500,12 @@
       return;
     }
 
-    // 1. 3D 입체 주사위 회전
+    // 1. 3D 입체 주사위 던지기 + 바운스 회전
     const rolled = Math.floor(Math.random() * 6) + 1;
-    quantMarbleState.diceVal = rolled;
-    quantMarbleState.spinCount += 1;
-    const baseSpin = quantMarbleState.spinCount * 720;
-    const target = FACE_ROTATIONS[rolled];
-    quantMarbleState.cubeTransform = `rotateX(${baseSpin + target.x}deg) rotateY(${baseSpin + target.y}deg) rotateZ(${
-      quantMarbleState.spinCount * 360
-    }deg)`;
     QuantMarbleSound.playDice3D();
-    quantMarbleState.noticeBanner = `🎲 ${p.name}님이 3D 주사위를 굴리는 중...`;
-    renderQuantMarbleUI();
-    await sleep(920);
+    quantMarbleState.noticeBanner = `🎲 ${p.name}님이 3D 주사위를 던지는 중...`;
+    triggerQmDiceThrow(rolled);
+    await sleep(1020);
 
     addLog(`🎲 ${p.name}: 3D 주사위 결과 [${rolled}] → ${rolled}칸 점프 이동!`);
 
@@ -1466,17 +1546,10 @@
           addLog(`⏸️ ${curP.name}: 거래정지 휴식`);
         } else {
           const rolled = Math.floor(Math.random() * 6) + 1;
-          quantMarbleState.diceVal = rolled;
-          quantMarbleState.spinCount += 1;
-          const baseSpin = quantMarbleState.spinCount * 720;
-          const target = FACE_ROTATIONS[rolled];
-          quantMarbleState.cubeTransform = `rotateX(${baseSpin + target.x}deg) rotateY(${baseSpin + target.y}deg) rotateZ(${
-            quantMarbleState.spinCount * 360
-          }deg)`;
           QuantMarbleSound.playDice3D();
           broadcastQmState("qm_dice_rolled", { rollerId: prof.id, turnIdx: quantMarbleState.turnIndex, rolled });
-          renderQuantMarbleUI();
-          await sleep(920);
+          triggerQmDiceThrow(rolled);
+          await sleep(1020);
 
           addLog(`🎲 ${curP.name}: 3D 주사위 [${rolled}] → ${rolled}칸 점프!`);
           for (let s = 0; s < rolled; s += 1) {
@@ -1597,7 +1670,7 @@
               return `
                 <span class="qm-figure-wrap ${isJump ? "is-jumping" : ""}" title="${p.name}">
                   <span class="qm-figure-flip" style="transform:scaleX(${p.facing});">
-                    ${getCharacterSvg(p.charId, 24)}
+                    <span class="qm-figure-motion">${getCharacterSvg(p.charId, 24)}</span>
                   </span>
                 </span>
               `;
@@ -2000,15 +2073,13 @@
               <div class="qm-center-plaza">
                 <span class="qm-plaza-pill">현재 차례: ${currentTurnP.name}</span>
 
-                <!-- CSS 3D 입체 정육면체 주사위 -->
+                <!-- CSS 3D 입체 던지기 주사위 -->
                 <div class="qm-dice-stage">
-                  <div class="qm-dice-cube" style="transform:${quantMarbleState.cubeTransform};">
-                    <div class="qm-face face-1 dots-1">${renderDots(1)}</div>
-                    <div class="qm-face face-2 dots-2">${renderDots(2)}</div>
-                    <div class="qm-face face-3 dots-3">${renderDots(3)}</div>
-                    <div class="qm-face face-4 dots-4">${renderDots(4)}</div>
-                    <div class="qm-face face-5 dots-5">${renderDots(5)}</div>
-                    <div class="qm-face face-6 dots-6">${renderDots(6)}</div>
+                  <div class="qm-dice-slot" id="qmDiceSlot">
+                    <div class="qm-dice-bounce" id="qmDiceBounce">
+                      ${renderQmDiceCubeHtml(quantMarbleState.diceVal, quantMarbleState.spinCount)}
+                    </div>
+                    <div class="qm-dice-shadow"></div>
                   </div>
                 </div>
 

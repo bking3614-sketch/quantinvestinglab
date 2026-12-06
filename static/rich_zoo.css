@@ -208,23 +208,39 @@
   margin-top: 2px;
 }
 
-.rz-token {
-  width: 21px;
-  height: 21px;
-  border-radius: 50%;
-  background: #ffffff;
-  border: 1.5px solid #94a3b8;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.78rem;
-  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.16);
+@keyframes rzIdleBounce {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-2.5px) scaleY(1.03); }
 }
 
-.rz-token.token-fox { border-color: #f97316; background: #ffedd5; }
-.rz-token.token-bear { border-color: #eab308; background: #fef9c3; }
-.rz-token.token-rabbit { border-color: #ec4899; background: #fce7f3; }
-.rz-token.token-penguin { border-color: #0ea5e9; background: #e0f2fe; }
+.rz-token {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform-origin: bottom center;
+  animation: rzIdleBounce 1.5s ease-in-out infinite;
+  margin: 0 -2px;
+}
+
+.rz-token:nth-child(2) { animation-delay: 0.25s; }
+.rz-token:nth-child(3) { animation-delay: 0.5s; }
+.rz-token:nth-child(4) { animation-delay: 0.75s; }
+.rz-token:nth-child(5) { animation-delay: 1s; }
+
+.rz-token-flip {
+  display: inline-flex;
+  transition: transform 0.16s ease;
+}
+
+.rz-token-motion {
+  display: inline-flex;
+  transform-origin: bottom center;
+}
+
+.rz-token svg {
+  display: block;
+  filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.22));
+}
 
 /* 중앙 5x5 광장 */
 .rz-center-plaza {
@@ -481,22 +497,64 @@
   }
 }
 
-/* === 주사위 굴리기 · 말 통통 이동 · 턴 하이라이트 · 중계 로그 스타일 === */
-@keyframes rzDiceRoll {
-  0% { transform: rotate(-6deg) scale(1); }
-  50% { transform: rotate(6deg) scale(1.08); }
-  100% { transform: rotate(-6deg) scale(1); }
-}
-
+/* === 3D 던지기 주사위 · 4등신 캐릭터 점프 & 팔다리 스윙 · 턴 하이라이트 === */
 @keyframes rzTokenHop {
-  0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-7px) scale(1.18); }
+  0% { transform: translateY(0) scale(1, 0.94); }
+  45% { transform: translateY(-16px) scale(0.96, 1.08); }
+  100% { transform: translateY(0) scale(1.03, 0.95); }
 }
 
 .rz-token.is-hopping {
-  animation: rzTokenHop 0.21s ease-in-out infinite;
-  z-index: 3;
-  box-shadow: 0 4px 10px rgba(245, 158, 11, 0.45);
+  animation: none;
+  z-index: 4;
+}
+
+.rz-token.is-hopping .rz-token-motion {
+  animation: rzTokenHop 0.22s cubic-bezier(0.32, 0.9, 0.45, 1) infinite;
+}
+
+.rz-token.is-hopping .rz-char-arm-l {
+  transform-box: fill-box;
+  transform-origin: 70% 15%;
+  animation: rzArmSwingA 0.22s ease-in-out infinite;
+}
+
+.rz-token.is-hopping .rz-char-arm-r {
+  transform-box: fill-box;
+  transform-origin: 30% 15%;
+  animation: rzArmSwingB 0.22s ease-in-out infinite;
+}
+
+.rz-token.is-hopping .rz-char-leg-l {
+  transform-box: fill-box;
+  transform-origin: 50% 8%;
+  animation: rzLegSwingA 0.22s ease-in-out infinite;
+}
+
+.rz-token.is-hopping .rz-char-leg-r {
+  transform-box: fill-box;
+  transform-origin: 50% 8%;
+  animation: rzLegSwingB 0.22s ease-in-out infinite;
+}
+
+@keyframes rzArmSwingA {
+  0%, 100% { transform: rotate(-28deg); }
+  50% { transform: rotate(28deg); }
+}
+
+@keyframes rzArmSwingB {
+  0%, 100% { transform: rotate(28deg); }
+  50% { transform: rotate(-28deg); }
+}
+
+@keyframes rzLegSwingA {
+  0%, 100% { transform: rotate(24deg); }
+  50% { transform: rotate(-24deg); }
+}
+
+@keyframes rzLegSwingB {
+  0%, 100% { transform: rotate(-24deg); }
+  50% { transform: rotate(24deg); }
 }
 
 .rz-round-pill {
@@ -524,37 +582,139 @@
 .rz-dice-pair {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-radius: 18px;
-  background: #ffffff;
+  justify-content: center;
+  gap: 18px;
+  padding: 10px 18px;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at center, rgba(254, 249, 195, 0.72) 0%, rgba(255, 255, 255, 0.94) 80%);
   border: 2px solid #bfdbfe;
-  box-shadow: 0 6px 14px rgba(59, 130, 246, 0.12);
+  box-shadow: 0 8px 18px rgba(59, 130, 246, 0.14);
+  perspective: 800px;
 }
 
-.rz-dice-pair.is-rolling .rz-die-cube {
-  animation: rzDiceRoll 0.14s ease-in-out infinite;
-}
-
-.rz-die-cube {
-  display: inline-flex;
+.rz-dice-slot {
+  position: relative;
+  width: 58px;
+  height: 70px;
+  display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 52px;
-  border-radius: 12px;
-  background: #fefce8;
-  border: 2px solid #fbbf24;
-  font-size: 1.65rem;
-  line-height: 1;
+  perspective: 800px;
 }
 
-.rz-die-cube span {
-  font-size: 0.68rem;
-  font-weight: 800;
-  color: #92400e;
-  margin-top: 2px;
+.rz-dice-shadow {
+  position: absolute;
+  bottom: 0;
+  width: 48px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.28);
+  filter: blur(2.5px);
+  transform: scale(1);
+}
+
+.rz-dice-bounce {
+  width: 52px;
+  height: 52px;
+  transform-style: preserve-3d;
+}
+
+.rz-dice-bounce.rolling-a {
+  animation: rzDiceBounceA 1s cubic-bezier(0.22, 0.8, 0.35, 1) forwards;
+}
+
+.rz-dice-bounce.rolling-b {
+  animation: rzDiceBounceB 1s cubic-bezier(0.22, 0.8, 0.35, 1) forwards;
+}
+
+.rz-dice-slot.rolling-a .rz-dice-shadow {
+  animation: rzDiceShadowA 1s ease-in-out forwards;
+}
+
+.rz-dice-slot.rolling-b .rz-dice-shadow {
+  animation: rzDiceShadowB 1s ease-in-out forwards;
+}
+
+@keyframes rzDiceBounceA {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  22% { transform: translate3d(-16px, -38px, 32px) scale(1.1); }
+  52% { transform: translate3d(9px, -5px, 8px) scale(0.96); }
+  74% { transform: translate3d(-6px, -18px, 14px) scale(1.04); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes rzDiceBounceB {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  26% { transform: translate3d(18px, -44px, 34px) scale(1.12); }
+  55% { transform: translate3d(-9px, -4px, 6px) scale(0.96); }
+  78% { transform: translate3d(7px, -16px, 12px) scale(1.04); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes rzDiceShadowA {
+  0%, 100% { transform: scale(1); opacity: 0.65; }
+  22% { transform: translateX(-14px) scale(0.55); opacity: 0.25; }
+  52% { transform: translateX(7px) scale(0.95); opacity: 0.6; }
+  74% { transform: translateX(-5px) scale(0.72); opacity: 0.42; }
+}
+
+@keyframes rzDiceShadowB {
+  0%, 100% { transform: scale(1); opacity: 0.65; }
+  26% { transform: translateX(16px) scale(0.52); opacity: 0.25; }
+  55% { transform: translateX(-7px) scale(0.95); opacity: 0.6; }
+  78% { transform: translateX(5px) scale(0.74); opacity: 0.44; }
+}
+
+.rz-dice-cube {
+  width: 52px;
+  height: 52px;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 1s cubic-bezier(0.2, 0.82, 0.25, 1);
+}
+
+.rz-dice-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #ffffff 0%, #fef9c3 100%);
+  border: 2px solid #f59e0b;
+  box-shadow: inset 0 0 8px rgba(245, 158, 11, 0.22);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 7px;
+  place-items: center;
+  backface-visibility: hidden;
+}
+
+.rz-dice-face.face-1 { transform: rotateY(0deg) translateZ(26px); }
+.rz-dice-face.face-2 { transform: rotateY(90deg) translateZ(26px); }
+.rz-dice-face.face-3 { transform: rotateX(90deg) translateZ(26px); }
+.rz-dice-face.face-4 { transform: rotateX(-90deg) translateZ(26px); }
+.rz-dice-face.face-5 { transform: rotateY(-90deg) translateZ(26px); }
+.rz-dice-face.face-6 { transform: rotateY(180deg) translateZ(26px); }
+
+.rz-pip {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1e293b;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.rz-dice-face.face-1 .rz-pip {
+  width: 13px;
+  height: 13px;
+  background: radial-gradient(circle at 35% 35%, #f43f5e, #be123c);
+}
+
+.rz-pick-svg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: rzIdleBounce 1.6s ease-in-out infinite;
 }
 
 .rz-dice-plus {
