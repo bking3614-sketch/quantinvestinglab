@@ -4844,15 +4844,6 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 80
         },
         {
-          "ticker": "CRH",
-          "name": "CRH plc",
-          "sector": "Materials",
-          "avgReturn": 4.43,
-          "upYears": 16,
-          "totalYears": 20,
-          "prob": 80
-        },
-        {
           "ticker": "BKNG",
           "name": "부킹홀딩스 (BKNG)",
           "sector": "여행·플랫폼",
@@ -5021,6 +5012,15 @@ window.SEASONAL_PICKS_DATA = {
           "avgReturn": 4.58,
           "upYears": 9,
           "totalYears": 12,
+          "prob": 75
+        },
+        {
+          "ticker": "CRH",
+          "name": "CRH plc",
+          "sector": "Materials",
+          "avgReturn": 4.43,
+          "upYears": 15,
+          "totalYears": 20,
           "prob": 75
         },
         {
@@ -8153,15 +8153,6 @@ window.SEASONAL_PICKS_DATA = {
           "ticker": "XEL",
           "name": "엑셀에너지 (XEL)",
           "sector": "전력·유틸리티",
-          "avgReturn": 2.94,
-          "upYears": 14,
-          "totalYears": 20,
-          "prob": 70
-        },
-        {
-          "ticker": "TECH",
-          "name": "Bio-Techne",
-          "sector": "Health Care",
           "avgReturn": 2.94,
           "upYears": 14,
           "totalYears": 20,

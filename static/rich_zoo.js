@@ -141,6 +141,44 @@
       return "A'";
     }
 
+    let trackIdx = 0;
+    const TRACK_NAMES = ["숲속 마림바", "도토리 스윙", "달빛 전략", "호황 페스티벌"];
+    const EXTRA_TRACKS = [
+      // Track 1: G Major 스윙
+      {
+        mel: [392, 0, 493.88, 587.33, 659.25, 0, 587.33, 493.88, 440, 523.25, 659.25, 0, 587.33, 493.88, 440, 392,
+              392, 493.88, 587.33, 783.99, 740, 659.25, 587.33, 493.88, 523.25, 587.33, 659.25, 740, 783.99, 0, 783.99, 0],
+        bass: [196, 0, 293.66, 0, 164.81, 0, 246.94, 0, 146.83, 0, 220, 0, 196, 0, 146.83, 0,
+               196, 0, 293.66, 0, 164.81, 0, 261.63, 0, 146.83, 0, 220, 0, 196, 0, 196, 0],
+        wave: "triangle"
+      },
+      // Track 2: A minor 전략 패드
+      {
+        mel: [440, 523.25, 659.25, 0, 587.33, 523.25, 493.88, 0, 392, 493.88, 587.33, 0, 523.25, 493.88, 440, 0,
+              349.23, 440, 523.25, 659.25, 587.33, 523.25, 440, 392, 329.63, 392, 493.88, 587.33, 659.25, 0, 440, 0],
+        bass: [110, 0, 0, 0, 130.81, 0, 0, 0, 98, 0, 0, 0, 110, 0, 0, 0,
+               87.31, 0, 0, 0, 130.81, 0, 0, 0, 82.41, 0, 0, 0, 110, 0, 0, 0],
+        wave: "sine"
+      },
+      // Track 3: D Major 호황 페스티벌
+      {
+        mel: [587.33, 739.99, 880, 0, 987.77, 880, 739.99, 587.33, 659.25, 783.99, 987.77, 0, 880, 739.99, 659.25, 587.33,
+              587.33, 0, 739.99, 880, 1174.66, 0, 987.77, 880, 739.99, 659.25, 587.33, 659.25, 739.99, 880, 1174.66, 0],
+        bass: [146.83, 293.66, 146.83, 293.66, 196, 392, 196, 392, 164.81, 329.63, 164.81, 329.63, 146.83, 293.66, 220, 440,
+               146.83, 293.66, 196, 392, 220, 440, 196, 392, 146.83, 293.66, 220, 440, 146.83, 0, 146.83, 0],
+        wave: "sawtooth"
+      }
+    ];
+
+    function nextTrack() {
+      trackIdx = (trackIdx + 1) % 4;
+      stepIdx = 0;
+    }
+
+    function getTrackLabel() {
+      return `${trackIdx + 1}/4 ${TRACK_NAMES[trackIdx]}`;
+    }
+
     function tickBgm() {
       if (!bgmEnabled) return;
       const pane = document.getElementById("paneRichZoo");
@@ -149,23 +187,33 @@
       const pos = stepIdx % 128;
       const local = pos % 32;
 
-      if (pos < 32) {
-        if (A_MELODY[local]) playMarimba(A_MELODY[local], 0.07);
-        if (A_BASS[local]) playTone(A_BASS[local], 0.26, "triangle", 0.045, 0);
-      } else if (pos < 64) {
-        if (B_MELODY[local]) playMarimba(B_MELODY[local], 0.072);
-        if (B_BASS[local]) playTone(B_BASS[local], 0.16, "sawtooth", 0.024, 0);
-        if (local % 2 === 1) playPercTick();
-      } else if (pos < 96) {
-        if (C_MELODY[local]) playMusicBox(C_MELODY[local]);
-        if (C_BASS[local]) playTone(C_BASS[local], 0.55, "sine", 0.04, 0);
-      } else {
-        if (A_MELODY[local]) {
-          playMarimba(A_MELODY[local], 0.075);
-          playTone(A_MELODY[local] * 1.25, 0.22, "sine", 0.035, 0);
+      if (trackIdx === 0) {
+        if (pos < 32) {
+          if (A_MELODY[local]) playMarimba(A_MELODY[local], 0.07);
+          if (A_BASS[local]) playTone(A_BASS[local], 0.26, "triangle", 0.045, 0);
+        } else if (pos < 64) {
+          if (B_MELODY[local]) playMarimba(B_MELODY[local], 0.072);
+          if (B_BASS[local]) playTone(B_BASS[local], 0.16, "sawtooth", 0.024, 0);
+          if (local % 2 === 1) playPercTick();
+        } else if (pos < 96) {
+          if (C_MELODY[local]) playMusicBox(C_MELODY[local]);
+          if (C_BASS[local]) playTone(C_BASS[local], 0.55, "sine", 0.04, 0);
+        } else {
+          if (A_MELODY[local]) {
+            playMarimba(A_MELODY[local], 0.075);
+            playTone(A_MELODY[local] * 1.25, 0.22, "sine", 0.035, 0);
+          }
+          if (A_BASS[local]) playTone(A_BASS[local], 0.22, "triangle", 0.052, 0);
+          if (local % 2 === 0) playPercTick();
         }
-        if (A_BASS[local]) playTone(A_BASS[local], 0.22, "triangle", 0.052, 0);
-        if (local % 2 === 0) playPercTick();
+      } else {
+        const tr = EXTRA_TRACKS[trackIdx - 1];
+        if (tr.mel[local]) {
+          playMarimba(tr.mel[local], 0.068);
+          if (pos >= 64) playTone(tr.mel[local] * 1.5, 0.16, tr.wave, 0.02, 0);
+        }
+        if (tr.bass[local]) playTone(tr.bass[local], 0.24, "triangle", 0.048, 0);
+        if (trackIdx === 3 && local % 2 === 0) playPercTick();
       }
 
       stepIdx = (stepIdx + 1) % 128;
@@ -555,8 +603,7 @@
           <polygon points="59,19 60,10 51,15" fill="#fed7aa"/>
           <ellipse cx="40" cy="26" rx="16.5" ry="14" fill="#f97316" stroke="#c2410c" stroke-width="1.6"/>
           <path d="M25 28 Q40 41 55 28 Q47 39 40 39 Q33 39 25 28 Z" fill="#fff7ed"/>
-          <circle cx="34" cy="24" r="2.2" fill="#0f172a"/>
-          <circle cx="46" cy="24" r="2.2" fill="#0f172a"/>
+          <ellipse cx="34" cy="24" rx="2.7" ry="3.1" fill="#0f172a"/><circle cx="33" cy="22.8" r="1" fill="#ffffff"/><circle cx="35" cy="25.2" r="0.6" fill="#ffffff"/><ellipse cx="46" cy="24" rx="2.7" ry="3.1" fill="#0f172a"/><circle cx="45" cy="22.8" r="1" fill="#ffffff"/><circle cx="47" cy="25.2" r="0.6" fill="#ffffff"/><ellipse cx="29" cy="28" rx="2.5" ry="1.4" fill="rgba(244,63,94,0.35)"/><ellipse cx="51" cy="28" rx="2.5" ry="1.4" fill="rgba(244,63,94,0.35)"/>
           <polygon points="38,29 42,29 40,32" fill="#0f172a"/>
           <path d="M37 34 Q40 37 43 34" fill="none" stroke="#9a3412" stroke-width="1.6" stroke-linecap="round"/>
         </svg>
@@ -595,8 +642,7 @@
           <circle cx="56" cy="14" r="3.2" fill="#fde68a"/>
           <ellipse cx="40" cy="26" rx="16.5" ry="14" fill="#b45309" stroke="#78350f" stroke-width="1.6"/>
           <ellipse cx="40" cy="31" rx="7.5" ry="5.5" fill="#fef3c7"/>
-          <circle cx="33.5" cy="23.5" r="2.2" fill="#0f172a"/>
-          <circle cx="46.5" cy="23.5" r="2.2" fill="#0f172a"/>
+          <ellipse cx="33.5" cy="23.5" rx="2.7" ry="3.1" fill="#0f172a"/><circle cx="32.6" cy="22.3" r="1" fill="#ffffff"/><ellipse cx="46.5" cy="23.5" rx="2.7" ry="3.1" fill="#0f172a"/><circle cx="45.6" cy="22.3" r="1" fill="#ffffff"/><ellipse cx="28.5" cy="28" rx="2.5" ry="1.4" fill="rgba(244,63,94,0.32)"/><ellipse cx="51.5" cy="28" rx="2.5" ry="1.4" fill="rgba(244,63,94,0.32)"/>
           <ellipse cx="40" cy="29.5" rx="3" ry="2" fill="#451a03"/>
           <path d="M37 33 Q40 36 43 33" fill="none" stroke="#451a03" stroke-width="1.5" stroke-linecap="round"/>
         </svg>
@@ -633,8 +679,7 @@
           <ellipse cx="40" cy="30" rx="15.5" ry="13.5" fill="#ffffff" stroke="#ec4899" stroke-width="1.6"/>
           <circle cx="31" cy="33" r="3" fill="#fbcfe8"/>
           <circle cx="49" cy="33" r="3" fill="#fbcfe8"/>
-          <circle cx="34.5" cy="29" r="2.2" fill="#0f172a"/>
-          <circle cx="45.5" cy="29" r="2.2" fill="#0f172a"/>
+          <ellipse cx="34.5" cy="29" rx="2.7" ry="3.1" fill="#0f172a"/><circle cx="33.6" cy="27.8" r="1" fill="#ffffff"/><ellipse cx="45.5" cy="29" rx="2.7" ry="3.1" fill="#0f172a"/><circle cx="44.6" cy="27.8" r="1" fill="#ffffff"/>
           <ellipse cx="40" cy="33" rx="2.2" ry="1.6" fill="#ec4899"/>
           <path d="M37 36 Q40 39 43 36" fill="none" stroke="#db2777" stroke-width="1.5" stroke-linecap="round"/>
         </svg>
@@ -1076,7 +1121,23 @@
 
   function getTollAmount(tile) {
     const mult = tile.level === 3 ? 1.0 : tile.level === 2 ? 0.6 : 0.3;
-    return Math.max(200, Math.round((tile.cost * mult) / 100) * 100);
+    const fest = tile.festivalMult ? Number(tile.festivalMult) : 1;
+    return Math.max(200, Math.round((tile.cost * mult * fest) / 100) * 100);
+  }
+
+  function rollDiceWithGauge(zone) {
+    // zone: "low" (단기 스윙 2~5), "mid" (균형 추세 6~8), "high" (모멘텀 점프 9~12)
+    if (zone === "low" && Math.random() < 0.75) {
+      return [Math.floor(Math.random() * 3) + 1, Math.floor(Math.random() * 3) + 1];
+    }
+    if (zone === "mid" && Math.random() < 0.75) {
+      const pairs = [[2,4],[3,3],[3,4],[2,5],[4,4],[3,5],[2,6]];
+      return pairs[Math.floor(Math.random() * pairs.length)];
+    }
+    if (zone === "high" && Math.random() < 0.75) {
+      return [Math.floor(Math.random() * 3) + 4, Math.floor(Math.random() * 3) + 4];
+    }
+    return [Math.floor(Math.random() * 6) + 1, Math.floor(Math.random() * 6) + 1];
   }
 
   function getTakeoverCost(tile) {
@@ -1364,8 +1425,16 @@
       addLog(`${player.emoji} ${player.name}: 🏝️ 무인도 도착! 다음 1턴 휴식합니다.`);
       richZooState.noticeBanner = `🏝️ ${player.emoji} ${player.name}님이 무인도에 도착해 다음 턴을 쉬어요.`;
     } else if (tile.sub === "forum") {
-      addLog(`${player.emoji} ${player.name}: 🌐 세계 경제 포럼 도착!`);
-      richZooState.noticeBanner = `🌐 ${player.emoji} ${player.name}님이 세계 경제 포럼에 참석했어요!`;
+      const myOwned = richZooState.tiles.filter((tl) => tl.type === "estate" && tl.ownerId === player.id);
+      if (myOwned.length > 0) {
+        const best = myOwned.sort((a, b) => b.cost - a.cost)[0];
+        best.festivalMult = 2;
+        addLog(`🎪 ${player.emoji} ${player.name}: 세계 경제 포럼! [${best.name}] 상권 호황 페스티벌(통행료 ×2) 개최!`);
+        richZooState.noticeBanner = `🎪 [${best.name}]에 상권 호황 페스티벌(임대수익 ×2배)이 열렸어요!`;
+      } else {
+        addLog(`${player.emoji} ${player.name}: 🌐 세계 경제 포럼 도착!`);
+        richZooState.noticeBanner = `🌐 ${player.emoji} ${player.name}님이 세계 경제 포럼에 참석했어요!`;
+      }
     } else if (tile.sub === "quiz" || tile.type === "chance") {
       const label = tile.sub === "quiz" ? "🧠 경제 퀴즈 광장" : "🔑 황금열쇠 미션";
       if (!player.isAi) {
@@ -1460,8 +1529,7 @@
           richZooState.noticeBanner = `🏝️ ${curP.emoji} ${curP.name}님은 무인도 휴식 중이에요!`;
           addLog(`${curP.emoji} ${curP.name}: 무인도 1턴 휴식`);
         } else {
-          const d1 = Math.floor(Math.random() * 6) + 1;
-          const d2 = Math.floor(Math.random() * 6) + 1;
+          const [d1, d2] = rollDiceWithGauge(richZooState.lastGaugeZone || "mid");
           RichZooSound.playDiceRoll();
           broadcastRzState("rz_dice_rolled", { rollerId: prof.id, turnIdx: richZooState.turnIndex, d1, d2 });
           triggerRzDiceThrow(d1, d2);
@@ -1492,6 +1560,8 @@
               finishByMaxTurns();
             } else {
               richZooState.round += 1;
+          RichZooSound.nextTrack();
+              RichZooSound.nextTrack();
             }
           }
           if (!richZooState.finished) {
@@ -1528,6 +1598,7 @@
           finishByMaxTurns();
         } else {
           richZooState.round += 1;
+          RichZooSound.nextTrack();
           richZooState.turnIndex = 0;
           richZooState.noticeBanner = `🎲 ${richZooState.round}라운드! 내 차례예요. [주사위 굴리기]를 눌러 주세요!`;
         }
@@ -1588,7 +1659,7 @@
               <span class="rz-tile-idx">${t.id + 1}</span>
               ${ownerBadgeHtml || `<span class="rz-tile-icon">${t.icon}</span>`}
             </div>
-            <div class="rz-tile-name">${owner ? `${t.icon} ` : ""}${t.name}</div>
+            <div class="rz-tile-name">${owner ? `${t.icon} ` : ""}${t.name}${t.festivalMult === 2 ? ` <span class="rz-fest-badge">×2호황</span>` : ""}</div>
             <div class="rz-tile-price">${
               owner ? `통행료 ${formatWon(getTollAmount(t))}` : t.price
             }</div>
@@ -1942,7 +2013,7 @@
           <div class="rz-topbar-right" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <span class="rz-round-pill">🚩 ${Math.min(richZooState.round, MAX_TURNS)} / ${MAX_TURNS}턴</span>
             <button type="button" class="rz-sound-btn ${RichZooSound.isBgmOn() ? "is-on" : ""}" id="rzBgmToggleBtn">
-              ${RichZooSound.isBgmOn() ? "🎵 BGM 끄기" : "🎵 BGM 켜기"}
+              ${RichZooSound.isBgmOn() ? `🎵 BGM (${RichZooSound.getTrackLabel()})` : "🎵 BGM 켜기"}
             </button>
             <button type="button" class="rz-sound-btn ${RichZooSound.isSfxOn() ? "is-on" : ""}" id="rzSfxToggleBtn">
               ${RichZooSound.isSfxOn() ? "🔊 효과음 끄기" : "🔇 효과음 켜기"}
@@ -1980,6 +2051,14 @@
                   <div class="rz-dice-sum" id="rzDiceSumPill">= <strong>${diceSum}칸</strong></div>
                 </div>
 
+                <div class="rz-gauge-wrap" title="타이밍에 맞춰 주사위를 굴려 목표 거리를 노려보세요">
+                  <div class="rz-gauge-labels">
+                    <span>단기 스윙(2~5)</span><span>균형 추세(6~8)</span><span>모멘텀 점프(9~12)</span>
+                  </div>
+                  <div class="rz-gauge-track">
+                    <div class="rz-gauge-cursor" id="rzGaugeCursor"></div>
+                  </div>
+                </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
                   <button type="button" class="rz-roll-btn" id="rzRollDiceBtn" ${isMyTurn ? "" : "disabled"}>
                   ${
@@ -2071,7 +2150,18 @@
     }
 
     const rollBtn = document.getElementById("rzRollDiceBtn");
-    if (rollBtn) rollBtn.addEventListener("click", handlePlayerRollDice);
+    if (rollBtn) {
+      rollBtn.addEventListener("click", () => {
+        const cur = document.getElementById("rzGaugeCursor");
+        if (cur && cur.parentElement) {
+          const r = cur.getBoundingClientRect();
+          const pr = cur.parentElement.getBoundingClientRect();
+          const ratio = pr.width > 0 ? (r.left - pr.left) / pr.width : 0.5;
+          richZooState.lastGaugeZone = ratio < 0.34 ? "low" : ratio < 0.67 ? "mid" : "high";
+        }
+        handlePlayerRollDice();
+      });
+    }
 
     const bgmBtn = document.getElementById("rzBgmToggleBtn");
     if (bgmBtn) {

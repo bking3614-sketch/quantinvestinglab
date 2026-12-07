@@ -368,7 +368,7 @@
     { idx: 2, type: "company", companyId: "solarwing" },
     { idx: 3, type: "news", emoji: "📰", name: "우주 뉴스 속보", sub: "80% 예측", bandClass: "special-news" },
     { idx: 4, type: "company", companyId: "botmaker" },
-    { idx: 5, type: "tax", emoji: "💰", name: "퀀트 세금·수수료 정산소", sub: "거래세 정산", bandClass: "special-tax" },
+    { idx: 5, type: "coin_challenge", emoji: "🪙", name: "확률 챌린지", sub: "동전 던지기", bandClass: "special-coin" },
     { idx: 6, type: "asteroid", emoji: "❄️", name: "서킷브레이커 소행성", sub: "2턴 휴식", bandClass: "special-asteroid" },
     { idx: 7, type: "company", companyId: "cosmofood" },
     { idx: 8, type: "quant_lab", emoji: "📊", name: "퀀트 팩터 연구소", sub: "저PER·퀴즈", bandClass: "special-lab" },
@@ -380,7 +380,7 @@
     { idx: 14, type: "company", companyId: "solarwing" },
     { idx: 15, type: "news", emoji: "📰", name: "우주 뉴스 속보", sub: "특종 예측", bandClass: "special-news" },
     { idx: 16, type: "company", companyId: "cosmofood" },
-    { idx: 17, type: "quant_lab", emoji: "📊", name: "퀀트 팩터 연구소", sub: "팩터 보너스", bandClass: "special-lab" },
+    { idx: 17, type: "festival", emoji: "🎪", name: "퀀트 축제", sub: "배당·상승 ×2", bandClass: "special-festival" },
     { idx: 18, type: "warp", emoji: "🌀", name: "퀀트 워프 게이트", sub: "원하는 기업", bandClass: "special-warp" },
     { idx: 19, type: "company", companyId: "starchip" },
     { idx: 20, type: "company", companyId: "galaxy" },
@@ -886,6 +886,15 @@
         }
       },
 
+      trackIdx: 0,
+      trackNames: ["우주 네온", "성운 스윙", "오로라 벨", "코스믹 랠리"],
+      nextTrack() {
+        this.trackIdx = (this.trackIdx + 1) % 4;
+        currentStep = 0;
+      },
+      getTrackLabel() {
+        return `${this.trackIdx + 1}/4 ${this.trackNames[this.trackIdx]}`;
+      },
       _schedulerTick() {
         if (!this.isRunning || !ctx || !this.bgmEnabled) return;
         if (typeof document !== "undefined" && !document.getElementById(ROOT_ID)) {
@@ -893,7 +902,15 @@
           return;
         }
         while (nextStepTime < ctx.currentTime + 0.22) {
-          this._scheduleStep(currentStep, nextStepTime);
+          const shiftedStep = (currentStep + this.trackIdx * 32) % TOTAL_STEPS;
+          this._scheduleStep(shiftedStep, nextStepTime);
+          if (this.trackIdx === 1 && currentStep % 4 === 2) {
+            this._playBellPluck(nextStepTime, 523.25, 0.14, 0.04, false);
+          } else if (this.trackIdx === 2 && currentStep % 8 === 0) {
+            this._playBellPluck(nextStepTime, 659.25, 0.36, 0.045, true);
+          } else if (this.trackIdx === 3 && currentStep % 2 === 0) {
+            this._playNoiseDrum(nextStepTime, "hihat");
+          }
           nextStepTime += STEP_SEC;
           currentStep = (currentStep + 1) % TOTAL_STEPS;
         }
@@ -975,8 +992,28 @@
         if (kind === "circuitBreaker") {
           this._sfxTone(0, 760, 180, 0.38, "sawtooth", 0.14);
           this._sfxTone(0.18, 420, 130, 0.36, "triangle", 0.14);
+          return;
+        }
+        if (kind === "coinFlip") {
+          this._sfxTone(0, 1180, 1860, 0.11, "sine", 0.16);
+          this._sfxTone(0.08, 1480, 2240, 0.13, "triangle", 0.12);
+          return;
+        }
+        if (kind === "shieldComplete") {
+          [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => {
+            this._sfxTone(i * 0.065, f, f * 1.01, i === 5 ? 0.42 : 0.16, "triangle", 0.18);
+          });
+          return;
+        }
+        if (kind === "festivalBoost") {
+          this._sfxTone(0, 440, 880, 0.18, "sawtooth", 0.1);
+          this._sfxTone(0.09, 659.25, 1318.5, 0.22, "triangle", 0.14);
+          this._sfxTone(0.18, 1046.5, 1567.98, 0.3, "sine", 0.16);
         }
       },
+      playCoinFlip() { this.playSfx("coinFlip"); },
+      playShieldComplete() { this.playSfx("shieldComplete"); },
+      playFestivalBoost() { this.playSfx("festivalBoost"); },
     };
 
     return audio;
@@ -1022,6 +1059,8 @@
     prevPrices: {},
     priceHistory: [],
     restructuredFlags: {},
+    festivalCompanyId: null,
+    shieldBannerText: "",
     pendingForecast: null,
     lastNewsOutcomeText: "",
     triggeredRoundQuizzes: {},
@@ -1193,6 +1232,11 @@
       // 어워드 집계용 지표
       totalDividends: 0,
       diversifyTurns: 0,
+      shieldActive: false,
+      shieldAchieved: false,
+      minCashRatio: 1.0,
+      coinStats: { attempts: 0, stops: 0, fails: 0, totalWon: 0 },
+      safetyBelt: 0,
       quizCorrectCount: 0,
       quizAttemptedCount: 0,
       holdings: {
@@ -1249,7 +1293,11 @@
     const comp = COMPANIES[companyId];
     if (!comp) return;
     const cur = state.prices[companyId] || INITIAL_STOCK_PRICE;
-    let next = Math.max(MIN_PRICE, Math.round((cur * (1 + pct)) / 10) * 10);
+    let effectivePct = pct;
+    if (effectivePct > 0 && state.festivalCompanyId === companyId) {
+      effectivePct = effectivePct * 2;
+    }
+    let next = Math.max(MIN_PRICE, Math.round((cur * (1 + effectivePct)) / 10) * 10);
     state.prices[companyId] = next;
 
     // 2:1 액면분할 규칙 (2,500코인 이상)
@@ -1264,6 +1312,9 @@
         }
       });
       QuantStarsAudio.playSfx("buyStock");
+    const _totW = Math.max(1, getTotalWealth(player));
+    player.minCashRatio = Math.min(typeof player.minCashRatio === "number" ? player.minCashRatio : 1, player.cash / _totW);
+    syncDiversityShield(player, state.players.indexOf(player));
       addLog(`✂️ [2:1 액면분할!] ${comp.emoji} ${comp.name} 주가가 2,500C를 돌파해 주식을 2배로 쪼개고 주가가 ${formatCoins(splitPrice)}C가 되었습니다!`);
     } else if (next <= WARN_THRESHOLD && !state.restructuredFlags[companyId]) {
       // 구조조정 경고 (200코인 이하)
@@ -1288,7 +1339,15 @@
     const comp = COMPANIES[fc.companyId];
     const isHit = Math.random() < 0.8; // 80% 적중, 20% 반전(루머)
     const actualDir = isHit ? fc.direction : -fc.direction;
-    const deltaPct = actualDir * fc.expectedPct;
+    let deltaPct = actualDir * fc.expectedPct;
+    if (deltaPct < 0) {
+      const protectedP = state.players.find((p) => p.safetyBelt > 0 && (p.holdings[fc.companyId] || 0) > 0);
+      if (protectedP) {
+        protectedP.safetyBelt -= 1;
+        deltaPct = 0;
+        addLog(`🛡️ ${protectedP.name}의 [퀀트 안전벨트] 발동! ${comp.name} 악재 하락을 1회 방어했습니다!`);
+      }
+    }
 
     adjustPrice(fc.companyId, deltaPct);
 
@@ -1823,6 +1882,11 @@
         restTurns: 0,
         totalDividends: 0,
         diversifyTurns: 0,
+      shieldActive: false,
+      shieldAchieved: false,
+      minCashRatio: 1.0,
+      coinStats: { attempts: 0, stops: 0, fails: 0, totalWon: 0 },
+      safetyBelt: 0,
         quizCorrectCount: 0,
         quizAttemptedCount: 0,
         holdings: {
@@ -1939,7 +2003,7 @@
           ${renderTwoLineTitleHtml("")}
           <div class="qs-topbar-actions">
             <button type="button" class="qs-btn-sm" id="qsLobbyBgmBtn">
-              ${QuantStarsAudio.bgmEnabled ? "🎵 우주 BGM ON" : "🔇 우주 BGM OFF"}
+              ${QuantStarsAudio.bgmEnabled ? `🎵 BGM (${QuantStarsAudio.getTrackLabel()})` : "🔇 우주 BGM OFF"}
             </button>
             <button type="button" class="qs-btn-sm" id="qsLobbySfxBtn">
               ${QuantStarsAudio.sfxEnabled ? "🔊 효과음 ON" : "🔇 효과음 OFF"}
@@ -2408,15 +2472,20 @@
       const name = isCompany ? comp.name : t.name;
       const bandClass = isCompany ? comp.bandClass : t.bandClass;
       const isWarn = isCompany && state.restructuredFlags[comp.id];
+      const isFestTile = isCompany && state.festivalCompanyId === comp.id;
+      const isOneAwayTile = isCompany && human && getDiversifiedCount(human) === 2 && !(human.holdings[comp.id] > 0);
       const bottomLine = isCompany
-        ? `<span class="qs-tile-price">${formatCoins(state.prices[comp.id])}C${isWarn ? " 🚨" : ""}</span>`
+        ? `<span class="qs-tile-price">${formatCoins(state.prices[comp.id])}C${isWarn ? " 🚨" : ""}${isOneAwayTile ? ' <span class="qs-shield-warn">🎯 방패 완성 후보</span>' : ""}</span>`
         : `<span class="qs-tile-sub">${t.sub}</span>`;
       const focusCls = activeP && activeP.pos === t.idx ? "is-current-focus" : "";
       const warnCls = isWarn ? "is-restructured" : "";
       const warpCls = state.warpPending && isHumanTurn && isCompany ? "warp-selectable" : "";
+      const oneAwayCls = isOneAwayTile ? "is-one-away" : "";
+      const festCls = isFestTile ? "is-festival" : "";
 
       return `
-        <div class="qs-tile ${focusCls} ${warnCls} ${warpCls}" data-tile-idx="${t.idx}" style="grid-row:${gp.row};grid-column:${gp.col};">
+        <div class="qs-tile ${t.bandClass || ""} ${focusCls} ${warnCls} ${warpCls} ${oneAwayCls} ${festCls}" data-tile-idx="${t.idx}" style="grid-row:${gp.row};grid-column:${gp.col};">
+          ${isFestTile ? '<span class="qs-tile-fest-corner" title="배당·상승률 2배 축제!">🔥x2 ⬆</span>' : ""}
           <div class="qs-tile-band ${bandClass}"></div>
           <span class="qs-tile-num">${t.idx}</span>
           <div class="qs-tile-emoji">${emoji}</div>
@@ -2458,7 +2527,7 @@
             </div>
             <div class="qs-player-wealth">
               <div class="qs-player-total">${formatCoins(total)}C</div>
-              <div class="qs-player-cash">현금 ${formatCoins(p.cash)}C</div>
+              <div class="qs-player-cash">현금 ${formatCoins(p.cash)}C${p.cash < 1000 ? ` <span class="qs-cash-low-warn">⚠️ 예비 현금 부족 (올인 주의!)</span>` : ""}</div>
             </div>
           </div>
         `;
@@ -2512,7 +2581,7 @@
             <span class="qs-pill-badge">🪐 라운드 ${Math.min(state.currentTurn, state.maxTurns)} / ${state.maxTurns}</span>
             <span class="qs-pill-badge">🎯 차례: ${activeP ? escapeHtml(activeP.name) : "-"}</span>
             <button type="button" class="qs-btn-sm" id="qsToggleBgmBtn">
-              ${QuantStarsAudio.bgmEnabled ? "🎵 우주 BGM ON" : "🔇 우주 BGM OFF"}
+              ${QuantStarsAudio.bgmEnabled ? `🎵 BGM (${QuantStarsAudio.getTrackLabel()})` : "🔇 우주 BGM OFF"}
             </button>
             <button type="button" class="qs-btn-sm" id="qsToggleSfxBtn">
               ${QuantStarsAudio.sfxEnabled ? "🔊 효과음 ON" : "🔇 효과음 OFF"}
@@ -2530,7 +2599,7 @@
               <div class="qs-center-plaza">
                 <div class="qs-plaza-status">
                   <span>${statusLabel}</span>
-                  <span style="color:#fde047;">내 분산 ${human ? getDiversifiedCount(human) : 0}/6</span>
+                  <span style="color:#fde047;">내 분산 ${human ? getDiversifiedCount(human) : 0}/6${human && getDiversifiedCount(human) === 2 ? ` <em class="qs-div-warn">🛡️ 분산 방패 1섹터 남음!</em>` : ""}${human && human.safetyBelt > 0 ? ` <em class="qs-belt-pill">🛡️벨트×${human.safetyBelt}</em>` : ""}</span>
                 </div>
 
                 ${forecastBanner}
@@ -2551,6 +2620,14 @@
                     </div>
                   </div>
                   <div class="qs-dice-result-line" id="qsDiceResultText">${escapeHtml(state.diceText)}</div>
+                  <div class="qs-gauge-wrap" title="타이밍에 맞춰 주사위를 굴려 목표 칸을 노려보세요">
+                    <div class="qs-gauge-labels">
+                      <span>단기 스윙(2~5)</span><span>균형 추세(6~8)</span><span>모멘텀 점프(9~12)</span>
+                    </div>
+                    <div class="qs-gauge-track">
+                      <div class="qs-gauge-cursor" id="qsGaugeCursor"></div>
+                    </div>
+                  </div>
                   <button type="button" class="qs-roll-btn" id="qsRollDiceBtn" ${canRoll ? "" : "disabled"}>
                     ${isHumanTurn ? "🎲 3D 주사위 굴리기" : `⏳ ${activeP ? escapeHtml(activeP.shortName) : "상대"} 차례`}
                   </button>
@@ -2578,6 +2655,7 @@
           </aside>
         </div>
 
+        ${state.shieldBannerText ? `<div class="qs-shield-celebrate-overlay">${state.shieldBannerText}</div>` : ""}
         ${renderModalHtml()}
       </div>
     `;
@@ -2739,6 +2817,93 @@
       `;
     }
 
+    if (m.type === "coin_challenge") {
+      const prizes = [300, 600, 1200];
+      const nextPrize = prizes[m.step] || 1200;
+      const isDone = m.status === "failed" || m.status === "won" || m.step >= 3;
+      return `
+        <div class="qs-modal-backdrop">
+          <div class="qs-modal-card">
+            <span class="qs-quiz-tag">🪙 확률 챌린지 · 우주 동전 던지기 (단계 ${Math.min(m.step + 1, 3)}/3)</span>
+            <h3 class="qs-modal-title">앞면(성공 50%) vs 뒷면(실패 50%) 도전!</h3>
+            <div class="qs-order-box" style="text-align:center;">
+              <div class="qs-coin-3d-wrap">
+                <div class="qs-coin-3d ${m.lastFlip === "win" ? "flip-win" : m.lastFlip === "fail" ? "flip-fail" : ""}">
+                  <div class="qs-coin-face front">🚀<span>로켓 (성공)</span></div>
+                  <div class="qs-coin-face back">☄️<span>운석 (실패)</span></div>
+                </div>
+              </div>
+              <div style="font-size:1rem;font-weight:800;color:#fde047;">현재 누적 상금: ${formatCoins(m.prize)} 코인</div>
+              <div style="font-size:0.78rem;color:#cbd5e1;margin-top:4px;">
+                ${m.status === "failed"
+                  ? "아쉽지만 뒷면이 나와 이번 미니게임 상금이 0코인이 되었습니다!"
+                  : m.step >= 3
+                    ? "🎉 3단계 연속 대성공! 1,200코인을 모두 획득했습니다!"
+                    : `다음 단계 성공 시 총 <strong>+${formatCoins(nextPrize)}코인</strong>! (실패 시 0원)`}
+              </div>
+            </div>
+            <div class="qs-modal-actions" style="justify-content:center;">
+              ${!isDone
+                ? `<button type="button" class="qs-btn-sm primary" id="qsCoinFlipBtn">🪙 동전 던지기 (50%)</button>
+                   ${m.prize > 0 ? `<button type="button" class="qs-btn-sm" id="qsCoinStopBtn">✋ 멈추고 ${formatCoins(m.prize)}C 받기</button>` : `<button type="button" class="qs-btn-sm" id="qsModalCloseBtn">도전 포기</button>`}`
+                : `<button type="button" class="qs-btn-sm primary" id="qsCoinDoneBtn">확인</button>`}
+            </div>
+            <p style="margin:8px 0 0;font-size:0.74rem;color:#93c5fd;line-height:1.45;">
+              💡 수학 팁: 동전을 3번 연속 맞힐 확률은 1/2 × 1/2 × 1/2 = 1/8 (12.5%)예요! 욕심과 멈춤의 기대값을 계산해 보세요.
+            </p>
+          </div>
+        </div>
+      `;
+    }
+
+    if (m.type === "festival") {
+      const ownedIds = Object.keys(human.holdings).filter((cid) => (human.holdings[cid] || 0) > 0);
+      return `
+        <div class="qs-modal-backdrop">
+          <div class="qs-modal-card">
+            <span class="qs-quiz-tag">🎪 퀀트 축제 · 배당·상승률 2배 증폭</span>
+            <h3 class="qs-modal-title">🔥 ×2 부스트를 적용할 보유 기업을 고르세요!</h3>
+            <p class="qs-modal-desc">선택한 기업은 주가 상승폭과 출발지 배당금이 2배로 적용됩니다.</p>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+              ${ownedIds.map((cid) => {
+                const c = COMPANIES[cid];
+                return `<button type="button" class="qs-quiz-btn" data-qs-fest-cid="${cid}">${c.emoji} ${c.name} (${human.holdings[cid]}주 보유 · 현재가 ${formatCoins(state.prices[cid])}C)</button>`;
+              }).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (m.type === "swap") {
+      const ownedIds = Object.keys(human.holdings).filter((cid) => (human.holdings[cid] || 0) > 0);
+      const otherIds = Object.keys(COMPANIES).filter((cid) => !ownedIds.includes(cid) || ownedIds.length > 1);
+      const sellCid = m.sellCid || ownedIds[0];
+      return `
+        <div class="qs-modal-backdrop">
+          <div class="qs-modal-card">
+            <span class="qs-quiz-tag">🔄 전략 찬스 카드 · 포트폴리오 스왑</span>
+            <h3 class="qs-modal-title">내 주식 1주를 다른 기업 1주로 즉시 교체하세요!</h3>
+            <p class="qs-modal-desc">현재 시세 차액만 정산해 원하는 기업으로 리밸런싱할 수 있습니다.</p>
+            <div style="font-size:0.78rem;color:#93c5fd;margin-bottom:6px;">
+              내어줄 주식: <strong>${COMPANIES[sellCid].emoji} ${COMPANIES[sellCid].name}</strong> (${formatCoins(state.prices[sellCid])}C)
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              ${otherIds.filter((cid) => cid !== sellCid).map((cid) => {
+                const c = COMPANIES[cid];
+                const diff = state.prices[cid] - state.prices[sellCid];
+                const diffLabel = diff > 0 ? `-${formatCoins(diff)}C 추가` : diff < 0 ? `+${formatCoins(-diff)}C 환급` : "차액 0C";
+                return `<button type="button" class="qs-quiz-btn" data-qs-swap-sell="${sellCid}" data-qs-swap-buy="${cid}">${c.emoji} ${c.name} (${formatCoins(state.prices[cid])}C · ${diffLabel})</button>`;
+              }).join("")}
+            </div>
+            <div class="qs-modal-actions" style="margin-top:10px;">
+              <button type="button" class="qs-btn-sm" id="qsModalCloseBtn">교체 안 함 (패스)</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     if (m.type === "info") {
       return `
         <div class="qs-modal-backdrop">
@@ -2885,6 +3050,18 @@
                   <span>수학·사회 미션 정답률</span>
                   <strong>${human.quizCorrectCount}/${human.quizAttemptedCount} (${quizAccPct}%)</strong>
                 </div>
+                <div class="qs-inquiry-stat">
+                  <span>3섹터 분산 방패 달성 여부</span>
+                  <strong>${(human.shieldAchieved || human.shieldActive || humanDivCnt >= 3) ? "🛡️ 달성 완료!" : "미달성 (2섹터 이하)"}</strong>
+                </div>
+                <div class="qs-inquiry-stat">
+                  <span>최소 현금 유동성 유지율</span>
+                  <strong>최저 ${Math.round((typeof human.minCashRatio === "number" ? human.minCashRatio : 1) * 100)}% 유지</strong>
+                </div>
+                <div class="qs-inquiry-stat">
+                  <span>확률 챌린지(동전 던지기) 기록</span>
+                  <strong>${human.coinStats && human.coinStats.attempts > 0 ? `${human.coinStats.attempts}회 도전 (${human.coinStats.stops}회 멈춤 · +${formatCoins(human.coinStats.totalWon)}C)` : "미도전"}</strong>
+                </div>
               </div>
               <label for="qsReflectionInput" style="display:block;font-size:0.75rem;font-weight:700;color:#bae6fd;margin-bottom:4px;">✍️ 한 줄 투자 성찰 메모 (수정 가능):</label>
               <textarea id="qsReflectionInput" class="qs-inquiry-memo">${escapeHtml(defaultMemo)}</textarea>
@@ -2909,7 +3086,18 @@
 
   function bindGameEvents(root) {
     const rollBtn = root.querySelector("#qsRollDiceBtn");
-    if (rollBtn) rollBtn.addEventListener("click", handleHumanRoll);
+    if (rollBtn) {
+      rollBtn.addEventListener("click", () => {
+        const cur = root.querySelector("#qsGaugeCursor");
+        if (cur && cur.parentElement) {
+          const r = cur.getBoundingClientRect();
+          const pr = cur.parentElement.getBoundingClientRect();
+          const ratio = pr.width > 0 ? (r.left - pr.left) / pr.width : 0.5;
+          state.lastGaugeZone = ratio < 0.34 ? "low" : ratio < 0.67 ? "mid" : "high";
+        }
+        handleHumanRoll();
+      });
+    }
 
     const bgmBtn = root.querySelector("#qsToggleBgmBtn");
     if (bgmBtn) {
@@ -2982,6 +3170,109 @@
         });
       });
     }
+
+    const coinFlipBtn = root.querySelector("#qsCoinFlipBtn");
+    if (coinFlipBtn) {
+      coinFlipBtn.addEventListener("click", () => {
+        if (!state.modal || state.modal.type !== "coin_challenge") return;
+        QuantStarsAudio.playCoinFlip();
+        const prizes = [300, 600, 1200];
+        const win = Math.random() < 0.5;
+        if (win) {
+          state.modal.prize = prizes[state.modal.step] || 1200;
+          state.modal.step += 1;
+          state.modal.lastFlip = "win";
+          QuantStarsAudio.playSfx("quizCorrect");
+          if (state.modal.step >= 3) {
+            state.modal.status = "won";
+          }
+        } else {
+          state.modal.prize = 0;
+          state.modal.status = "failed";
+          state.modal.lastFlip = "fail";
+          QuantStarsAudio.playSfx("circuitBreaker");
+        }
+        renderGame();
+      });
+    }
+
+    const coinStopBtn = root.querySelector("#qsCoinStopBtn");
+    if (coinStopBtn) {
+      coinStopBtn.addEventListener("click", () => {
+        const p = getLocalHumanPlayer() || state.players[state.activePlayerIdx];
+        const amt = (state.modal && state.modal.prize) || 0;
+        if (p) {
+          p.coinStats = p.coinStats || { attempts: 0, stops: 0, fails: 0, totalWon: 0 };
+          p.coinStats.attempts += 1;
+          p.coinStats.stops += 1;
+          p.coinStats.totalWon += amt;
+        }
+        if (p && amt > 0) {
+          p.cash += amt;
+          QuantStarsAudio.playSfx("buyStock");
+          addLog(`🪙 ${p.name}: 확률 챌린지 멈춤 선택! +${formatCoins(amt)}C 안전 획득!`);
+        }
+        state.modal = null;
+        finishOrExtraRollTurn();
+      });
+    }
+
+    const coinDoneBtn = root.querySelector("#qsCoinDoneBtn");
+    if (coinDoneBtn) {
+      coinDoneBtn.addEventListener("click", () => {
+        const p = getLocalHumanPlayer() || state.players[state.activePlayerIdx];
+        const amt = (state.modal && state.modal.prize) || 0;
+        if (p) {
+          p.coinStats = p.coinStats || { attempts: 0, stops: 0, fails: 0, totalWon: 0 };
+          p.coinStats.attempts += 1;
+          if (amt > 0) p.coinStats.totalWon += amt;
+          else p.coinStats.fails += 1;
+        }
+        if (p && amt > 0) {
+          p.cash += amt;
+          addLog(`🪙 ${p.name}: 확률 챌린지 3단계 완주! +${formatCoins(amt)}C 대성공!`);
+        } else if (p) {
+          addLog(`🪙 ${p.name}: 확률 챌린지 실패 (상금 0C)`);
+        }
+        state.modal = null;
+        finishOrExtraRollTurn();
+      });
+    }
+
+    root.querySelectorAll("[data-qs-fest-cid]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cid = btn.getAttribute("data-qs-fest-cid");
+        const p = getLocalHumanPlayer() || state.players[state.activePlayerIdx];
+        if (cid && COMPANIES[cid]) {
+          state.festivalCompanyId = cid;
+          QuantStarsAudio.playFestivalBoost();
+          addLog(`🎪 ${p ? p.name : ""}: [${COMPANIES[cid].name}]에 퀀트 축제(🔥×2배) 부스트를 꽂았습니다!`);
+        }
+        state.modal = null;
+        finishOrExtraRollTurn();
+      });
+    });
+
+    root.querySelectorAll("[data-qs-swap-buy]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sellCid = btn.getAttribute("data-qs-swap-sell");
+        const buyCid = btn.getAttribute("data-qs-swap-buy");
+        const p = getLocalHumanPlayer() || state.players[state.activePlayerIdx];
+        if (p && sellCid && buyCid && (p.holdings[sellCid] || 0) >= 1) {
+          const diff = state.prices[buyCid] - state.prices[sellCid];
+          if (p.cash >= diff) {
+            p.holdings[sellCid] -= 1;
+            p.holdings[buyCid] = (p.holdings[buyCid] || 0) + 1;
+            p.cash -= diff;
+            QuantStarsAudio.playSfx("buyStock");
+            syncDiversityShield(p, state.players.indexOf(p));
+            addLog(`🔄 ${p.name}: 포트폴리오 스왑! [${COMPANIES[sellCid].name}] 1주 → [${COMPANIES[buyCid].name}] 1주 교체!`);
+          }
+        }
+        state.modal = null;
+        finishOrExtraRollTurn();
+      });
+    });
 
     const closeBtn = root.querySelector("#qsModalCloseBtn");
     if (closeBtn) {
@@ -3132,6 +3423,28 @@
   }
 
   // ── 매수 / 매도 로직 ────────────────────────────────────────────────────
+  function syncDiversityShield(player, pIdx) {
+    if (!player) return;
+    const cnt = getDiversifiedCount(player);
+    if (!player.shieldActive && cnt >= 3) {
+      player.shieldActive = true;
+      player.shieldAchieved = true;
+      QuantStarsAudio.playShieldComplete();
+      if (typeof pIdx === "number" && pIdx >= 0) triggerCelebration(pIdx);
+      state.shieldBannerText = `✨ ${player.shortName}님 퀀트 분산 방패 완성! 출발지 통과 보너스 +500코인 활성화 ✨`;
+      addLog(`🛡️ ${player.name}: 3개 섹터 분산투자 달성! [퀀트 분산 방패] 활성화!`);
+      setTimeout(() => {
+        if (state.shieldBannerText) {
+          state.shieldBannerText = "";
+          renderGame();
+        }
+      }, 2800);
+    } else if (player.shieldActive && cnt < 3) {
+      player.shieldActive = false;
+      addLog(`⚠️ ${player.name}: 보유 업종이 3개 미만으로 줄어 [퀀트 분산 방패]가 해제되었습니다.`);
+    }
+  }
+
   function executeBuy(player, companyId, qty) {
     const comp = COMPANIES[companyId];
     if (!comp || qty <= 0) return false;
@@ -3166,8 +3479,19 @@
 
   // ── 3D 주사위 2개 굴리기 & 스텝 이동 ────────────────────────────────────
   function rollTwo3DDice(callback) {
-    const d1 = Math.floor(Math.random() * 6) + 1;
-    const d2 = Math.floor(Math.random() * 6) + 1;
+    let d1 = Math.floor(Math.random() * 6) + 1;
+    let d2 = Math.floor(Math.random() * 6) + 1;
+    if (state.lastGaugeZone === "low" && Math.random() < 0.75) {
+      d1 = Math.floor(Math.random() * 3) + 1;
+      d2 = Math.floor(Math.random() * 3) + 1;
+    } else if (state.lastGaugeZone === "mid" && Math.random() < 0.75) {
+      const pairs = [[2,4],[3,3],[3,4],[2,5],[4,4],[3,5],[2,6]];
+      const pk = pairs[Math.floor(Math.random() * pairs.length)];
+      d1 = pk[0]; d2 = pk[1];
+    } else if (state.lastGaugeZone === "high" && Math.random() < 0.75) {
+      d1 = Math.floor(Math.random() * 3) + 4;
+      d2 = Math.floor(Math.random() * 3) + 4;
+    }
     state.dice1 = d1;
     state.dice2 = d2;
     state.diceSpinCount += 1;
@@ -3220,7 +3544,8 @@
     Object.keys(player.holdings).forEach((cid) => {
       const qty = player.holdings[cid] || 0;
       if (qty > 0) {
-        divTotal += qty * COMPANIES[cid].dividend;
+        const festMult = state.festivalCompanyId === cid ? 2 : 1;
+        divTotal += qty * COMPANIES[cid].dividend * festMult;
       }
     });
     if (player.perkType === "div_boost") {
@@ -3391,7 +3716,92 @@
       return;
     }
 
+    if (tile.type === "coin_challenge") {
+      if (isController) {
+        state.modal = { type: "coin_challenge", step: 0, prize: 0, status: "ready", lastFlip: null };
+        state.isBusy = false;
+        renderGame();
+      } else if (state.playMode !== "group") {
+        if (Math.random() < 0.5) {
+          player.cash += 300;
+          addLog(`🪙 ${player.name}: 확률 챌린지 1단계 성공 (+300C)!`);
+        } else {
+          addLog(`🪙 ${player.name}: 확률 챌린지 도전 실패 (0C)`);
+        }
+        setTimeout(() => finishOrExtraRollTurn(), 480);
+      }
+      return;
+    }
+
+    if (tile.type === "festival") {
+      const ownedIds = Object.keys(player.holdings).filter((cid) => (player.holdings[cid] || 0) > 0);
+      if (ownedIds.length === 0) {
+        player.cash += 200;
+        addLog(`🎪 ${player.name}: 퀀트 축제 참가 응원금 +200C!`);
+        if (isController) {
+          state.modal = { type: "info", title: "🎪 퀀트 축제 도착!", desc: "보유 주식이 아직 없어 축제 응원금 <strong>+200코인</strong>을 받았습니다!" };
+          state.isBusy = false;
+          renderGame();
+        } else if (state.playMode !== "group") {
+          setTimeout(() => finishOrExtraRollTurn(), 480);
+        }
+      } else if (isController) {
+        state.modal = { type: "festival" };
+        state.isBusy = false;
+        renderGame();
+      } else if (state.playMode !== "group") {
+        state.festivalCompanyId = ownedIds[0];
+        addLog(`🎪 ${player.name}: [${COMPANIES[ownedIds[0]].name}]에 퀀트 축제(배당·상승 ×2) 마크 설치!`);
+        setTimeout(() => finishOrExtraRollTurn(), 480);
+      }
+      return;
+    }
+
     if (tile.type === "news") {
+      if (Math.random() < 0.45) {
+        const ownedIds = Object.keys(player.holdings).filter((cid) => (player.holdings[cid] || 0) > 0);
+        const cardRoll = Math.random();
+        if (cardRoll < 0.34 && ownedIds.length > 0) {
+          if (isController) {
+            state.modal = { type: "swap", sellCid: ownedIds[0] };
+            state.isBusy = false;
+            renderGame();
+            return;
+          }
+        } else if (cardRoll < 0.68) {
+          player.safetyBelt = (player.safetyBelt || 0) + 1;
+          addLog(`🛡️ ${player.name}: 전략 카드 [퀀트 안전벨트(방어권)] 획득!`);
+          if (isController) {
+            state.modal = {
+              type: "info",
+              title: "🛡️ 전략 찬스: 퀀트 안전벨트 획득!",
+              desc: "다음번 악재 뉴스 하락이나 서킷브레이커 소행성 충격을 <strong>1회 자동 방어</strong>하는 안전벨트를 얻었습니다!",
+            };
+            state.isBusy = false;
+            renderGame();
+            return;
+          }
+        } else {
+          const totalW = Math.max(1, getTotalWealth(player));
+          const cashRatio = player.cash / totalW;
+          const gotBonus = cashRatio >= 0.2;
+          if (gotBonus) player.cash += 400;
+          addLog(`💰 ${player.name}: [현금 유동성 체크] 현금 비중 ${Math.round(cashRatio * 100)}% → ${gotBonus ? "+400C 지급!" : "20% 미만 미지급"}`);
+          if (isController) {
+            state.modal = {
+              type: "info",
+              title: "💰 전략 찬스: 현금 유동성 보너스!",
+              desc: gotBonus
+                ? `현재 총자산 중 현금 비중이 <strong>${Math.round(cashRatio * 100)}%</strong>(20% 이상)로 올인을 잘 피해 <strong>+400코인</strong> 보너스를 받았습니다!`
+                : `현재 현금 비중이 <strong>${Math.round(cashRatio * 100)}%</strong>로 20% 미만이에요. 항상 비상 현금을 남겨 두는 습관을 길러요!`,
+            };
+            state.isBusy = false;
+            renderGame();
+            return;
+          }
+        }
+      }
+
       resolvePendingForecast();
       const outcomeMsg = state.lastNewsOutcomeText;
       state.pendingForecast = pickNextForecast();
@@ -3435,6 +3845,18 @@
     }
 
     if (tile.type === "asteroid") {
+      if (player.safetyBelt > 0) {
+        player.safetyBelt -= 1;
+        addLog(`🛡️ ${player.name}: [퀀트 안전벨트] 발동! 서킷브레이커 소행성 휴식을 방어했습니다!`);
+        if (isController) {
+          state.modal = { type: "info", title: "🛡️ 퀀트 안전벨트 발동!", desc: "보유한 안전벨트로 서킷브레이커 소행성 2턴 휴식을 무사히 방어했습니다!" };
+          state.isBusy = false;
+          renderGame();
+        } else if (state.playMode !== "group") {
+          setTimeout(() => finishOrExtraRollTurn(), 480);
+        }
+        return;
+      }
       player.restTurns = 2;
       player._pendingBonusRoll = false;
       QuantStarsAudio.playSfx("circuitBreaker");
@@ -3634,6 +4056,7 @@
       state.prevPrices = { ...state.prices };
       resolvePendingForecast();
       state.currentTurn += 1;
+      QuantStarsAudio.nextTrack();
       recordRoundPriceSnapshot(state.currentTurn);
       state.pendingForecast = pickNextForecast();
       addLog(`🪐 [${state.currentTurn}라운드] 새 뉴스: ${state.pendingForecast.headline}`);

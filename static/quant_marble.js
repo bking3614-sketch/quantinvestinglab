@@ -118,8 +118,7 @@
           </g>
           <rect x="20" y="11" width="40" height="30" rx="14" fill="#ffffff" stroke="#64748b" stroke-width="1.8"/>
           <rect x="25" y="17" width="30" height="18" rx="8" fill="#0f172a"/>
-          <circle cx="33" cy="25" r="2.8" fill="#38bdf8"/>
-          <circle cx="47" cy="25" r="2.8" fill="#38bdf8"/>
+          <ellipse cx="33" cy="25" rx="3.2" ry="3.6" fill="#38bdf8"/><circle cx="32" cy="23.5" r="1.2" fill="#ffffff"/><ellipse cx="47" cy="25" rx="3.2" ry="3.6" fill="#38bdf8"/><circle cx="46" cy="23.5" r="1.2" fill="#ffffff"/><path d="M27 19 L39 19" stroke="rgba(255,255,255,0.35)" stroke-width="1.6" stroke-linecap="round"/>
           <path d="M35 31 Q40 34 45 31" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>
         </svg>
       `;
@@ -153,8 +152,7 @@
           <circle cx="40" cy="27" r="13.5" fill="#ffedd5" stroke="#d97706" stroke-width="1.4"/>
           <path d="M26 24 Q40 12 54 24 Q48 17 40 19 Q32 17 26 24 Z" fill="#a16207"/>
           <polygon points="53,11 55,16 60,16 56,19 58,24 53,21 48,24 50,19 46,16 51,16" fill="#fde047" stroke="#ca8a04" stroke-width="1"/>
-          <circle cx="35" cy="27" r="2.1" fill="#1e293b"/>
-          <circle cx="45" cy="27" r="2.1" fill="#1e293b"/>
+          <ellipse cx="35" cy="27" rx="2.6" ry="3" fill="#1e293b"/><circle cx="34.1" cy="25.8" r="1" fill="#ffffff"/><ellipse cx="45" cy="27" rx="2.6" ry="3" fill="#1e293b"/><circle cx="44.1" cy="25.8" r="1" fill="#ffffff"/><ellipse cx="30" cy="31" rx="2.3" ry="1.3" fill="rgba(244,63,94,0.32)"/><ellipse cx="50" cy="31" rx="2.3" ry="1.3" fill="rgba(244,63,94,0.32)"/>
           <path d="M36 33 Q40 36 44 33" fill="none" stroke="#e11d48" stroke-width="1.7" stroke-linecap="round"/>
         </svg>
       `;
@@ -188,8 +186,7 @@
           <circle cx="40" cy="27" r="13.5" fill="#ffedd5" stroke="#d97706" stroke-width="1.4"/>
           <path d="M24 20 Q40 7 56 20 Z" fill="#15803d" stroke="#14532d" stroke-width="1.5"/>
           <ellipse cx="40" cy="20" rx="19" ry="3.8" fill="#16a34a" stroke="#14532d" stroke-width="1.3"/>
-          <circle cx="35" cy="27" r="2" fill="#1e293b"/>
-          <circle cx="45" cy="27" r="2" fill="#1e293b"/>
+          <ellipse cx="35" cy="27" rx="2.5" ry="2.9" fill="#1e293b"/><circle cx="34.2" cy="25.9" r="0.95" fill="#ffffff"/><ellipse cx="45" cy="27" rx="2.5" ry="2.9" fill="#1e293b"/><circle cx="44.2" cy="25.9" r="0.95" fill="#ffffff"/>
           <path d="M36 33 Q40 36 44 33" fill="none" stroke="#9a3412" stroke-width="1.7" stroke-linecap="round"/>
         </svg>
       `;
@@ -219,8 +216,7 @@
             <polygon points="66,29 68,35 74,35 69,38 71,44 66,41 61,44 63,38 58,35 64,35" fill="#fde047" stroke="#ca8a04" stroke-width="1.1"/>
           </g>
           <circle cx="40" cy="29" r="13" fill="#ffedd5" stroke="#d97706" stroke-width="1.4"/>
-          <circle cx="35.5" cy="29" r="2" fill="#1e293b"/>
-          <circle cx="44.5" cy="29" r="2" fill="#1e293b"/>
+          <ellipse cx="35.5" cy="29" rx="2.5" ry="2.9" fill="#1e293b"/><circle cx="34.7" cy="27.9" r="0.95" fill="#ffffff"/><ellipse cx="44.5" cy="29" rx="2.5" ry="2.9" fill="#1e293b"/><circle cx="43.7" cy="27.9" r="0.95" fill="#ffffff"/><ellipse cx="31" cy="33" rx="2.2" ry="1.2" fill="rgba(244,63,94,0.28)"/><ellipse cx="49" cy="33" rx="2.2" ry="1.2" fill="rgba(244,63,94,0.28)"/>
           <path d="M36 35 Q40 37 44 35" fill="none" stroke="#9333ea" stroke-width="1.7" stroke-linecap="round"/>
           <ellipse cx="40" cy="19" rx="20" ry="4" fill="#6d28d9" stroke="#4c1d95" stroke-width="1.4"/>
           <path d="M25 19 L40 2 L55 19 Z" fill="#7c3aed" stroke="#4c1d95" stroke-width="1.5"/>
@@ -257,8 +253,7 @@
           <circle cx="67" cy="35" r="4" fill="#f8fafc" stroke="#64748b" stroke-width="1.2"/>
         </g>
         <circle cx="40" cy="24" r="13" fill="#ffedd5"/>
-        <circle cx="35.5" cy="24" r="2" fill="#1e293b"/>
-        <circle cx="44.5" cy="24" r="2" fill="#1e293b"/>
+        <ellipse cx="35.5" cy="24" rx="2.5" ry="2.9" fill="#1e293b"/><circle cx="34.7" cy="22.9" r="0.95" fill="#ffffff"/><ellipse cx="44.5" cy="24" rx="2.5" ry="2.9" fill="#1e293b"/><circle cx="43.7" cy="22.9" r="0.95" fill="#ffffff"/>
         <path d="M36 30 Q40 33 44 30" fill="none" stroke="#ea580c" stroke-width="1.7" stroke-linecap="round"/>
         <circle cx="40" cy="24" r="18.5" fill="rgba(186,230,253,0.34)" stroke="#f97316" stroke-width="2.2"/>
         <path d="M27 16 Q31 11 37 10" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
@@ -408,6 +403,38 @@
       srcNode.start();
     }
 
+    let trackIdx = 0;
+    const TRACK_NAMES = ["미래도시", "사이버스윙", "퀀트벨", "밸류업랠리"];
+    const EXTRA_TRACKS = [
+      {
+        mel: [349.23, 0, 440, 523.25, 698.46, 0, 587.33, 523.25, 440, 466.16, 587.33, 0, 523.25, 440, 392, 349.23,
+              349.23, 440, 523.25, 698.46, 783.99, 698.46, 587.33, 523.25, 466.16, 523.25, 587.33, 659.25, 698.46, 0, 698.46, 0],
+        bass: [174.61, 0, 261.63, 0, 146.83, 0, 220, 0, 116.54, 0, 196, 0, 130.81, 0, 174.61, 0,
+               174.61, 0, 261.63, 0, 146.83, 0, 220, 0, 116.54, 0, 130.81, 0, 174.61, 0, 174.61, 0]
+      },
+      {
+        mel: [587.33, 659.25, 698.46, 0, 880, 783.99, 698.46, 0, 523.25, 587.33, 659.25, 0, 587.33, 523.25, 440, 0,
+              466.16, 587.33, 698.46, 0, 880, 783.99, 659.25, 0, 587.33, 523.25, 440, 523.25, 587.33, 0, 659.25, 0],
+        bass: [146.83, 0, 0, 0, 116.54, 0, 0, 0, 130.81, 0, 0, 0, 110, 0, 0, 0,
+               116.54, 0, 0, 0, 130.81, 0, 0, 0, 146.83, 0, 0, 0, 110, 0, 146.83, 0]
+      },
+      {
+        mel: [523.25, 659.25, 783.99, 1046.5, 987.77, 880, 783.99, 659.25, 587.33, 659.25, 783.99, 880, 783.99, 0, 659.25, 0,
+              523.25, 659.25, 783.99, 1046.5, 1174.66, 1046.5, 987.77, 880, 783.99, 880, 987.77, 1046.5, 1046.5, 0, 1046.5, 0],
+        bass: [130.81, 261.63, 130.81, 261.63, 164.81, 329.63, 164.81, 329.63, 146.83, 293.66, 196, 392, 130.81, 261.63, 196, 392,
+               130.81, 261.63, 174.61, 349.23, 196, 392, 164.81, 329.63, 146.83, 293.66, 196, 392, 130.81, 0, 130.81, 0]
+      }
+    ];
+
+    function nextTrack() {
+      trackIdx = (trackIdx + 1) % 4;
+      stepIdx = 0;
+    }
+
+    function getTrackLabel() {
+      return `${trackIdx + 1}/4 ${TRACK_NAMES[trackIdx]}`;
+    }
+
     function tickBgm() {
       if (!bgmEnabled) return;
       const pane = document.getElementById("paneQuantMarble");
@@ -416,33 +443,39 @@
       const pos = stepIdx % 128;
       const local = pos % 32;
 
-      if (pos < 32) {
-        // A 파트: G Major 플럭 신스 + 베이스
-        if (A_MEL[local]) playPluck(A_MEL[local], 0.2, 0.06);
-        if (A_BASS[local]) playTone(A_BASS[local], 0.19, "triangle", 0.055, 0);
-      } else if (pos < 64) {
-        // B 파트: 아르페지오 신스 + 빠른 리듬
-        if (B_MEL[local]) playPluck(B_MEL[local], 0.18, 0.062);
-        if (B_ARP[local]) playTone(B_ARP[local], 0.14, "square", 0.022, 0);
-        if (local % 2 === 1) playHiHat();
-      } else if (pos < 96) {
-        // C 파트: Em -> C 몽환적 패드 + 벨
-        if (C_MEL[local]) {
-          playTone(C_MEL[local], 0.42, "sine", 0.065, 0);
-          playTone(C_MEL[local] * 2, 0.22, "sine", 0.018, 0);
-        }
-        if (C_PAD[local]) {
-          playTone(C_PAD[local], 0.72, "triangle", 0.045, 0);
-          playTone(C_PAD[local] * 1.5, 0.72, "sine", 0.028, 0);
+      if (trackIdx === 0) {
+        if (pos < 32) {
+          if (A_MEL[local]) playPluck(A_MEL[local], 0.2, 0.06);
+          if (A_BASS[local]) playTone(A_BASS[local], 0.19, "triangle", 0.055, 0);
+        } else if (pos < 64) {
+          if (B_MEL[local]) playPluck(B_MEL[local], 0.18, 0.062);
+          if (B_ARP[local]) playTone(B_ARP[local], 0.14, "square", 0.022, 0);
+          if (local % 2 === 1) playHiHat();
+        } else if (pos < 96) {
+          if (C_MEL[local]) {
+            playTone(C_MEL[local], 0.42, "sine", 0.065, 0);
+            playTone(C_MEL[local] * 2, 0.22, "sine", 0.018, 0);
+          }
+          if (C_PAD[local]) {
+            playTone(C_PAD[local], 0.72, "triangle", 0.045, 0);
+            playTone(C_PAD[local] * 1.5, 0.72, "sine", 0.028, 0);
+          }
+        } else {
+          if (A_MEL[local]) {
+            playPluck(A_MEL[local], 0.2, 0.062);
+            playTone(A_MEL[local] * 2, 0.18, "sine", 0.026, 0);
+          }
+          if (A_BASS[local]) playTone(A_BASS[local], 0.19, "triangle", 0.06, 0);
+          playHiHat();
         }
       } else {
-        // A' 파트: A 멜로디 + 한 옥타브 위 화음 신스 + 하이햇
-        if (A_MEL[local]) {
-          playPluck(A_MEL[local], 0.2, 0.062);
-          playTone(A_MEL[local] * 2, 0.18, "sine", 0.026, 0);
+        const tr = EXTRA_TRACKS[trackIdx - 1];
+        if (tr.mel[local]) {
+          playPluck(tr.mel[local], 0.2, 0.062);
+          if (pos >= 64) playTone(tr.mel[local] * 2, 0.16, "sine", 0.022, 0);
         }
-        if (A_BASS[local]) playTone(A_BASS[local], 0.19, "triangle", 0.06, 0);
-        playHiHat();
+        if (tr.bass[local]) playTone(tr.bass[local], 0.2, "triangle", 0.052, 0);
+        if (trackIdx === 3 || (trackIdx === 1 && local % 2 === 1)) playHiHat();
       }
 
       stepIdx = (stepIdx + 1) % 128;
@@ -526,6 +559,8 @@
       stopBgm,
       toggleSfx,
       isBgmOn: () => bgmEnabled,
+      nextTrack,
+      getTrackLabel,
       isSfxOn: () => sfxEnabled,
       playDice3D,
       playJumpHop,
@@ -860,7 +895,25 @@
     const major = getMajorShareholder(tile.id);
     if (!major) return 0;
     const mult = hasSectorMonopoly(major.owner, tile.sector) ? 2 : 1;
-    return Math.max(100, Math.round((tile.price * 0.3 * mult) / 100) * 100);
+    const irMult = tile.irBoostMult ? Number(tile.irBoostMult) : 1;
+    return Math.max(100, Math.round((tile.price * 0.3 * mult * irMult) / 100) * 100);
+  }
+
+  function isOneAwayFromSectorMonopoly(tile) {
+    if (!tile || tile.type !== "sector" || !tile.sector || !SECTOR_GROUPS[tile.sector]) return false;
+    const grp = SECTOR_GROUPS[tile.sector].tileIds;
+    return quantMarbleState.players.some((p) => {
+      if (Number((p.stocks && p.stocks[tile.id]) || 0) > 0) return false;
+      const ownedInSector = grp.filter((tid) => Number((p.stocks && p.stocks[tid]) || 0) > 0).length;
+      return ownedInSector === grp.length - 1;
+    });
+  }
+
+  function rollQmDieWithGauge(zone) {
+    if (zone === "low" && Math.random() < 0.78) return Math.floor(Math.random() * 2) + 1;
+    if (zone === "mid" && Math.random() < 0.78) return Math.floor(Math.random() * 2) + 3;
+    if (zone === "high" && Math.random() < 0.78) return Math.floor(Math.random() * 2) + 5;
+    return Math.floor(Math.random() * 6) + 1;
   }
 
   function checkAndTriggerSectorMonopoly(player, sectorKey) {
@@ -1440,6 +1493,14 @@
       quantMarbleState.noticeBanner = `⏸️ ${player.name}: 거래정지(무인도)에 도착해 다음 1턴 쉬어갑니다!`;
       addLog(`⏸️ ${player.name}: 거래정지(무인도) 도착 → 다음 1턴 휴식`);
     } else if (tile.sub === "forum") {
+      const ownedIds = Object.keys(player.stocks || {}).filter((tid) => Number(player.stocks[tid] || 0) > 0).map(Number);
+      if (ownedIds.length > 0) {
+        const pickId = ownedIds.sort((a, b) => (quantMarbleState.tiles[b]?.price || 0) - (quantMarbleState.tiles[a]?.price || 0))[0];
+        if (quantMarbleState.tiles[pickId]) {
+          quantMarbleState.tiles[pickId].irBoostMult = 2;
+          addLog(`📣 ${player.name}: 글로벌 증시 포럼 IR 데이! [${quantMarbleState.tiles[pickId].name}] 밸류업 ×2배 적용!`);
+        }
+      }
       quantMarbleState.noticeBanner = `🌐 ${player.name}: 글로벌 증시 포럼(세계여행) 도착! 원하는 칸으로 날아갑니다!`;
       addLog(`🌐 ${player.name}: 글로벌 증시 포럼 도착! 세계여행 찬스 발동!`);
       if (!player.isAi) {
@@ -1501,7 +1562,7 @@
     }
 
     // 1. 3D 입체 주사위 던지기 + 바운스 회전
-    const rolled = Math.floor(Math.random() * 6) + 1;
+    const rolled = p.isAi ? (Math.floor(Math.random() * 6) + 1) : rollQmDieWithGauge(quantMarbleState.lastGaugeZone || "mid");
     QuantMarbleSound.playDice3D();
     quantMarbleState.noticeBanner = `🎲 ${p.name}님이 3D 주사위를 던지는 중...`;
     triggerQmDiceThrow(rolled);
@@ -1545,7 +1606,7 @@
           quantMarbleState.noticeBanner = `⏸️ ${curP.name}님은 거래정지(무인도)에서 1턴 휴식 중이에요!`;
           addLog(`⏸️ ${curP.name}: 거래정지 휴식`);
         } else {
-          const rolled = Math.floor(Math.random() * 6) + 1;
+          const rolled = rollQmDieWithGauge(quantMarbleState.lastGaugeZone || "mid");
           QuantMarbleSound.playDice3D();
           broadcastQmState("qm_dice_rolled", { rollerId: prof.id, turnIdx: quantMarbleState.turnIndex, rolled });
           triggerQmDiceThrow(rolled);
@@ -1576,6 +1637,8 @@
               finishQmByTurns();
             } else {
               quantMarbleState.round += 1;
+        QuantMarbleSound.nextTrack();
+            QuantMarbleSound.nextTrack();
             }
           }
           if (!quantMarbleState.finished) {
@@ -1612,6 +1675,7 @@
           finishQmByTurns();
         } else {
           quantMarbleState.round += 1;
+        QuantMarbleSound.nextTrack();
           quantMarbleState.turnIndex = 0;
           if (quantMarbleState.round % 3 === 0) {
             quantMarbleState.noticeBanner = `🧠 ${quantMarbleState.round}라운드 특별 퀀트 퀴즈! 정답 시 1,000원 또는 하락 방어권 지급!`;
@@ -1655,6 +1719,8 @@
       const major = t.type === "sector" ? getMajorShareholder(t.id) : null;
       const majorThemeCls = major ? `major-${major.owner.theme}` : "";
       const isMono = major && hasSectorMonopoly(major.owner, t.sector);
+      const isOneAway = !isMono && isOneAwayFromSectorMonopoly(t);
+      const isIrBoost = t.irBoostMult === 2;
       const colorBandHtml = t.sector
         ? `<div class="qm-color-band band-${t.sector}">${t.sectorLabel}${isMono ? " ★2x" : ""}</div>`
         : "";
@@ -1685,7 +1751,7 @@
             <span class="qm-tile-idx">${t.id + 1}</span>
             <span class="qm-tile-icon">${t.icon}</span>
           </div>
-          <div class="qm-tile-name">${t.name}</div>
+          <div class="qm-tile-name">${t.name}${isIrBoost ? ` <span class="qm-ir-badge">📣×2밸류업</span>` : ""}${isOneAway ? ` <span class="qm-warn-badge">🔥독점1주전</span>` : ""}</div>
           <div class="qm-tile-sub">${priceOrSub}</div>
           ${majorBadgeHtml}
           ${figuresHtml}
@@ -2054,7 +2120,7 @@
           <div class="qm-topbar-right" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <span class="qm-plaza-pill">🚩 ${Math.min(quantMarbleState.round, MAX_TURNS)} / ${MAX_TURNS}턴</span>
             <button type="button" class="qm-sound-btn ${QuantMarbleSound.isBgmOn() ? "is-on" : ""}" id="qmBgmBtn">
-              ${QuantMarbleSound.isBgmOn() ? "🎵 BGM 끄기" : "🎵 BGM 켜기"}
+              ${QuantMarbleSound.isBgmOn() ? `🎵 BGM (${QuantMarbleSound.getTrackLabel()})` : "🎵 BGM 켜기"}
             </button>
             <button type="button" class="qm-sound-btn ${QuantMarbleSound.isSfxOn() ? "is-on" : ""}" id="qmSfxBtn">
               ${QuantMarbleSound.isSfxOn() ? "🔊 효과음 끄기" : "🔇 효과음 켜기"}
@@ -2083,6 +2149,14 @@
                   </div>
                 </div>
 
+                <div class="qm-gauge-wrap" title="타이밍에 맞춰 주사위를 굴려 목표 칸 수를 노려보세요">
+                  <div class="qm-gauge-labels">
+                    <span>단기 매매(1~2)</span><span>균형 추세(3~4)</span><span>장기 모멘텀(5~6)</span>
+                  </div>
+                  <div class="qm-gauge-track">
+                    <div class="qm-gauge-cursor" id="qmGaugeCursor"></div>
+                  </div>
+                </div>
                 <button type="button" class="qm-roll-btn" id="qmRollDiceBtn" ${isMyTurn ? "" : "disabled"}>
                   ${isMyTurn ? "🎲 주사위 굴리기" : `⏳ ${currentTurnP.name} 이동 중...`}
                 </button>
@@ -2125,7 +2199,18 @@
     }
 
     const rollBtn = document.getElementById("qmRollDiceBtn");
-    if (rollBtn) rollBtn.addEventListener("click", handleRoll3DDice);
+    if (rollBtn) {
+      rollBtn.addEventListener("click", () => {
+        const cur = document.getElementById("qmGaugeCursor");
+        if (cur && cur.parentElement) {
+          const r = cur.getBoundingClientRect();
+          const pr = cur.parentElement.getBoundingClientRect();
+          const ratio = pr.width > 0 ? (r.left - pr.left) / pr.width : 0.5;
+          quantMarbleState.lastGaugeZone = ratio < 0.34 ? "low" : ratio < 0.67 ? "mid" : "high";
+        }
+        handleRoll3DDice();
+      });
+    }
 
     const qmBgmBtn = document.getElementById("qmBgmBtn");
     if (qmBgmBtn) {

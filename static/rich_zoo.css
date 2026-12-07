@@ -1647,3 +1647,59 @@
     gap: 1px;
   }
 }
+
+
+/* === 주사위 3단 파워 게이지 & 상권 호황 배수 배지 === */
+@keyframes rzGaugeSweep {
+  0%, 100% { left: 4%; }
+  50% { left: 90%; }
+}
+
+.rz-gauge-wrap {
+  width: 100%;
+  max-width: 290px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rz-gauge-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: #475569;
+}
+
+.rz-gauge-track {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8 0%, #34d399 50%, #f59e0b 100%);
+  border: 1.5px solid #cbd5e1;
+  overflow: hidden;
+}
+
+.rz-gauge-cursor {
+  position: absolute;
+  top: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #0f172a;
+  box-shadow: 0 0 6px rgba(15, 23, 42, 0.5);
+  animation: rzGaugeSweep 1.35s ease-in-out infinite;
+}
+
+.rz-fest-badge {
+  display: inline-block;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: #fef08a;
+  border: 1px solid #eab308;
+  color: #854d0e;
+  font-size: 0.56rem;
+  font-weight: 900;
+}
