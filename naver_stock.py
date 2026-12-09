@@ -18,7 +18,7 @@ def get_company_overview_and_financials(ticker: str) -> dict:
     기업 개요, 연간/분기 재무제표(컨센서스 포함), 현재 PER/PBR을 한 번의 요청으로 수집
     """
     url = f"https://finance.naver.com/item/main.naver?code={ticker}"
-    res = requests.get(url, headers=HEADERS, timeout=10)
+    res = requests.get(url, headers=HEADERS, timeout=4.5)
     res.encoding = "euc-kr"
     html_text = res.text
     soup = BeautifulSoup(html_text, "lxml")
@@ -71,7 +71,7 @@ def get_investor_trends(ticker: str, rows: int = 20) -> list:
     투자자별 매매동향 (일별 종가, 기관/외국인 순매매량, 외국인 보유율) 수집
     """
     url = f"https://finance.naver.com/item/frgn.naver?code={ticker}"
-    res = requests.get(url, headers=HEADERS, timeout=10)
+    res = requests.get(url, headers=HEADERS, timeout=4.5)
     res.encoding = "euc-kr"
 
     try:
@@ -106,7 +106,7 @@ def get_daily_ohlcv(ticker: str, start_date: str = "20240101", end_date: str = "
         f"https://api.finance.naver.com/siseJson.naver?"
         f"symbol={ticker}&requestType=1&startTime={start_date}&endTime={end_date}&timeframe=day"
     )
-    res = requests.get(url, headers=HEADERS, timeout=10)
+    res = requests.get(url, headers=HEADERS, timeout=4.5)
     raw_data = ast.literal_eval(res.text.strip())
 
     if not raw_data or len(raw_data) < 2:
@@ -197,7 +197,7 @@ def search_naver_autocomplete(query: str, limit: int = 10) -> list[dict]:
     # 1) ac.stock.naver.com
     try:
         url = f"https://ac.stock.naver.com/ac?q={quote(q)}&target=stock"
-        res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=4)
+        res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=2.5)
         if res.status_code == 200:
             data = res.json()
             for it in (data.get("items") or []):
@@ -216,7 +216,7 @@ def search_naver_autocomplete(query: str, limit: int = 10) -> list[dict]:
     # 2) m.stock.naver.com searchListJson.nhn 폴백
     try:
         url2 = f"https://m.stock.naver.com/api/json/search/searchListJson.nhn?keyword={quote(q)}"
-        res2 = requests.get(url2, headers={"User-Agent": "Mozilla/5.0"}, timeout=4)
+        res2 = requests.get(url2, headers={"User-Agent": "Mozilla/5.0"}, timeout=2.5)
         if res2.status_code == 200:
             d2 = res2.json()
             for it in ((d2.get("result") or {}).get("d") or []):
@@ -272,18 +272,13 @@ def resolve_korean_stock_info(query: str) -> dict | None:
             partial_row = row
 
     chosen = exact_row or partial_row
-    # 네이버 자동완성으로 KOSPI/KOSDAQ 구분 보강 (또는 로컬 미발견 시 검색)
-    ac_list = search_naver_autocomplete(chosen["name"] if chosen else q, limit=5)
     if chosen:
         code = str(chosen["ticker"]).zfill(6)
         name = str(chosen["name"]).strip()
         mkt = str(chosen.get("market") or "KRX").upper()
-        for ac in ac_list:
-            if ac["ticker"] == code and ac["market"] in ("KOSPI", "KOSDAQ"):
-                mkt = ac["market"]
-                break
         suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
         return {"ticker": code, "name": name, "market": mkt, "yf_ticker": f"{code}{suffix}"}
+    ac_list = search_naver_autocomplete(q, limit=5)
 
     if ac_list:
         ac_exact = next((a for a in ac_list if a["name"].replace(" ", "").upper() == q_norm or a["ticker"] == q_norm), ac_list[0])
@@ -408,7 +403,7 @@ def get_sim_chart_data(code: str, timeframe: str = "1d", count: int = 300) -> di
         f"https://fchart.stock.naver.com/sise.nhn"
         f"?symbol={code}&timeframe={naver_tf}&count={req_count}&requestType=0"
     )
-    res = requests.get(url, headers=HEADERS, timeout=10)
+    res = requests.get(url, headers=HEADERS, timeout=4.5)
     res.raise_for_status()
 
     root = ET.fromstring(res.text.strip())

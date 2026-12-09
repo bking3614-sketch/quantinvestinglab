@@ -4142,7 +4142,7 @@ def _fetch_yf_v8_sim_candles(symbol: str, yf_interval: str, yf_period: str, resa
     for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
         try:
             url = f"https://{host}/v8/finance/chart/{_req.utils.quote(symbol)}?range={yf_period}&interval={yf_interval}"
-            r = _req.get(url, headers=headers, timeout=7)
+            r = _req.get(url, headers=headers, timeout=4)
             if r.status_code != 200:
                 continue
             payload = (r.json().get("chart") or {}).get("result") or []
@@ -4292,41 +4292,40 @@ def api_sim_chart():
         us_symbol = us_alias_hit[0] if us_alias_hit else raw_symbol.upper()
         stock_name = us_alias_hit[1] if us_alias_hit else us_symbol
 
-        candles = []
-        # 1) yfinance 시도
-        try:
-            tkr = yf.Ticker(us_symbol)
-            hist = tkr.history(period=yf_period, interval=yf_interval, auto_adjust=True)
-            if hist is not None and not hist.empty:
-                if isinstance(hist.columns, pd.MultiIndex):
-                    hist.columns = [c[0] for c in hist.columns]
-                df = hist[["Open", "High", "Low", "Close", "Volume"]].copy()
-                df.columns = ["open", "high", "low", "close", "volume"]
-                df = df.dropna(subset=["open", "close"])
-                if resample_rule:
-                    df = df.resample(resample_rule, label="left", closed="left").agg({
-                        "open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum",
-                    }).dropna(subset=["open", "close"])
-                df = df.tail(300)
-                for idx_dt, row in df.iterrows():
-                    ts = pd.Timestamp(idx_dt)
-                    time_val = int(ts.timestamp()) if is_intraday else ts.strftime("%Y-%m-%d")
-                    candles.append({
-                        "time": time_val,
-                        "open": round(float(row["open"]), 4),
-                        "high": round(float(row["high"]), 4),
-                        "low": round(float(row["low"]), 4),
-                        "close": round(float(row["close"]), 4),
-                        "volume": int(row["volume"] or 0),
-                    })
-        except Exception:
-            pass
+        # 1) Yahoo v8 Chart HTTP 우선 조회 (Vercel 타임아웃 방지, 빠른 응답)
+        candles, yf_nm = _fetch_yf_v8_sim_candles(us_symbol, yf_interval, yf_period, resample_rule, is_intraday)
+        if yf_nm and stock_name == us_symbol:
+            stock_name = yf_nm
 
-        # 2) Yahoo v8 Chart HTTP 폴백
+        # 2) yfinance 폴백
         if not candles:
-            candles, yf_nm = _fetch_yf_v8_sim_candles(us_symbol, yf_interval, yf_period, resample_rule, is_intraday)
-            if yf_nm and stock_name == us_symbol:
-                stock_name = yf_nm
+            try:
+                tkr = yf.Ticker(us_symbol)
+                hist = tkr.history(period=yf_period, interval=yf_interval, auto_adjust=True)
+                if hist is not None and not hist.empty:
+                    if isinstance(hist.columns, pd.MultiIndex):
+                        hist.columns = [c[0] for c in hist.columns]
+                    df = hist[["Open", "High", "Low", "Close", "Volume"]].copy()
+                    df.columns = ["open", "high", "low", "close", "volume"]
+                    df = df.dropna(subset=["open", "close"])
+                    if resample_rule:
+                        df = df.resample(resample_rule, label="left", closed="left").agg({
+                            "open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum",
+                        }).dropna(subset=["open", "close"])
+                    df = df.tail(300)
+                    for idx_dt, row in df.iterrows():
+                        ts = pd.Timestamp(idx_dt)
+                        time_val = int(ts.timestamp()) if is_intraday else ts.strftime("%Y-%m-%d")
+                        candles.append({
+                            "time": time_val,
+                            "open": round(float(row["open"]), 4),
+                            "high": round(float(row["high"]), 4),
+                            "low": round(float(row["low"]), 4),
+                            "close": round(float(row["close"]), 4),
+                            "volume": int(row["volume"] or 0),
+                        })
+            except Exception:
+                pass
 
         # 3) 영문 기업명(예: "Apple", "Tesla")인 경우 Yahoo Search로 티커 변환 후 재조회
         if not candles and not us_alias_hit:
@@ -5422,57 +5421,19 @@ def _fetch_monthly_ohlc_and_quote(ticker: str, fallback_name: str, market: str):
         alt = ticker[:-3] + (".KQ" if ticker.endswith(".KS") else ".KS")
         candidates.append(alt)
 
-    # 1) yfinance 우선 시도 (.KS 실패 시 .KQ 자동 재시도)
+    # 1) Yahoo Finance v8 Chart HTTP 우선 조회 (단일 경량 요청, .KS/.KQ 자동 재시도)
     for cand in candidates:
-        try:
-            tk_obj = yf.Ticker(cand)
-            df_try = tk_obj.history(period="max", interval="1mo", auto_adjust=True)
-            if df_try is not None and not df_try.empty:
-                hist_df = df_try
-                quote["ticker"] = cand
-                try:
-                    fi = tk_obj.fast_info
-                    lp = getattr(fi, "last_price", None)
-                    pc = getattr(fi, "previous_close", None)
-                    cur = getattr(fi, "currency", None)
-                    if lp is not None and float(lp) > 0:
-                        quote["price"] = float(lp)
-                    if pc is not None and float(pc) > 0 and quote["price"] is not None:
-                        quote["change"] = quote["price"] - float(pc)
-                        quote["change_pct"] = (quote["change"] / float(pc)) * 100.0
-                    if cur:
-                        quote["currency"] = str(cur)
-                except Exception:
-                    pass
-                try:
-                    info = tk_obj.info or {}
-                    if info.get("shortName") and (market == "US" or quote["name"] == ticker):
-                        quote["name"] = info.get("shortName")
-                    if info.get("exchange"):
-                        quote["market_name"] = info.get("exchange")
-                    if info.get("sector"):
-                        quote["sector"] = info.get("sector")
-                    if quote["price"] is None and info.get("regularMarketPrice"):
-                        quote["price"] = float(info["regularMarketPrice"])
-                except Exception:
-                    pass
-                break
-        except Exception:
-            pass
-
-    # 2) Yahoo Finance v8 Chart HTTP 폴백
-    if hist_df is None or hist_df.empty:
-        for cand in candidates:
+        for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
             try:
-                url = f"https://query1.finance.yahoo.com/v8/finance/chart/{cand}?range=max&interval=1mo"
-                r = _req.get(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}, timeout=8)
+                url = f"https://{host}/v8/finance/chart/{_req.utils.quote(cand)}?range=max&interval=1mo"
+                r = _req.get(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}, timeout=4.5)
                 if r.status_code == 200:
-                    payload = r.json().get("chart", {}).get("result", [])
+                    payload = (r.json().get("chart") or {}).get("result") or []
                     if payload:
                         res = payload[0]
-                        meta = res.get("meta", {})
+                        meta = res.get("meta") or {}
                         ts_list = res.get("timestamp") or []
-                        q_ind = (res.get("indicators", {}).get("quote") or [{}])[0]
+                        q_ind = ((res.get("indicators") or {}).get("quote") or [{}])[0]
                         opens = q_ind.get("open") or []
                         closes = q_ind.get("close") or []
                         rows = []
@@ -5486,6 +5447,8 @@ def _fetch_monthly_ohlc_and_quote(ticker: str, fallback_name: str, market: str):
                         if rows:
                             hist_df = pd.DataFrame(rows).set_index("Date")
                             quote["ticker"] = cand
+                            if meta.get("shortName") and (market == "US" or quote["name"] == ticker):
+                                quote["name"] = str(meta["shortName"])
                             if meta.get("regularMarketPrice"):
                                 quote["price"] = float(meta["regularMarketPrice"])
                             if meta.get("chartPreviousClose") and quote["price"] is not None:
@@ -5498,6 +5461,35 @@ def _fetch_monthly_ohlc_and_quote(ticker: str, fallback_name: str, market: str):
                             if meta.get("exchangeName"):
                                 quote["market_name"] = str(meta["exchangeName"])
                             break
+            except Exception:
+                continue
+        if hist_df is not None and not hist_df.empty:
+            break
+
+    # 2) yfinance 폴백
+    if hist_df is None or hist_df.empty:
+        for cand in candidates:
+            try:
+                tk_obj = yf.Ticker(cand)
+                df_try = tk_obj.history(period="max", interval="1mo", auto_adjust=True)
+                if df_try is not None and not df_try.empty:
+                    hist_df = df_try
+                    quote["ticker"] = cand
+                    try:
+                        fi = tk_obj.fast_info
+                        lp = getattr(fi, "last_price", None)
+                        pc = getattr(fi, "previous_close", None)
+                        cur = getattr(fi, "currency", None)
+                        if lp is not None and float(lp) > 0:
+                            quote["price"] = float(lp)
+                        if pc is not None and float(pc) > 0 and quote["price"] is not None:
+                            quote["change"] = quote["price"] - float(pc)
+                            quote["change_pct"] = (quote["change"] / float(pc)) * 100.0
+                        if cur:
+                            quote["currency"] = str(cur)
+                    except Exception:
+                        pass
+                    break
             except Exception:
                 pass
 
@@ -5609,24 +5601,25 @@ def api_stock_seasonality_suggest():
         elif q_norm in nm_norm or q_norm in code:
             partial.append((code, nm, str(row.get("market", "KRX")).upper()))
 
-    # 3) 네이버 실시간 자동완성 API로 KOSPI/KOSDAQ 구분 보강
+    # 3) 네이버 실시간 자동완성 API (한글/6자리 코드이고 로컬 매칭 부족 시에만 호출)
     ac_map = {}
-    try:
-        from naver_stock import search_naver_autocomplete
-        for ac in search_naver_autocomplete(q, limit=8):
-            ac_map[ac["ticker"]] = ac
-            if ac["ticker"] not in seen_codes and len(exact_or_prefix) < 5:
-                seen_codes.add(ac["ticker"])
-                suffix = ".KQ" if ac["market"] == "KOSDAQ" else ".KS"
-                suggestions.append({
-                    "ticker": f"{ac['ticker']}{suffix}",
-                    "code": ac["ticker"],
-                    "name": ac["name"],
-                    "market": "KR",
-                    "market_label": ac["market"],
-                })
-    except Exception:
-        pass
+    if (re.search(r"[가-힣]", q) or (q.isdigit() and len(q) == 6)) and len(exact_or_prefix) < 5:
+        try:
+            from naver_stock import search_naver_autocomplete
+            for ac in search_naver_autocomplete(q, limit=8):
+                ac_map[ac["ticker"]] = ac
+                if ac["ticker"] not in seen_codes:
+                    seen_codes.add(ac["ticker"])
+                    suffix = ".KQ" if ac["market"] == "KOSDAQ" else ".KS"
+                    suggestions.append({
+                        "ticker": f"{ac['ticker']}{suffix}",
+                        "code": ac["ticker"],
+                        "name": ac["name"],
+                        "market": "KR",
+                        "market_label": ac["market"],
+                    })
+        except Exception:
+            pass
 
     for code, nm, mkt in (exact_or_prefix + partial):
         if code in seen_codes:

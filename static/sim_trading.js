@@ -308,11 +308,53 @@
     return { conversion, base, spanA, spanB };
   }
 
+  function renderFallbackCanvasChart(mainEl) {
+    if (!mainEl) return;
+    const candles = (state.candles || []).slice(-90);
+    if (!candles.length) return;
+    const w = Math.max(300, mainEl.clientWidth || 640);
+    const h = 360;
+    mainEl.innerHTML = `<canvas id="simFallbackCanvas" width="${w}" height="${h}" style="width:100%;height:${h}px;background:#0d131f;border-radius:10px;display:block;"></canvas>`;
+    const cv = document.getElementById('simFallbackCanvas');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    const padL = 12, padR = 56, padT = 18, padB = 26;
+    const cw = w - padL - padR;
+    const ch = h - padT - padB;
+    let lo = Infinity, hi = -Infinity;
+    candles.forEach(c => {
+      if (c.low < lo) lo = c.low;
+      if (c.high > hi) hi = c.high;
+    });
+    if (!(hi > lo)) { hi = lo + 1; }
+    const yOf = v => padT + ch * (1 - (v - lo) / (hi - lo));
+    ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '11px sans-serif';
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (ch * i) / 4;
+      const val = hi - ((hi - lo) * i) / 4;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+      ctx.fillText(state.currency === 'USD' ? '$' + val.toFixed(2) : Math.round(val).toLocaleString(), w - padR + 4, y + 4);
+    }
+    const step = cw / candles.length;
+    const bw = Math.max(2, step * 0.62);
+    candles.forEach((c, idx) => {
+      const x = padL + idx * step + step / 2;
+      const isUp = c.close >= c.open;
+      ctx.strokeStyle = isUp ? '#ef4444' : '#3b82f6';
+      ctx.fillStyle = isUp ? '#ef4444' : '#3b82f6';
+      ctx.beginPath(); ctx.moveTo(x, yOf(c.high)); ctx.lineTo(x, yOf(c.low)); ctx.stroke();
+      const yO = yOf(c.open), yC = yOf(c.close);
+      ctx.fillRect(x - bw / 2, Math.min(yO, yC), bw, Math.max(1.5, Math.abs(yC - yO)));
+    });
+  }
+
   // ── 차트 초기화 및 렌더링 ─────────────────────────────────
   function ensureCharts() {
     const mainEl = document.getElementById('simMainChart');
     if (typeof LightweightCharts === 'undefined') {
-      if (mainEl) mainEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:360px;color:#fca5a5;font-size:0.9rem;">⚠️ 차트 라이브러리(LightweightCharts)를 불러오지 못했습니다. 새로고침해 주세요.</div>';
+      renderFallbackCanvasChart(mainEl);
       return;
     }
     const volEl = document.getElementById('simVolumeChart');
@@ -360,6 +402,7 @@
     };
 
     if (!state.mainChart) {
+      mainEl.innerHTML = '';
       state.mainChart = LightweightCharts.createChart(mainEl, {
         ...commonOpts,
         width: getContainerWidth(mainEl),
@@ -572,6 +615,10 @@
 
     const titleEl = document.getElementById('simStockTitle');
     if (titleEl) titleEl.textContent = `${sym} 불러오는 중...`;
+    const mainElLoad = document.getElementById('simMainChart');
+    if (mainElLoad && (!state.candles || !state.candles.length)) {
+      mainElLoad.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:360px;color:#93c5fd;font-size:0.9rem;"><i class="fa-solid fa-spinner fa-spin" style="margin-right:8px;"></i> '${sym}' 시세 데이터를 불러오는 중...</div>`;
+    }
 
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timeoutId = controller ? setTimeout(() => controller.abort(), 20000) : null;
