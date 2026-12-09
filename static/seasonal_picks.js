@@ -8159,6 +8159,15 @@ window.SEASONAL_PICKS_DATA = {
           "prob": 70
         },
         {
+          "ticker": "TECH",
+          "name": "Bio-Techne",
+          "sector": "Health Care",
+          "avgReturn": 2.94,
+          "upYears": 14,
+          "totalYears": 20,
+          "prob": 70
+        },
+        {
           "ticker": "EFX",
           "name": "Equifax",
           "sector": "Industrials",
