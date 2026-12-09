@@ -39,7 +39,8 @@
 
   const state = {
     initialized: false,
-    symbol: '005930',
+    eventsBound: false,
+    symbol: '005930.KS',
     name: '삼성전자',
     market: 'KR',
     currency: 'KRW',
@@ -350,6 +351,81 @@
     });
   }
 
+  let simToastTimer = null;
+  function showSimToast(message, type = 'error') {
+    let toast = document.getElementById('simToast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'simToast';
+      toast.className = 'sim-toast';
+      document.body.appendChild(toast);
+    }
+    toast.className = `sim-toast ${type === 'info' ? 'info' : 'error'}`;
+    toast.innerHTML = `<i class="fa-solid ${type === 'info' ? 'fa-circle-info' : 'fa-triangle-exclamation'}"></i><span>${message}</span>`;
+    requestAnimationFrame(() => toast.classList.add('show'));
+    if (simToastTimer) clearTimeout(simToastTimer);
+    simToastTimer = setTimeout(() => {
+      toast.classList.remove('show');
+    }, 4200);
+  }
+
+  function ensureChartOverlayEl() {
+    const stage = document.querySelector('#simTradingView .sim-chart-stage');
+    if (!stage) return null;
+    let ov = document.getElementById('simChartStatusOverlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'simChartStatusOverlay';
+      ov.className = 'sim-chart-overlay';
+      stage.appendChild(ov);
+    }
+    return ov;
+  }
+
+  function hideSimChartOverlay() {
+    const ov = document.getElementById('simChartStatusOverlay');
+    if (ov) ov.classList.remove('active');
+  }
+
+  function showSimChartOverlay(mode, title, detail, retrySym, retryTf) {
+    const ov = ensureChartOverlayEl();
+    if (!ov) return;
+    if (mode === 'loading') {
+      ov.innerHTML = `
+        <div class="sim-chart-overlay-card">
+          <div class="sim-chart-overlay-title"><i class="fa-solid fa-spinner fa-spin" style="color:#60a5fa;margin-right:8px;"></i>${title}</div>
+          <div class="sim-chart-overlay-desc">${detail || '시세 및 보조지표 데이터를 불러오고 있습니다.'}</div>
+        </div>
+      `;
+    } else {
+      const hasPrev = Array.isArray(state.candles) && state.candles.length > 0;
+      ov.innerHTML = `
+        <div class="sim-chart-overlay-card">
+          <div class="sim-chart-overlay-title"><i class="fa-solid fa-circle-exclamation" style="color:#f87171;margin-right:8px;"></i>${title}</div>
+          <div class="sim-chart-overlay-desc">${detail}</div>
+          <div class="sim-chart-overlay-actions">
+            <button type="button" id="simChartRetryBtn" class="sim-retry-btn"><i class="fa-solid fa-rotate-right"></i> 다시 시도</button>
+            ${hasPrev ? '<button type="button" id="simChartDismissErrBtn" class="sim-dismiss-btn">이전 차트 보기</button>' : ''}
+          </div>
+        </div>
+      `;
+      const retryBtn = document.getElementById('simChartRetryBtn');
+      if (retryBtn) {
+        retryBtn.addEventListener('click', () => {
+          fetchSimChart(retrySym || state.symbol, retryTf || state.timeframe);
+        });
+      }
+      const dismissBtn = document.getElementById('simChartDismissErrBtn');
+      if (dismissBtn) {
+        dismissBtn.addEventListener('click', () => {
+          hideSimChartOverlay();
+          updateHeaderQuoteUI(false);
+        });
+      }
+    }
+    ov.classList.add('active');
+  }
+
   // ── 차트 초기화 및 렌더링 ─────────────────────────────────
   function ensureCharts() {
     const mainEl = document.getElementById('simMainChart');
@@ -401,6 +477,11 @@
           }
     };
 
+    if (state.mainChart && !mainEl.querySelector('canvas, table')) {
+      state.mainChart = null;
+      state.candleSeries = null;
+      state.indSeries = {};
+    }
     if (!state.mainChart) {
       mainEl.innerHTML = '';
       state.mainChart = LightweightCharts.createChart(mainEl, {
@@ -417,6 +498,11 @@
       });
     }
 
+    if (volEl && state.volChart && !volEl.querySelector('canvas, table')) {
+      state.volChart = null;
+      state.volSeries = null;
+      state.volMaSeries = null;
+    }
     if (volEl && !state.volChart) {
       state.volChart = LightweightCharts.createChart(volEl, {
         ...commonOpts,
@@ -427,6 +513,10 @@
       state.volMaSeries = state.volChart.addLineSeries({ color: '#f59e0b', lineWidth: 1 });
     }
 
+    if (rsiEl && state.rsiChart && !rsiEl.querySelector('canvas, table')) {
+      state.rsiChart = null;
+      state.rsiSeries = null;
+    }
     if (rsiEl && !state.rsiChart) {
       state.rsiChart = LightweightCharts.createChart(rsiEl, {
         ...commonOpts,
@@ -614,10 +704,14 @@
     const tf = timeframe || state.timeframe || '1d';
 
     const titleEl = document.getElementById('simStockTitle');
+    const searchBtnEl = document.getElementById('simSearchBtn');
+    if (searchBtnEl) {
+      searchBtnEl.disabled = true;
+      searchBtnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 조회 중...';
+    }
     if (titleEl) titleEl.textContent = `${sym} 불러오는 중...`;
-    const mainElLoad = document.getElementById('simMainChart');
-    if (mainElLoad && (!state.candles || !state.candles.length)) {
-      mainElLoad.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:360px;color:#93c5fd;font-size:0.9rem;"><i class="fa-solid fa-spinner fa-spin" style="margin-right:8px;"></i> '${sym}' 시세 데이터를 불러오는 중...</div>`;
+    if (!state.candles || !state.candles.length) {
+      showSimChartOverlay('loading', `'${sym}' 시세 데이터를 불러오는 중...`, '캔들·이동평균선·거래량·RSI를 준비하고 있습니다.', sym, tf);
     }
 
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -639,6 +733,12 @@
         throw new Error(data.error || `조회 실패 (${resp.status})`);
       }
 
+      const candles = Array.isArray(data.candles) ? data.candles : [];
+      if (!candles.length) {
+        throw new Error('해당 종목의 시세(캔들) 데이터가 비어 있습니다.');
+      }
+
+      const prevSymbol = state.symbol;
       state.symbol = data.symbol;
       state.name = data.name || data.symbol;
       state.market = data.market || 'KR';
@@ -646,37 +746,49 @@
       state.timeframe = tf;
       state.currentPrice = Number(data.current_price) || 0;
       state.changePct = Number(data.change_pct) || 0;
-      state.candles = Array.isArray(data.candles) ? data.candles : [];
+      state.candles = candles;
 
       if (state.account && state.account.holdings && state.account.holdings[state.symbol]) {
         state.account.holdings[state.symbol].lastPrice = state.currentPrice;
         saveAccount();
       }
 
-      updateHeaderQuoteUI();
+      hideSimChartOverlay();
+      updateHeaderQuoteUI(prevSymbol !== state.symbol);
       updateOrderEstimatedUI();
       updateAccountAndTablesUI();
-      renderAllCharts();
+      requestAnimationFrame(() => {
+        renderAllCharts();
+      });
       loadSimInsights();
     } catch (err) {
       if (timeoutId) clearTimeout(timeoutId);
-      const msg = err && err.name === 'AbortError' ? '요청 시간 초과 (20초)' : (err && err.message ? err.message : '알 수 없는 오류');
-      if (titleEl) titleEl.textContent = `${sym} (조회 실패: ${msg})`;
-      const mainEl = document.getElementById('simMainChart');
-      if (mainEl && (!state.candles || !state.candles.length)) {
-        mainEl.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:360px;color:#fca5a5;font-size:0.9rem;text-align:center;padding:16px;">⚠️ 차트 조회 실패: ${msg}</div>`;
+      const msg = err && err.name === 'AbortError' ? '요청 시간 초과 (20초)' : (err && err.message ? err.message : '네트워크 오류');
+      if (titleEl) titleEl.textContent = `${sym} (조회 실패)`;
+      showSimToast(`'${sym}' 조회 실패: ${msg}`, 'error');
+      showSimChartOverlay(
+        'error',
+        '종목 데이터를 불러오지 못했습니다.',
+        `원인: ${msg}<br>영문 티커(예: AAPL) 또는 6자리 코드(예: 000660)로 다시 시도해 주세요.`,
+        sym,
+        tf
+      );
+    } finally {
+      if (searchBtnEl) {
+        searchBtnEl.disabled = false;
+        searchBtnEl.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i> 조회';
       }
     }
   }
 
-  function updateHeaderQuoteUI() {
+  function updateHeaderQuoteUI(symbolChanged = false) {
     const titleEl = document.getElementById('simStockTitle');
     const marketEl = document.getElementById('simMarketTag');
     const priceEl = document.getElementById('simCurrentPrice');
     const chgEl = document.getElementById('simChangePct');
 
     if (titleEl) titleEl.textContent = `${state.name} (${state.symbol})`;
-    if (marketEl) marketEl.textContent = state.market === 'US' ? 'US (USD)' : 'KRX (KRW)';
+    if (marketEl) marketEl.textContent = state.market === 'US' ? 'US (USD)' : 'KRX';
     if (priceEl) priceEl.textContent = formatPriceByCurrency(state.currentPrice, state.currency);
     if (chgEl) {
       const sign = state.changePct > 0 ? '+' : '';
@@ -685,7 +797,7 @@
     }
 
     const limitInp = document.getElementById('simOrderPriceInput');
-    if (limitInp && state.orderType === 'MARKET') {
+    if (limitInp && (state.orderType === 'MARKET' || symbolChanged)) {
       limitInp.value = state.currency === 'USD' ? state.currentPrice.toFixed(2) : Math.round(state.currentPrice);
     }
   }
@@ -1380,6 +1492,8 @@
   }
 
   function bindEvents() {
+    if (state.eventsBound) return;
+    state.eventsBound = true;
 
     document.querySelectorAll('#simTradingView .mts-step-btn').forEach(sbtn => {
       if (sbtn.dataset.bound) return;
@@ -1458,9 +1572,26 @@
           if (!q) { simDrop.style.display = 'none'; return; }
           simSuggestTimer = setTimeout(async () => {
             try {
-              const r = await fetch(`/api/stock-seasonality/suggest?q=${encodeURIComponent(q)}`);
-              const d = await r.json();
-              const arr = d.suggestions || [];
+              let arr = [];
+              try {
+                const r = await fetch(`/api/stock-seasonality/suggest?q=${encodeURIComponent(q)}`);
+                const d = await r.json();
+                arr = Array.isArray(d.suggestions) ? d.suggestions : [];
+              } catch (_) {}
+              if (!arr.length) {
+                try {
+                  const r2 = await fetch(`/api/search_ticker?q=${encodeURIComponent(q)}`);
+                  const d2 = await r2.json();
+                  if (d2 && d2.status === 'success' && Array.isArray(d2.results)) {
+                    arr = d2.results.map((it) => ({
+                      ticker: it.symbol,
+                      code: (it.symbol || '').split('.')[0],
+                      name: it.name || it.symbol,
+                      market_label: it.category || ''
+                    }));
+                  }
+                } catch (_) {}
+              }
               if (!arr.length) { simDrop.style.display = 'none'; return; }
               simDrop.innerHTML = arr.map((it) => {
                 const c = it.code || it.ticker || '';
@@ -1662,12 +1793,15 @@
     window.addEventListener('resize', resizeCharts);
     if (typeof ResizeObserver !== 'undefined') {
       const stageEl = document.querySelector('#simTradingView .sim-chart-stage');
-      if (stageEl) {
-        const ro = new ResizeObserver(() => {
-          requestAnimationFrame(resizeCharts);
+      const paneEl = document.getElementById('paneSimTrading');
+      const ro = new ResizeObserver(() => {
+        requestAnimationFrame(() => {
+          resizeCharts();
+          if (state.mainChart) state.mainChart.timeScale().fitContent();
         });
-        ro.observe(stageEl);
-      }
+      });
+      if (stageEl) ro.observe(stageEl);
+      if (paneEl) ro.observe(paneEl);
     }
     document.querySelectorAll('#simInsightTabs .sim-ptab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1736,24 +1870,41 @@
     } catch (e) {}
   }
 
-  window.initSimTradingIfNeeded = function () {
-    if (!state.initialized) {
-      const hadAccount = loadAccount();
-      loadHtsIndicatorPrefs();
-      bindEvents();
-      syncIndicatorButtons();
-      updateAccountAndTablesUI();
-      state.initialized = true;
-      if (!hadAccount) {
-        openSeedModal();
-      }
-      fetchSimChart(state.symbol, state.timeframe);
-    } else {
-      loadHtsIndicatorPrefs();
-      syncIndicatorButtons();
-      resizeCharts();
-      renderAllCharts();
+  document.addEventListener('DOMContentLoaded', () => {
+    bindEvents();
+    const pane = document.getElementById('paneSimTrading');
+    if (pane && pane.style && pane.style.display !== 'none') {
+      window.initSimTradingIfNeeded();
     }
+  });
+
+  window.initSimTradingIfNeeded = function () {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (!state.initialized) {
+          const hadAccount = loadAccount();
+          loadHtsIndicatorPrefs();
+          bindEvents();
+          syncIndicatorButtons();
+          updateAccountAndTablesUI();
+          state.initialized = true;
+          if (!hadAccount) {
+            openSeedModal();
+          }
+          syncLiveExchangeRate();
+          fetchSimChart(state.symbol, state.timeframe);
+        } else {
+          loadHtsIndicatorPrefs();
+          syncIndicatorButtons();
+          if (!state.candles || !state.candles.length) {
+            fetchSimChart(state.symbol, state.timeframe);
+          } else {
+            resizeCharts();
+            renderAllCharts();
+          }
+        }
+      });
+    });
   };
 })();
 

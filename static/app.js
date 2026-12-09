@@ -1954,9 +1954,11 @@ async function pollStatusUntilReady(maxAttempts = 30) {
           window.initChartGameIfNeeded();
         }
       } else if (tab === 'simtrading') {
-        if (window.initSimTradingIfNeeded) {
-          window.initSimTradingIfNeeded();
-        }
+        requestAnimationFrame(() => {
+          if (window.initSimTradingIfNeeded) {
+            window.initSimTradingIfNeeded();
+          }
+        });
       } else if (tab === 'zoostock') {
         if (el.paneEduElementary) el.paneEduElementary.style.display = 'block';
         if (el.tabBtnEduElementary) el.tabBtnEduElementary.classList.add('active');
