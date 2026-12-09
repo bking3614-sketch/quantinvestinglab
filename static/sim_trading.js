@@ -310,8 +310,11 @@
 
   // ── 차트 초기화 및 렌더링 ─────────────────────────────────
   function ensureCharts() {
-    if (typeof LightweightCharts === 'undefined') return;
     const mainEl = document.getElementById('simMainChart');
+    if (typeof LightweightCharts === 'undefined') {
+      if (mainEl) mainEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:360px;color:#fca5a5;font-size:0.9rem;">⚠️ 차트 라이브러리(LightweightCharts)를 불러오지 못했습니다. 새로고침해 주세요.</div>';
+      return;
+    }
     const volEl = document.getElementById('simVolumeChart');
     const rsiEl = document.getElementById('simRsiChart');
     if (!mainEl) return;
@@ -570,9 +573,21 @@
     const titleEl = document.getElementById('simStockTitle');
     if (titleEl) titleEl.textContent = `${sym} 불러오는 중...`;
 
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 20000) : null;
     try {
-      const resp = await fetch(`/api/sim/chart?symbol=${encodeURIComponent(sym)}&timeframe=${encodeURIComponent(tf)}`);
-      const data = await resp.json();
+      const resp = await fetch(
+        `/api/sim/chart?symbol=${encodeURIComponent(sym)}&timeframe=${encodeURIComponent(tf)}`,
+        controller ? { signal: controller.signal } : undefined
+      );
+      if (timeoutId) clearTimeout(timeoutId);
+      const rawText = await resp.text();
+      let data = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch (_) {
+        throw new Error(`서버 응답 오류 (${resp.status})`);
+      }
       if (!resp.ok || data.error) {
         throw new Error(data.error || `조회 실패 (${resp.status})`);
       }
@@ -597,8 +612,13 @@
       renderAllCharts();
       loadSimInsights();
     } catch (err) {
-      if (titleEl) titleEl.textContent = `${sym} (조회 실패)`;
-      alert(`시세 조회 오류: ${err.message}`);
+      if (timeoutId) clearTimeout(timeoutId);
+      const msg = err && err.name === 'AbortError' ? '요청 시간 초과 (20초)' : (err && err.message ? err.message : '알 수 없는 오류');
+      if (titleEl) titleEl.textContent = `${sym} (조회 실패: ${msg})`;
+      const mainEl = document.getElementById('simMainChart');
+      if (mainEl && (!state.candles || !state.candles.length)) {
+        mainEl.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:360px;color:#fca5a5;font-size:0.9rem;text-align:center;padding:16px;">⚠️ 차트 조회 실패: ${msg}</div>`;
+      }
     }
   }
 
@@ -1644,7 +1664,7 @@
     const sym = String(symbol || '').trim();
     if (!sym) return;
     state.symbol = sym;
-    const inp = document.getElementById('simSearchInput');
+    const inp = document.getElementById('simSymbolInput');
     if (inp) inp.value = sym;
     if (!state.initialized) {
       window.initSimTradingIfNeeded();

@@ -6,7 +6,8 @@
       "use": "@vercel/python",
       "config": {
         "includeFiles": [
-          "data_cache.csv"
+          "data_cache.csv",
+          "quant_cache/**"
         ]
       }
     },

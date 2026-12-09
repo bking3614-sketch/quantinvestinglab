@@ -13156,9 +13156,18 @@ window.SEASONAL_PICKS_DATA = {
       statusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> '${esc(q)}' Yahoo Finance 월별 계절성 데이터를 조회하고 있습니다...`;
     }
 
+    const spCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const spTimer = spCtrl ? setTimeout(() => spCtrl.abort(), 20000) : null;
     try {
-      const resp = await fetch(`/api/stock-seasonality?q=${encodeURIComponent(q)}`);
-      const data = await resp.json();
+      const resp = await fetch(`/api/stock-seasonality?q=${encodeURIComponent(q)}`, spCtrl ? { signal: spCtrl.signal } : undefined);
+      if (spTimer) clearTimeout(spTimer);
+      const rawTxt = await resp.text();
+      let data = {};
+      try {
+        data = JSON.parse(rawTxt);
+      } catch (_) {
+        throw new Error(`서버 응답 오류 (${resp.status})`);
+      }
       if (!resp.ok || data.status !== 'success') {
         throw new Error(data.message || '종목 계절성 조회에 실패했습니다.');
       }

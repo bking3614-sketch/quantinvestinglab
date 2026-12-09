@@ -43,20 +43,45 @@ KR_NAME_TO_CODE = {
 }
 
 def resolve_kr_ticker(query: str):
-    q = query.strip()
-    # 이미 6자리 숫자 코드인 경우
-    if re.fullmatch(r"\d{6}", q):
+    q = str(query or "").strip()
+    q_clean = q.upper().split(".")[0]
+    q_norm = q.replace(" ", "").upper()
+
+    # 0) 대표 국내 종목 별칭 즉시 매칭
+    if q in COMMON_KR_ALIASES:
+        c = COMMON_KR_ALIASES[q]
+        return c, q
+    for alias, c in COMMON_KR_ALIASES.items():
+        if alias.replace(" ", "").upper() == q_norm:
+            return c, alias
+
+    # 1) 이미 6자리 숫자 코드인 경우 (로컬 KRX 마스터 우선 -> 네이버 웹 폴백)
+    if re.fullmatch(r"\d{6}", q_clean):
+        for row in _load_krx_master_list():
+            if str(row.get("ticker", "")).zfill(6) == q_clean:
+                return q_clean, str(row.get("name") or q_clean).strip()
         try:
-            url = f"https://finance.naver.com/item/main.naver?code={q}"
-            res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
+            url = f"https://finance.naver.com/item/main.naver?code={q_clean}"
+            res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=4)
             soup = BeautifulSoup(res.content.decode("euc-kr", "replace"), "html.parser")
             title_el = soup.select_one(".wrap_company h2 a")
-            name = title_el.get_text(strip=True) if title_el else q
-            return q, name
+            name = title_el.get_text(strip=True) if title_el else q_clean
+            return q_clean, name
         except Exception:
-            return q, q
+            return q_clean, q_clean
 
-    # 한글/영문 종목명 검색 (예: "sk이노베이션", "삼성전자")
+    # 2) 로컬 KRX 마스터 (정확 -> 접두 -> 부분 일치)
+    krx_rows = _load_krx_master_list()
+    for row in krx_rows:
+        nm = str(row.get("name", "")).strip()
+        if nm.replace(" ", "").upper() == q_norm:
+            return str(row.get("ticker", "")).zfill(6), nm
+    for row in krx_rows:
+        nm = str(row.get("name", "")).strip()
+        if nm.replace(" ", "").upper().startswith(q_norm):
+            return str(row.get("ticker", "")).zfill(6), nm
+
+    # 3) 네이버 자동완성 API
     try:
         ac_url = "https://ac.stock.naver.com/ac"
         params = {"q": q, "target": "stock,ipo,index,marketindicator"}
@@ -70,8 +95,13 @@ def resolve_kr_ticker(query: str):
     except Exception:
         pass
 
-    clean = q.upper().split(".")[0]
-    return clean, q
+    # 4) 로컬 KRX 부분 일치 폴백
+    for row in krx_rows:
+        nm = str(row.get("name", "")).strip()
+        if q_norm in nm.replace(" ", "").upper():
+            return str(row.get("ticker", "")).zfill(6), nm
+
+    return q_clean, q
 
 warnings.filterwarnings('ignore')
 
@@ -4102,6 +4132,72 @@ def api_fx_rate():
         "updated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     })
 
+def _fetch_yf_v8_sim_candles(symbol: str, yf_interval: str, yf_period: str, resample_rule, is_intraday: bool):
+    """yfinance 실패 시 query1/query2 Yahoo Finance v8 Chart API 직접 조회 폴백"""
+    import requests as _req
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Accept": "application/json",
+    }
+    for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+        try:
+            url = f"https://{host}/v8/finance/chart/{_req.utils.quote(symbol)}?range={yf_period}&interval={yf_interval}"
+            r = _req.get(url, headers=headers, timeout=7)
+            if r.status_code != 200:
+                continue
+            payload = (r.json().get("chart") or {}).get("result") or []
+            if not payload:
+                continue
+            res = payload[0]
+            meta = res.get("meta") or {}
+            ts_list = res.get("timestamp") or []
+            q_ind = ((res.get("indicators") or {}).get("quote") or [{}])[0]
+            opens = q_ind.get("open") or []
+            highs = q_ind.get("high") or []
+            lows = q_ind.get("low") or []
+            closes = q_ind.get("close") or []
+            vols = q_ind.get("volume") or []
+            rows = []
+            for t_val, o_val, h_val, l_val, c_val, v_val in zip(ts_list, opens, highs, lows, closes, vols):
+                if c_val is None or float(c_val) <= 0:
+                    continue
+                c_f = float(c_val)
+                o_f = float(o_val) if o_val is not None and float(o_val) > 0 else c_f
+                h_f = float(h_val) if h_val is not None and float(h_val) > 0 else max(o_f, c_f)
+                l_f = float(l_val) if l_val is not None and float(l_val) > 0 else min(o_f, c_f)
+                rows.append({
+                    "dt": pd.to_datetime(t_val, unit="s"),
+                    "open": o_f, "high": h_f, "low": l_f, "close": c_f,
+                    "volume": float(v_val or 0),
+                })
+            if not rows:
+                continue
+            df = pd.DataFrame(rows).set_index("dt").sort_index()
+            if resample_rule:
+                df = df.resample(resample_rule, label="left", closed="left").agg({
+                    "open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum",
+                }).dropna(subset=["open", "close"])
+            df = df.tail(300)
+            candles = []
+            for idx_dt, row in df.iterrows():
+                ts = pd.Timestamp(idx_dt)
+                time_val = int(ts.timestamp()) if is_intraday else ts.strftime("%Y-%m-%d")
+                candles.append({
+                    "time": time_val,
+                    "open": round(float(row["open"]), 4),
+                    "high": round(float(row["high"]), 4),
+                    "low": round(float(row["low"]), 4),
+                    "close": round(float(row["close"]), 4),
+                    "volume": int(row["volume"] or 0),
+                })
+            if candles:
+                name = meta.get("shortName") or meta.get("longName") or symbol
+                return candles, name
+        except Exception:
+            continue
+    return [], symbol
+
+
 @app.route("/api/sim/chart", methods=["GET"])
 def api_sim_chart():
     raw_symbol = (request.args.get("symbol") or "").strip()
@@ -4114,98 +4210,164 @@ def api_sim_chart():
     if timeframe not in valid_tfs:
         timeframe = "1d"
 
-    # 국내주식 판별: 6자리 숫자(.KS/.KQ 포함), 한글 포함, 또는 KRX 종목 마스터 매칭
     cleaned = raw_symbol.upper().split(".")[0]
     has_korean = bool(re.search(r"[가-힣]", raw_symbol))
-    is_kr = (cleaned.isdigit() and len(cleaned) == 6) or has_korean
 
-    if not is_kr:
-        try:
-            kr_matches = search_korean_stocks(raw_symbol, limit=3)
-            if any(m["name"].upper() == raw_symbol.upper() or m["ticker"] == cleaned for m in kr_matches):
-                is_kr = True
-        except Exception:
-            pass
+    # 0) 미국 인기 한글 별칭 우선 판별 (예: 애플, 엔비디아, 테슬라)
+    raw_norm = raw_symbol.replace(" ", "").upper()
+    us_alias_hit = None
+    for alias, (tk, nm) in _US_KR_ALIAS_MAP.items():
+        if raw_norm == alias.replace(" ", "").upper():
+            us_alias_hit = (tk, nm)
+            break
+
+    is_kr = False
+    if not us_alias_hit:
+        is_kr = (cleaned.isdigit() and len(cleaned) == 6) or has_korean
+        if not is_kr:
+            # 로컬 KRX 마스터에서 빠른 매칭 (외부 네트워크 지연 방지)
+            for row in _load_krx_master_list():
+                if str(row.get("name", "")).strip().upper() == raw_symbol.upper() or str(row.get("ticker", "")).zfill(6) == cleaned:
+                    is_kr = True
+                    break
+
+    yf_map = {
+        "1m": ("1m", "5d", None),
+        "3m": ("1m", "5d", "3min"),
+        "5m": ("5m", "1mo", None),
+        "30m": ("30m", "1mo", None),
+        "1h": ("60m", "3mo", None),
+        "4h": ("60m", "6mo", "240min"),
+        "1d": ("1d", "2y", None),
+        "1wk": ("1wk", "5y", None),
+        "1mo": ("1mo", "10y", None),
+    }
+    yf_interval, yf_period, resample_rule = yf_map[timeframe]
+    is_intraday = timeframe in {"1m", "3m", "5m", "30m", "1h", "4h"}
 
     if is_kr:
         try:
             code, resolved_name = resolve_kr_ticker(raw_symbol)
-            data = get_sim_chart_data(code, timeframe=timeframe, count=300)
-            return jsonify({
-                "symbol": code,
-                "name": data.get("name") or resolved_name or code,
-                "market": "KR",
-                "currency": "KRW",
-                "current_price": data.get("current_price", 0),
-                "change_pct": data.get("change_pct", 0.0),
-                "candles": data.get("candles", []),
-            })
+            if re.fullmatch(r"\d{6}", str(code)):
+                try:
+                    data = get_sim_chart_data(code, timeframe=timeframe, count=300)
+                except Exception:
+                    data = {"name": resolved_name, "current_price": 0, "change_pct": 0.0, "candles": []}
+                if data.get("candles"):
+                    return jsonify({
+                        "symbol": code,
+                        "name": data.get("name") or resolved_name or code,
+                        "market": "KR",
+                        "currency": "KRW",
+                        "current_price": data.get("current_price", 0),
+                        "change_pct": data.get("change_pct", 0.0),
+                        "candles": data.get("candles", []),
+                    })
+                # 네이버 fchart 실패 시 Yahoo Finance (.KS / .KQ) 폴백
+                for sfx in (".KS", ".KQ"):
+                    candles, yf_nm = _fetch_yf_v8_sim_candles(f"{code}{sfx}", yf_interval, yf_period, resample_rule, is_intraday)
+                    if candles:
+                        cp = candles[-1]["close"]
+                        chg = round(((cp - candles[-2]["close"]) / candles[-2]["close"]) * 100.0, 2) if len(candles) >= 2 and candles[-2]["close"] > 0 else 0.0
+                        return jsonify({
+                            "symbol": code,
+                            "name": resolved_name or yf_nm or code,
+                            "market": "KR",
+                            "currency": "KRW",
+                            "current_price": cp,
+                            "change_pct": chg,
+                            "candles": candles,
+                        })
+            # 한글명이지만 미국 종목일 수 있는 경우 Yahoo 검색 폴백
+            yf_found = _search_yahoo_ticker_fallback(raw_symbol)
+            if yf_found:
+                us_alias_hit = (yf_found["ticker"], yf_found["name"])
+            else:
+                return jsonify({"error": f"'{raw_symbol}' 국내주식 차트 데이터를 불러올 수 없습니다."}), 404
         except Exception as e:
             return jsonify({"error": f"국내주식 차트 조회 실패: {str(e)}"}), 400
 
-    # 해외주식 / 미국 ETF (yfinance)
+    # 해외주식 / 미국 ETF
     try:
-        us_symbol = raw_symbol.upper()
-        yf_map = {
-            "1m": ("1m", "5d", None),
-            "3m": ("1m", "5d", "3min"),
-            "5m": ("5m", "1mo", None),
-            "30m": ("30m", "1mo", None),
-            "1h": ("60m", "3mo", None),
-            "4h": ("60m", "6mo", "240min"),
-            "1d": ("1d", "2y", None),
-            "1wk": ("1wk", "5y", None),
-            "1mo": ("1mo", "10y", None),
-        }
-        yf_interval, yf_period, resample_rule = yf_map[timeframe]
-        tkr = yf.Ticker(us_symbol)
-        hist = tkr.history(period=yf_period, interval=yf_interval, auto_adjust=True)
+        us_symbol = us_alias_hit[0] if us_alias_hit else raw_symbol.upper()
+        stock_name = us_alias_hit[1] if us_alias_hit else us_symbol
 
-        if hist is None or hist.empty:
-            return jsonify({"error": f"'{us_symbol}' 시세 데이터를 찾을 수 없습니다."}), 404
-
-        if isinstance(hist.columns, pd.MultiIndex):
-            hist.columns = [c[0] for c in hist.columns]
-
-        df = hist[["Open", "High", "Low", "Close", "Volume"]].copy()
-        df.columns = ["open", "high", "low", "close", "volume"]
-        df = df.dropna(subset=["open", "close"])
-
-        if resample_rule:
-            df = df.resample(resample_rule, label="left", closed="left").agg({
-                "open": "first",
-                "high": "max",
-                "low": "min",
-                "close": "last",
-                "volume": "sum",
-            }).dropna(subset=["open", "close"])
-
-        df = df.tail(300)
-        is_intraday = timeframe in {"1m", "3m", "5m", "30m", "1h", "4h"}
         candles = []
-        for idx_dt, row in df.iterrows():
-            ts = pd.Timestamp(idx_dt)
-            time_val = int(ts.timestamp()) if is_intraday else ts.strftime("%Y-%m-%d")
-            candles.append({
-                "time": time_val,
-                "open": round(float(row["open"]), 4),
-                "high": round(float(row["high"]), 4),
-                "low": round(float(row["low"]), 4),
-                "close": round(float(row["close"]), 4),
-                "volume": int(row["volume"] or 0),
-            })
+        # 1) yfinance 시도
+        try:
+            tkr = yf.Ticker(us_symbol)
+            hist = tkr.history(period=yf_period, interval=yf_interval, auto_adjust=True)
+            if hist is not None and not hist.empty:
+                if isinstance(hist.columns, pd.MultiIndex):
+                    hist.columns = [c[0] for c in hist.columns]
+                df = hist[["Open", "High", "Low", "Close", "Volume"]].copy()
+                df.columns = ["open", "high", "low", "close", "volume"]
+                df = df.dropna(subset=["open", "close"])
+                if resample_rule:
+                    df = df.resample(resample_rule, label="left", closed="left").agg({
+                        "open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum",
+                    }).dropna(subset=["open", "close"])
+                df = df.tail(300)
+                for idx_dt, row in df.iterrows():
+                    ts = pd.Timestamp(idx_dt)
+                    time_val = int(ts.timestamp()) if is_intraday else ts.strftime("%Y-%m-%d")
+                    candles.append({
+                        "time": time_val,
+                        "open": round(float(row["open"]), 4),
+                        "high": round(float(row["high"]), 4),
+                        "low": round(float(row["low"]), 4),
+                        "close": round(float(row["close"]), 4),
+                        "volume": int(row["volume"] or 0),
+                    })
+        except Exception:
+            pass
 
-        current_price = candles[-1]["close"] if candles else 0
+        # 2) Yahoo v8 Chart HTTP 폴백
+        if not candles:
+            candles, yf_nm = _fetch_yf_v8_sim_candles(us_symbol, yf_interval, yf_period, resample_rule, is_intraday)
+            if yf_nm and stock_name == us_symbol:
+                stock_name = yf_nm
+
+        # 3) 영문 기업명(예: "Apple", "Tesla")인 경우 Yahoo Search로 티커 변환 후 재조회
+        if not candles and not us_alias_hit:
+            yf_found = _search_yahoo_ticker_fallback(raw_symbol)
+            if yf_found and yf_found.get("ticker") and yf_found["ticker"].upper() != us_symbol:
+                us_symbol = yf_found["ticker"].upper()
+                stock_name = yf_found.get("name") or us_symbol
+                candles, _ = _fetch_yf_v8_sim_candles(us_symbol, yf_interval, yf_period, resample_rule, is_intraday)
+
+        # 4) 로컬 data_cache.csv 폴백 (SPY, QQQ, SOXL, TQQQ 등)
+        if not candles and not is_intraday:
+            local_cache_path = CACHE_FILE if os.path.exists(CACHE_FILE) else BUNDLED_CACHE_FILE
+            if local_cache_path and os.path.exists(local_cache_path):
+                try:
+                    cdf = pd.read_csv(local_cache_path, index_col=0, parse_dates=True)
+                    if us_symbol in cdf.columns:
+                        s = cdf[us_symbol].dropna()
+                        if timeframe == "1wk":
+                            s = s.resample("W").last().dropna()
+                        elif timeframe == "1mo":
+                            s = s.resample("ME").last().dropna()
+                        s = s.tail(300)
+                        prev_v = None
+                        for idx_dt, val in s.items():
+                            c_v = round(float(val), 4)
+                            o_v = prev_v if prev_v is not None else c_v
+                            candles.append({
+                                "time": pd.Timestamp(idx_dt).strftime("%Y-%m-%d"),
+                                "open": o_v, "high": max(o_v, c_v), "low": min(o_v, c_v), "close": c_v, "volume": 0,
+                            })
+                            prev_v = c_v
+                except Exception:
+                    pass
+
+        if not candles:
+            return jsonify({"error": f"'{raw_symbol}' 시세 데이터를 찾을 수 없습니다."}), 404
+
+        current_price = candles[-1]["close"]
         change_pct = 0.0
         if len(candles) >= 2 and candles[-2]["close"] > 0:
             change_pct = round(((current_price - candles[-2]["close"]) / candles[-2]["close"]) * 100.0, 2)
-
-        stock_name = us_symbol
-        try:
-            info = tkr.info or {}
-            stock_name = info.get("shortName") or info.get("longName") or us_symbol
-        except Exception:
-            pass
 
         return jsonify({
             "symbol": us_symbol,
@@ -4218,7 +4380,6 @@ def api_sim_chart():
         })
     except Exception as e:
         return jsonify({"error": f"해외주식 차트 조회 실패: {str(e)}"}), 500
-
 
 
 # ==============================================================================
@@ -5150,8 +5311,9 @@ def _resolve_stock_seasonality_query(query: str):
                 suffix = ".KQ" if "KOSDAQ" in mkt else ".KS"
                 return {"ticker": f"{code}{suffix}", "name": nm, "market": "KR", "currency": "KRW"}
 
-    # 3) 3단계: Yahoo Finance Search API 폴백 (한글 포함 미발견 또는 영문명 검색)
-    if has_korean or (" " in q):
+    # 3) 3단계: Yahoo Finance Search API 폴백 (한글 미발견 또는 영문 기업명/티커 검색)
+    looks_like_name = has_korean or (" " in q) or (len(q) > 5) or (not q.isupper())
+    if looks_like_name:
         yf_found = _search_yahoo_ticker_fallback(q)
         if yf_found:
             return yf_found
@@ -5303,7 +5465,7 @@ def _fetch_monthly_ohlc_and_quote(ticker: str, fallback_name: str, market: str):
         for cand in candidates:
             try:
                 url = f"https://query1.finance.yahoo.com/v8/finance/chart/{cand}?range=max&interval=1mo"
-                r = _req.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=8)
+                r = _req.get(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}, timeout=8)
                 if r.status_code == 200:
                     payload = r.json().get("chart", {}).get("result", [])
                     if payload:
@@ -5482,6 +5644,35 @@ def api_stock_seasonality_suggest():
         })
         if len(suggestions) >= 10:
             break
+
+    # 4) 영문 포함 시 Yahoo Finance Search API로 미국/글로벌 종목 자동완성 보강
+    if re.search(r"[A-Za-z]", q) and len(suggestions) < 8:
+        try:
+            import requests as _req
+            yh_url = f"https://query2.finance.yahoo.com/v1/finance/search?q={_req.utils.quote(q)}&quotesCount=6&newsCount=0"
+            yr = _req.get(yh_url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}, timeout=4)
+            if yr.status_code == 200:
+                for qt in (yr.json().get("quotes") or []):
+                    sym = str(qt.get("symbol") or "").strip()
+                    qtype = str(qt.get("quoteType") or "").upper()
+                    if not sym or qtype not in ("EQUITY", "ETF", "INDEX", ""):
+                        continue
+                    if sym in seen_codes:
+                        continue
+                    seen_codes.add(sym)
+                    nm = qt.get("shortname") or qt.get("longname") or sym
+                    is_kr_sym = sym.endswith(".KS") or sym.endswith(".KQ")
+                    suggestions.append({
+                        "ticker": sym,
+                        "code": sym.split(".")[0],
+                        "name": nm,
+                        "market": "KR" if is_kr_sym else "US",
+                        "market_label": qt.get("exchDisp") or ("KRX" if is_kr_sym else "US"),
+                    })
+                    if len(suggestions) >= 10:
+                        break
+        except Exception:
+            pass
 
     return jsonify({"suggestions": suggestions[:10]})
 

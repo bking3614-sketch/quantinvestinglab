@@ -49,7 +49,9 @@
       aiStyle: "value",
       role: "퍼센트 계산 도우미",
       color: "#ffd600",
-      sprite: "images/chars/char_lumi.png?v=20261209_cyber_banana",
+      sprite: "images/sprites/lumi_idle.png?v=20261209_sprites",
+      spriteSheet: "images/sprites/lumi_sheet.png?v=20261209_sprites",
+      spriteIdle: "images/sprites/lumi_idle.png?v=20261209_sprites",
       perkText: "노란 바나나 껍질 로봇 & 붐박스 · 퀴즈 정답 시 +200C 보너스",
       perkType: "quiz_bonus",
     },
@@ -61,7 +63,9 @@
       aiStyle: "momentum",
       role: "성장주 탐험가",
       color: "#00f0ff",
-      sprite: "images/chars/char_astro.png?v=20261209_cyber_banana",
+      sprite: "images/sprites/astro_idle.png?v=20261209_sprites",
+      spriteSheet: "images/sprites/astro_sheet.png?v=20261209_sprites",
+      spriteIdle: "images/sprites/astro_idle.png?v=20261209_sprites",
       perkText: "네온 고글 & 바나나 스케이트보드 탐험가 · 성장주 매수 5% 할인",
       perkType: "growth_discount",
     },
@@ -73,7 +77,9 @@
       aiStyle: "dividend",
       role: "배당·복리 마법사",
       color: "#ff2a85",
-      sprite: "images/chars/char_stella.png?v=20261209_cyber_banana",
+      sprite: "images/sprites/stella_idle.png?v=20261209_sprites",
+      spriteSheet: "images/sprites/stella_sheet.png?v=20261209_sprites",
+      spriteIdle: "images/sprites/stella_idle.png?v=20261209_sprites",
       perkText: "보라빛 네온 날개 & 별 마법봉 요정 · 출발지 배당금 +25% 마법",
       perkType: "div_boost",
     },
@@ -85,7 +91,9 @@
       aiStyle: "diversify",
       role: "분산투자 연구원",
       color: "#fb923c",
-      sprite: "images/chars/char_coby.png?v=20261209_cyber_banana",
+      sprite: "images/sprites/coby_idle.png?v=20261209_sprites",
+      spriteSheet: "images/sprites/coby_sheet.png?v=20261209_sprites",
+      spriteIdle: "images/sprites/coby_idle.png?v=20261209_sprites",
       perkText: "황금 렌치 사이버 정비사 · 3종 이상 보유 시 턴당 +150C",
       perkType: "diversify_bonus",
     },
@@ -97,7 +105,9 @@
       aiStyle: "balanced",
       role: "퀀트 대장 파일럿",
       color: "#b938ff",
-      sprite: "images/chars/char_bany.png?v=20261209_cyber_banana",
+      sprite: "images/sprites/bany_idle.png?v=20261209_sprites",
+      spriteSheet: "images/sprites/bany_sheet.png?v=20261209_sprites",
+      spriteIdle: "images/sprites/bany_idle.png?v=20261209_sprites",
       perkText: "바나나 헤드폰 & 홀로그램 패드 퀀트 대장 · 2종 이상 보유 시 턴당 +100C",
       perkType: "pilot_compound",
     },
@@ -107,7 +117,20 @@
   function getCharacterSvg(charId, widthPx) {
     const ch = CHARACTERS.find((c) => c.id === charId) || CHARACTERS[0];
     const w = widthPx || 44;
-    return `<img src="${ch.sprite}" alt="${escapeHtml(ch.name)}" class="qs-char-sprite" width="${w}" style="width:${w}px;height:auto;" draggable="false" />`;
+    return `<img src="${ch.spriteIdle || ch.sprite}" alt="${escapeHtml(ch.name)}" class="qs-char-sprite" width="${w}" style="width:${w}px;height:auto;" draggable="false" />`;
+  }
+
+  function getBoardSpriteActorHtml(player) {
+    const ch = CHARACTERS.find((c) => c.id === player.charId) || CHARACTERS[0];
+    const row = typeof player.spriteRow === "number" ? player.spriteRow : 3;
+    const col = typeof player.spriteCol === "number" ? player.spriteCol : 1;
+    return `<div class="qs-sprite-actor" style="background-image:url('${ch.spriteSheet || ch.sprite}');--row:${row};--col:${col};" aria-label="${escapeHtml(ch.name)}"></div>`;
+  }
+
+  function getCharCardPreviewHtml(charId, widthPx) {
+    const ch = CHARACTERS.find((c) => c.id === charId) || CHARACTERS[0];
+    const sheetUrl = ch.spriteSheet || ch.sprite;
+    return `${getCharacterSvg(charId, widthPx)}<div class="qs-char-turn-preview" style="background-image:url('${sheetUrl}');" aria-hidden="true"></div>`;
   }
 
 
@@ -1243,7 +1266,90 @@
         facingEl.classList.remove("face-left", "face-right");
         facingEl.classList.add(p.facing || getFacingByPos(p.pos));
       }
+
+      const actorEl = tokenEl.querySelector(".qs-sprite-actor");
+      if (actorEl) {
+        actorEl.style.setProperty("--row", String(typeof p.spriteRow === "number" ? p.spriteRow : 3));
+        actorEl.style.setProperty("--col", String(typeof p.spriteCol === "number" ? p.spriteCol : 1));
+      }
     });
+  }
+
+  // ── 4x3 스프라이트 방향 계산 & 보행/세리머니 프레임 루프 ────────────────
+  const WALK_CYCLE_COLS = [0, 1, 2, 1];
+  const _spriteTimers = { walk: {}, celeb: {} };
+
+  function getTileCenterCoords(pos) {
+    const root = typeof document !== "undefined" ? document.getElementById(ROOT_ID) : null;
+    if (root) {
+      const tileEl = root.querySelector(`.qs-board-grid .qs-tile[data-tile-idx="${pos}"]`);
+      if (tileEl && typeof tileEl.getBoundingClientRect === "function") {
+        const rect = tileEl.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        }
+      }
+    }
+    const gp = getGridPos(pos);
+    return { x: gp.col, y: gp.row };
+  }
+
+  function getDirectionRowByTiles(fromPos, toPos) {
+    const c1 = getTileCenterCoords(fromPos);
+    const c2 = getTileCenterCoords(toPos);
+    const dx = c2.x - c1.x;
+    const dy = c2.y - c1.y;
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      return dx >= 0 ? 1 : 2; // 1: 오른쪽, 2: 왼쪽
+    }
+    return dy < 0 ? 0 : 3; // 0: 위쪽(뒤), 3: 아래쪽(앞)
+  }
+
+  function applySpriteFrameDOM(pIdx) {
+    const p = state.players[pIdx];
+    const root = typeof document !== "undefined" ? document.getElementById(ROOT_ID) : null;
+    if (!p || !root) return;
+    const actorEl = root.querySelector(`.qs-token[data-pidx="${pIdx}"] .qs-sprite-actor`);
+    if (actorEl) {
+      actorEl.style.setProperty("--row", String(typeof p.spriteRow === "number" ? p.spriteRow : 3));
+      actorEl.style.setProperty("--col", String(typeof p.spriteCol === "number" ? p.spriteCol : 1));
+    }
+  }
+
+  function startWalkSpriteLoop(pIdx) {
+    const p = state.players[pIdx];
+    if (!p) return;
+    if (_spriteTimers.celeb[pIdx]) {
+      clearInterval(_spriteTimers.celeb[pIdx]);
+      delete _spriteTimers.celeb[pIdx];
+    }
+    if (_spriteTimers.walk[pIdx]) return;
+    let step = 0;
+    p.spriteCol = WALK_CYCLE_COLS[0];
+    applySpriteFrameDOM(pIdx);
+    _spriteTimers.walk[pIdx] = setInterval(() => {
+      const curr = state.players[pIdx];
+      if (!curr || curr.animState !== "is-moving") {
+        stopWalkSpriteLoop(pIdx);
+        return;
+      }
+      step = (step + 1) % WALK_CYCLE_COLS.length;
+      curr.spriteCol = WALK_CYCLE_COLS[step];
+      applySpriteFrameDOM(pIdx);
+    }, 110);
+  }
+
+  function stopWalkSpriteLoop(pIdx) {
+    if (_spriteTimers.walk[pIdx]) {
+      clearInterval(_spriteTimers.walk[pIdx]);
+      delete _spriteTimers.walk[pIdx];
+    }
+    const p = state.players[pIdx];
+    if (p) {
+      p.spriteRow = 3;
+      p.spriteCol = 1;
+      applySpriteFrameDOM(pIdx);
+    }
   }
 
   function spawnLandRipple(tileIdx) {
@@ -1267,17 +1373,39 @@
   function triggerCelebration(playerIdx, silentSfx) {
     const p = state.players[playerIdx];
     if (!p) return;
+    if (_spriteTimers.walk[playerIdx]) {
+      clearInterval(_spriteTimers.walk[playerIdx]);
+      delete _spriteTimers.walk[playerIdx];
+    }
+    if (_spriteTimers.celeb[playerIdx]) {
+      clearInterval(_spriteTimers.celeb[playerIdx]);
+      delete _spriteTimers.celeb[playerIdx];
+    }
     p.animState = "is-celebrate";
+    p.spriteRow = 3;
+    let cStep = 0;
+    p.spriteCol = WALK_CYCLE_COLS[0];
     syncTokenPositionsDOM();
     if (!silentSfx) {
       QuantStarsAudio.playSfx("sellProfit");
     }
+    _spriteTimers.celeb[playerIdx] = setInterval(() => {
+      cStep = (cStep + 1) % WALK_CYCLE_COLS.length;
+      p.spriteCol = WALK_CYCLE_COLS[cStep];
+      applySpriteFrameDOM(playerIdx);
+    }, 95);
     setTimeout(() => {
+      if (_spriteTimers.celeb[playerIdx]) {
+        clearInterval(_spriteTimers.celeb[playerIdx]);
+        delete _spriteTimers.celeb[playerIdx];
+      }
       if (p.animState === "is-celebrate") {
         p.animState = "is-idle";
+        p.spriteRow = 3;
+        p.spriteCol = 1;
         syncTokenPositionsDOM();
       }
-    }, 950);
+    }, 1050);
   }
 
   function renderTwoLineTitleHtml(extraClass) {
@@ -1489,9 +1617,11 @@
       }
 
       let remaining = sum;
+      startWalkSpriteLoop(pIdx);
       function hopRemote() {
         if (remaining <= 0) {
           player.animState = "is-idle";
+          stopWalkSpriteLoop(pIdx);
           state._remoteAnimUntil = 0;
           state.isBusy = false;
           syncTokenPositionsDOM();
@@ -1503,9 +1633,11 @@
           return;
         }
         remaining -= 1;
-        const nextPos = (player.pos + 1) % TOTAL_TILES;
+        const prevPos = player.pos;
+        const nextPos = (prevPos + 1) % TOTAL_TILES;
         player.pos = nextPos;
         player.facing = getFacingByPos(nextPos);
+        player.spriteRow = getDirectionRowByTiles(prevPos, nextPos);
         player.animState = "is-moving";
         QuantStarsAudio.playSfx("stepJump");
         syncTokenPositionsDOM();
@@ -1729,7 +1861,7 @@
 
     const charShowcaseHtml = CHARACTERS.map((c) => `
       <div class="qs-char-card" style="cursor:default;--char-glow:${c.color};">
-        <div class="qs-char-preview">${getCharacterSvg(c.id, 62)}</div>
+        <div class="qs-char-preview">${getCharCardPreviewHtml(c.id, 62)}</div>
         <div class="qs-char-name">${c.fullName}</div>
         <span class="qs-char-role">${c.role}</span>
         <div class="qs-char-perk">${c.perkText}</div>
@@ -1740,7 +1872,7 @@
       const selected = state.selectedCharId === c.id ? "selected" : "";
       return `
         <button type="button" class="qs-char-card ${selected}" data-char-id="${c.id}" style="--char-glow:${c.color};">
-          <div class="qs-char-preview">${getCharacterSvg(c.id, 54)}</div>
+          <div class="qs-char-preview">${getCharCardPreviewHtml(c.id, 58)}</div>
           <div class="qs-char-name" style="font-size:0.88rem;">${c.name}</div>
           <span class="qs-char-role" style="font-size:0.68rem;">${selected ? "✅ 선택됨" : c.role}</span>
         </button>
@@ -1947,7 +2079,7 @@
       return `
         <button type="button" class="qs-char-card ${isMine ? "selected" : ""} ${isTaken ? "is-taken" : ""}" style="--char-glow:${ch.color};"
           data-qs-grp-char="${ch.id}" ${isTaken ? "disabled" : ""}>
-          <div class="qs-char-preview">${getCharacterSvg(ch.id, 52)}</div>
+          <div class="qs-char-preview">${getCharCardPreviewHtml(ch.id, 56)}</div>
           <div class="qs-char-name" style="font-size:0.9rem;">${ch.name}</div>
           <span class="qs-char-role">${isMine ? "✅ 내 캐릭터" : isTaken ? `🔒 ${escapeHtml(owner.nickname)}` : ch.role}</span>
         </button>
@@ -2294,9 +2426,10 @@
         <span class="qs-token-tag" style="border-color:${p.color};">${escapeHtml(p.shortName)}</span>
         <div class="qs-token-motion">
           <div class="qs-token-facing ${p.facing}">
-            ${getCharacterSvg(p.charId, 42)}
+            ${getBoardSpriteActorHtml(p)}
           </div>
         </div>
+        <div class="qs-sprite-shadow"></div>
         <div class="qs-token-neon-ring"></div>
       </div>
     `
@@ -2408,7 +2541,7 @@
                     <div class="qs-core-orb-wrap">
                       <div class="qs-core-orbit orbit-cyan"></div>
                       <div class="qs-core-orbit orbit-pink"></div>
-                      <img src="images/nano_banana_core.png?v=20261209_cyber_banana" alt="나노 바나나 코어" class="qs-core-img" draggable="false" />
+                      <img src="images/quant_star_core.png?v=20261210_pastel_star" alt="프리즘 스타 코어" class="qs-core-img" draggable="false" />
                     </div>
                     <div class="qs-holo-candles right">
                       <span class="qs-candle up" style="--h:18px;"></span>
@@ -3384,18 +3517,23 @@
     const player = state.players[pIdx];
     let remaining = steps;
 
+    startWalkSpriteLoop(pIdx);
+
     function stepOnce() {
       if (remaining <= 0) {
         player.animState = "is-idle";
+        stopWalkSpriteLoop(pIdx);
         syncTokenPositionsDOM();
         onComplete();
         return;
       }
 
       remaining -= 1;
-      const nextPos = (player.pos + 1) % TOTAL_TILES;
+      const prevPos = player.pos;
+      const nextPos = (prevPos + 1) % TOTAL_TILES;
       player.pos = nextPos;
       player.facing = getFacingByPos(nextPos);
+      player.spriteRow = getDirectionRowByTiles(prevPos, nextPos);
       player.animState = "is-moving";
 
       QuantStarsAudio.playSfx("stepJump");
