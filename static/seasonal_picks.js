@@ -13223,17 +13223,36 @@ window.SEASONAL_PICKS_DATA = {
   async function loadSuggestions(q) {
     const listEl = document.getElementById('ssSuggestList');
     if (!listEl) return;
-    if (!q || q.trim().length < 1) {
+    const trimmed = (q || '').trim();
+    if (trimmed.length < 1) {
       listEl.style.display = 'none';
       return;
     }
     try {
-      const r = await fetch(`/api/stock-seasonality/suggest?q=${encodeURIComponent(q.trim())}`);
-      const d = await r.json();
-      const arr = d.suggestions || [];
+      let arr = [];
+      try {
+        const r = await fetch(`/api/stock-seasonality/suggest?q=${encodeURIComponent(trimmed)}`);
+        const d = await r.json();
+        arr = Array.isArray(d.suggestions) ? d.suggestions : [];
+      } catch (_) {}
+      // 실험실(/api/search_ticker) 자동완성 폴백
       if (!arr.length) {
-        listEl.style.display = 'none';
-        return;
+        try {
+          const r2 = await fetch(`/api/search_ticker?q=${encodeURIComponent(trimmed)}`);
+          const d2 = await r2.json();
+          if (d2 && d2.status === 'success' && Array.isArray(d2.results)) {
+            arr = d2.results.map((it) => ({
+              ticker: it.symbol,
+              code: (it.symbol || '').split('.')[0],
+              name: it.name || it.symbol,
+              market: (it.symbol || '').endsWith('.KS') || (it.symbol || '').endsWith('.KQ') ? 'KR' : 'US',
+              market_label: it.category || ''
+            }));
+          }
+        } catch (_) {}
+      }
+      if (!arr.length) {
+        arr = [{ ticker: trimmed, code: trimmed, name: `직접 조회: ${trimmed}`, market: '', market_label: '직접입력' }];
       }
       listEl.innerHTML = arr.map((it) => {
         const codeStr = it.code || it.ticker || '';
@@ -13362,6 +13381,7 @@ window.SEASONAL_PICKS_DATA = {
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    if (typeof window.initStockSeasonalityIfNeeded === 'function') window.initStockSeasonalityIfNeeded();
     const inp = document.getElementById('gtaReleaseDateInput');
     if (!inp) return;
     try {

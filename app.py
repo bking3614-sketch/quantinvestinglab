@@ -5232,8 +5232,24 @@ def _load_krx_master_list():
 def _search_yahoo_ticker_fallback(query: str):
     import requests as _req
     try:
+        yf_search = yf.Search(query, max_results=6)
+        quotes = getattr(yf_search, "quotes", []) or []
+        for qt in quotes:
+            sym = str(qt.get("symbol") or "").strip()
+            if sym:
+                nm = qt.get("shortname") or qt.get("longname") or sym
+                is_kr = sym.endswith(".KS") or sym.endswith(".KQ")
+                return {
+                    "ticker": sym,
+                    "name": nm,
+                    "market": "KR" if is_kr else "US",
+                    "currency": "KRW" if is_kr else "USD",
+                }
+    except Exception:
+        pass
+    try:
         url = f"https://query2.finance.yahoo.com/v1/finance/search?q={_req.utils.quote(query)}&quotesCount=6&newsCount=0"
-        r = _req.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=5)
+        r = _req.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=4)
         if r.status_code == 200:
             quotes = r.json().get("quotes") or []
             for qt in quotes:
@@ -5638,34 +5654,59 @@ def api_stock_seasonality_suggest():
         if len(suggestions) >= 10:
             break
 
-    # 4) 영문 포함 시 Yahoo Finance Search API로 미국/글로벌 종목 자동완성 보강
+    # 3-b) 내장 TICKER_INFO 매칭 (SOXL, TQQQ, QQQ, SPY 등)
+    q_lower = q.lower()
+    for sym, d in TICKER_INFO.items():
+        if sym in ("BIL", "SGOV"):
+            continue
+        name_kr = d.get("name_kr", "")
+        if q_lower in sym.lower() or q_lower in name_kr.lower():
+            if sym not in seen_codes:
+                seen_codes.add(sym)
+                suggestions.append({
+                    "ticker": sym,
+                    "code": sym,
+                    "name": f"{name_kr} ({sym})",
+                    "market": "US",
+                    "market_label": d.get("category", "ETF"),
+                })
+
+    # 4) 영문 포함 시 yf.Search 우선 (실험실과 동일 엔진) -> query2 HTTP 폴백
     if re.search(r"[A-Za-z]", q) and len(suggestions) < 8:
+        quotes = []
         try:
-            import requests as _req
-            yh_url = f"https://query2.finance.yahoo.com/v1/finance/search?q={_req.utils.quote(q)}&quotesCount=6&newsCount=0"
-            yr = _req.get(yh_url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}, timeout=4)
-            if yr.status_code == 200:
-                for qt in (yr.json().get("quotes") or []):
-                    sym = str(qt.get("symbol") or "").strip()
-                    qtype = str(qt.get("quoteType") or "").upper()
-                    if not sym or qtype not in ("EQUITY", "ETF", "INDEX", ""):
-                        continue
-                    if sym in seen_codes:
-                        continue
-                    seen_codes.add(sym)
-                    nm = qt.get("shortname") or qt.get("longname") or sym
-                    is_kr_sym = sym.endswith(".KS") or sym.endswith(".KQ")
-                    suggestions.append({
-                        "ticker": sym,
-                        "code": sym.split(".")[0],
-                        "name": nm,
-                        "market": "KR" if is_kr_sym else "US",
-                        "market_label": qt.get("exchDisp") or ("KRX" if is_kr_sym else "US"),
-                    })
-                    if len(suggestions) >= 10:
-                        break
+            yf_s = yf.Search(q, max_results=8)
+            quotes = getattr(yf_s, "quotes", []) or []
         except Exception:
-            pass
+            quotes = []
+        if not quotes:
+            try:
+                import requests as _req
+                yh_url = f"https://query2.finance.yahoo.com/v1/finance/search?q={_req.utils.quote(q)}&quotesCount=6&newsCount=0"
+                yr = _req.get(yh_url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}, timeout=4)
+                if yr.status_code == 200:
+                    quotes = yr.json().get("quotes") or []
+            except Exception:
+                quotes = []
+        for qt in quotes:
+            sym = str(qt.get("symbol") or "").strip()
+            qtype = str(qt.get("quoteType") or "").upper()
+            if not sym or qtype not in ("EQUITY", "ETF", "INDEX", ""):
+                continue
+            if sym in seen_codes:
+                continue
+            seen_codes.add(sym)
+            nm = qt.get("shortname") or qt.get("longname") or sym
+            is_kr_sym = sym.endswith(".KS") or sym.endswith(".KQ")
+            suggestions.append({
+                "ticker": sym,
+                "code": sym.split(".")[0],
+                "name": nm,
+                "market": "KR" if is_kr_sym else "US",
+                "market_label": qt.get("exchDisp") or ("KRX" if is_kr_sym else "US"),
+            })
+            if len(suggestions) >= 10:
+                break
 
     return jsonify({"suggestions": suggestions[:10]})
 
