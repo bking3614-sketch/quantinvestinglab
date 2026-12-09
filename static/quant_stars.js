@@ -110,6 +110,1048 @@
     return `<img src="${ch.sprite}" alt="${escapeHtml(ch.name)}" class="qs-char-sprite" width="${w}" style="width:${w}px;height:auto;" draggable="false" />`;
   }
 
+
+  const COMPANIES = {
+    starchip: {
+      id: "starchip",
+      name: "스타칩 반도체",
+      emoji: "💎",
+      sector: "기술·성장주",
+      styleTag: "성장주",
+      bandClass: "sector-semi",
+      chartColor: "#38bdf8",
+      basePrice: INITIAL_STOCK_PRICE,
+      dividend: 80,
+      baseProfitStars: 5,
+    },
+    botmaker: {
+      id: "botmaker",
+      name: "봇메이커 로보틱스",
+      emoji: "🤖",
+      sector: "성장주",
+      styleTag: "성장주",
+      bandClass: "sector-robo",
+      chartColor: "#a855f7",
+      basePrice: INITIAL_STOCK_PRICE,
+      dividend: 50,
+      baseProfitStars: 4,
+    },
+    solarwing: {
+      id: "solarwing",
+      name: "솔라윙 에너지",
+      emoji: "☀️",
+      sector: "친환경·배당",
+      styleTag: "배당·가치주",
+      bandClass: "sector-solar",
+      chartColor: "#34d399",
+      basePrice: INITIAL_STOCK_PRICE,
+      dividend: 110,
+      baseProfitStars: 4,
+    },
+    cosmofood: {
+      id: "cosmofood",
+      name: "코스모 푸드랩",
+      emoji: "🍎",
+      sector: "필수소비재·고배당",
+      styleTag: "배당주",
+      bandClass: "sector-food",
+      chartColor: "#fb923c",
+      basePrice: INITIAL_STOCK_PRICE,
+      dividend: 150,
+      baseProfitStars: 4,
+    },
+    galaxy: {
+      id: "galaxy",
+      name: "갤럭시 우주항공",
+      emoji: "🚀",
+      sector: "미래산업",
+      styleTag: "성장주",
+      bandClass: "sector-space",
+      chartColor: "#818cf8",
+      basePrice: INITIAL_STOCK_PRICE,
+      dividend: 60,
+      baseProfitStars: 3,
+    },
+    bioheal: {
+      id: "bioheal",
+      name: "바이오힐 제약",
+      emoji: "🧬",
+      sector: "헬스케어",
+      styleTag: "가치·성장주",
+      bandClass: "sector-bio",
+      chartColor: "#f472b6",
+      basePrice: INITIAL_STOCK_PRICE,
+      dividend: 100,
+      baseProfitStars: 4,
+    },
+  };
+
+  // ── 24칸 순환 보드판 (부동산 0칸) ───────────────────────────────────────
+  const BOARD_TILES = [
+    { idx: 0, type: "start", emoji: "🛸", name: "우주 정거장", sub: "월급+배당", bandClass: "special-start" },
+    { idx: 1, type: "company", companyId: "starchip" },
+    { idx: 2, type: "company", companyId: "solarwing" },
+    { idx: 3, type: "news", emoji: "📰", name: "우주 뉴스 속보", sub: "80% 예측", bandClass: "special-news" },
+    { idx: 4, type: "company", companyId: "botmaker" },
+    { idx: 5, type: "tax", emoji: "💰", name: "퀀트 세금·수수료 정산소", sub: "거래세 정산", bandClass: "special-tax" },
+    { idx: 6, type: "asteroid", emoji: "❄️", name: "서킷브레이커 소행성", sub: "2턴 휴식", bandClass: "special-asteroid" },
+    { idx: 7, type: "company", companyId: "cosmofood" },
+    { idx: 8, type: "quant_lab", emoji: "📊", name: "퀀트 팩터 연구소", sub: "저PER·퀴즈", bandClass: "special-lab" },
+    { idx: 9, type: "company", companyId: "starchip" },
+    { idx: 10, type: "company", companyId: "galaxy" },
+    { idx: 11, type: "company", companyId: "bioheal" },
+    { idx: 12, type: "coin_challenge", emoji: "🪙", name: "확률 챌린지", sub: "우주 동전", bandClass: "special-warp" },
+    { idx: 13, type: "company", companyId: "botmaker" },
+    { idx: 14, type: "company", companyId: "solarwing" },
+    { idx: 15, type: "news", emoji: "📰", name: "우주 뉴스 속보", sub: "특종 예측", bandClass: "special-news" },
+    { idx: 16, type: "company", companyId: "cosmofood" },
+    { idx: 17, type: "festival", emoji: "🔥", name: "퀀트 축제", sub: "배당·주가 2배", bandClass: "special-start" },
+    { idx: 18, type: "warp", emoji: "🌀", name: "퀀트 워프 게이트", sub: "원하는 기업", bandClass: "special-warp" },
+    { idx: 19, type: "company", companyId: "starchip" },
+    { idx: 20, type: "company", companyId: "galaxy" },
+    { idx: 21, type: "news", emoji: "📰", name: "우주 뉴스 속보", sub: "긴급 정보", bandClass: "special-news" },
+    { idx: 22, type: "company", companyId: "botmaker" },
+    { idx: 23, type: "company", companyId: "bioheal" },
+  ];
+
+  // ── 80% 신뢰도 / 20% 반전 뉴스 예고 덱 (Stockpile 스타일 정보 추론) ───────
+  const FORECAST_DECK = [
+    {
+      companyId: "starchip",
+      direction: 1,
+      expectedPct: 0.25,
+      headline: "다음 라운드에 AI·반도체 수요 폭발 전망! (신뢰도 80%)",
+      hitMsg: "AI 데이터센터 대량 주문 확정! 스타칩 반도체 주가가 급등했습니다!",
+      missMsg: "반전 루머! AI 칩 주문이 다음 분기로 연기되며 스타칩 반도체가 하락했습니다!",
+    },
+    {
+      companyId: "botmaker",
+      direction: 1,
+      expectedPct: 0.22,
+      headline: "우주 정거장 로봇 도우미 1만 대 계약 임박 전망! (신뢰도 80%)",
+      hitMsg: "로봇 대량 계약 체결 성공! 봇메이커 로보틱스가 크게 올랐습니다!",
+      missMsg: "반전 루머! 로봇 배터리 재검토 소식에 봇메이커 로보틱스가 조정을 받았습니다!",
+    },
+    {
+      companyId: "solarwing",
+      direction: 1,
+      expectedPct: 0.20,
+      headline: "은하계 친환경 태양광 보조금 확대 예상! (신뢰도 80%)",
+      hitMsg: "친환경 보조금 법안 통과! 솔라윙 에너지 주가가 상승했습니다!",
+      missMsg: "반전 루머! 보조금 심사가 보류되며 솔라윙 에너지가 소폭 하락했습니다!",
+    },
+    {
+      companyId: "cosmofood",
+      direction: 1,
+      expectedPct: 0.16,
+      headline: "우주 급식 장기 납품 계약 체결 유력! (신뢰도 80%)",
+      hitMsg: "안정적 우주 급식 계약 완료! 코스모 푸드랩이 상승했습니다!",
+      missMsg: "반전 루머! 우주 식량 원재료 가격 상승으로 코스모 푸드랩이 숨 고르기에 들어갔습니다!",
+    },
+    {
+      companyId: "galaxy",
+      direction: -1,
+      expectedPct: 0.22,
+      headline: "화성 셔틀 연료비 상승으로 우주항공 실적 부진 우려! (신뢰도 80%)",
+      hitMsg: "연료비 부담 현실화! 갤럭시 우주항공 주가가 하락했습니다!",
+      missMsg: "반전 특종! 신형 초절약 엔진 개발 성공으로 갤럭시 우주항공이 오히려 급등했습니다!",
+    },
+    {
+      companyId: "bioheal",
+      direction: 1,
+      expectedPct: 0.24,
+      headline: "무중력 신약 최종 임상 통과 가능성 높음! (신뢰도 80%)",
+      hitMsg: "신약 임상 통과 발표! 바이오힐 제약 주가가 급등했습니다!",
+      missMsg: "반전 루머! 추가 자료 제출 요구로 바이오힐 제약 주가가 하락했습니다!",
+    },
+    {
+      companyId: "starchip",
+      direction: -1,
+      expectedPct: 0.20,
+      headline: "반도체 재고 증가로 일시적 가격 하락 예상! (신뢰도 80%)",
+      hitMsg: "재고 조정 여파로 스타칩 반도체가 하락했습니다!",
+      missMsg: "반전 특종! 재고가 예상보다 빠르게 소진되며 스타칩 반도체가 상승했습니다!",
+    },
+    {
+      companyId: "galaxy",
+      direction: 1,
+      expectedPct: 0.26,
+      headline: "우주 관광 노선 신규 개통 발표 유력! (신뢰도 80%)",
+      hitMsg: "우주 관광 티켓 매진 행렬! 갤럭시 우주항공이 급등했습니다!",
+      missMsg: "반전 루머! 기상 악화로 개통이 연기되며 갤럭시 우주항공이 하락했습니다!",
+    },
+  ];
+
+  // ── 2022 개정 교육과정 (초4~6 수학·사회) 동적 퀴즈 생성기 ────────────────
+  function buildQuizLineChartSvg(points, compLabel) {
+    const w = 320;
+    const h = 110;
+    const padX = 36;
+    const padY = 18;
+    const minV = Math.min(...points) - 100;
+    const maxV = Math.max(...points) + 100;
+    const span = Math.max(100, maxV - minV);
+    const coords = points.map((v, i) => {
+      const x = padX + (i / (points.length - 1)) * (w - padX * 2);
+      const y = h - padY - ((v - minV) / span) * (h - padY * 2);
+      return { x, y, v, r: i + 1 };
+    });
+    const poly = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+    const dots = coords
+      .map(
+        (c) => `
+        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.2" fill="#38bdf8" stroke="#ffffff" stroke-width="1.4"/>
+        <text x="${c.x.toFixed(1)}" y="${(c.y - 8).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fde047">${c.v}C</text>
+        <text x="${c.x.toFixed(1)}" y="${h - 3}" text-anchor="middle" font-size="9" fill="#94a3b8">${c.r}R</text>
+      `
+      )
+      .join("");
+    return `
+      <div class="qs-quiz-chart-box">
+        <div style="font-size:0.74rem;font-weight:800;color:#bae6fd;margin-bottom:4px;">📈 ${compLabel} 라운드별 주가 꺾은선그래프</div>
+        <svg viewBox="0 0 ${w} ${h}" width="100%" height="110" aria-label="주가 꺾은선그래프 문제">
+          <line x1="${padX}" y1="${h - padY}" x2="${w - padX}" y2="${h - padY}" stroke="rgba(148,163,184,0.35)" stroke-width="1"/>
+          <polyline fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linejoin="round" points="${poly}"/>
+          ${dots}
+        </svg>
+      </div>
+    `;
+  }
+
+  function buildCurriculumMission(preferredKind) {
+    const kinds = ["ratio_pct", "line_graph", "prob_avg", "opp_cost", "diversify_profit"];
+    const kind = preferredKind || kinds[Math.floor(Math.random() * kinds.length)];
+
+    if (kind === "ratio_pct") {
+      const compList = Object.values(COMPANIES);
+      const comp = compList[Math.floor(Math.random() * compList.length)];
+      const curP = Math.round((state.prices[comp.id] || INITIAL_STOCK_PRICE) / 100) * 100 || 1000;
+      const pctChoices = [10, 20, 30];
+      const pct = pctChoices[Math.floor(Math.random() * pctChoices.length)];
+      const gain = Math.round((curP * pct) / 100);
+      const ansVal = curP + gain;
+      const wrong1 = curP + pct;
+      const wrong2 = Math.max(100, curP - gain);
+      const opts = [
+        `${formatCoins(ansVal)} 코인`,
+        `${formatCoins(wrong1)} 코인`,
+        `${formatCoins(wrong2)} 코인`,
+      ];
+      return {
+        tag: "📐 2022 수학 [비와 비율 / 백분율]",
+        q: `현재 ${comp.emoji} ${comp.name}의 주가가 ${formatCoins(curP)}코인에서 ${pct}% 올랐습니다. 지금 1주의 가격은 얼마일까요?`,
+        opts,
+        ans: 0,
+        explain: `${formatCoins(curP)}코인의 ${pct}%는 ${formatCoins(gain)}코인이에요! 따라서 ${formatCoins(curP)} + ${formatCoins(gain)} = ${formatCoins(ansVal)}코인이 됩니다.`,
+      };
+    }
+
+    if (kind === "line_graph") {
+      const compList = Object.values(COMPANIES);
+      const comp = compList[Math.floor(Math.random() * compList.length)];
+      const hist = state.priceHistory || [];
+      let pts = [];
+      if (hist.length >= 4) {
+        pts = hist.slice(0, 4).map((h) => h.prices[comp.id] || 1000);
+      } else {
+        pts = [1000, 1100, 1450, 1550];
+      }
+      // 구간 상승폭 계산 후 동률이면 3번째 구간을 명확히 최대 상승 구간으로 보정
+      const deltas = [pts[1] - pts[0], pts[2] - pts[1], pts[3] - pts[2]];
+      let maxIdx = 0;
+      if (deltas[1] > deltas[maxIdx]) maxIdx = 1;
+      if (deltas[2] > deltas[maxIdx]) maxIdx = 2;
+      const maxVal = deltas[maxIdx];
+      if (deltas.filter((d) => d === maxVal).length > 1 || maxVal <= 0) {
+        pts = [1000, 1120, 1520, 1600];
+        maxIdx = 1;
+      }
+      const intervalLabels = ["1라운드 → 2라운드", "2라운드 → 3라운드", "3라운드 → 4라운드"];
+      const bestDiff = pts[maxIdx + 1] - pts[maxIdx];
+      return {
+        tag: "📊 2022 수학 [꺾은선그래프 해석]",
+        chartHtml: buildQuizLineChartSvg(pts, `${comp.emoji} ${comp.name}`),
+        q: "1라운드부터 4라운드까지 주가가 가장 크게 상승한 구간은 언제인가요?",
+        opts: intervalLabels,
+        ans: maxIdx,
+        explain: `꺾은선그래프의 기울기가 가장 가파른 '${intervalLabels[maxIdx]}' 구간에서 +${formatCoins(bestDiff)}코인 올라 가장 크게 상승했어요!`,
+      };
+    }
+
+    if (kind === "prob_avg") {
+      return {
+        tag: "🎲 2022 수학 [평균과 가능성]",
+        q: "적중률이 80%인 뉴스가 10번 나온다면, 이 뉴스가 틀릴 가능성은 몇 번 정도일까요?",
+        opts: ["약 2번 (20%)", "약 5번 (50%)", "약 8번 (80%)"],
+        ans: 0,
+        explain: "전체 100% 중 적중률이 80%이므로, 틀릴 가능성은 100% - 80% = 20%예요. 10번 중 20%는 약 2번입니다!",
+      };
+    }
+
+    if (kind === "opp_cost") {
+      return {
+        tag: "🏛️ 2022 사회 [합리적 선택과 기회비용]",
+        q: "용돈 2,000코인으로 A기업 주식을 샀을 때, 포기해야 하는 다른 선택(예: B기업 주식이나 저축)의 가치를 무엇이라고 할까요?",
+        opts: ["기회비용", "배당수익", "액면분할"],
+        ans: 0,
+        explain: "하나를 선택함으로써 포기해야 하는 다른 대안 중 가장 큰 가치를 '기회비용'이라고 해요!",
+      };
+    }
+
+    return {
+      tag: "🛡️ 2022 사회 [기업의 이윤과 배당 / 위험 분산]",
+      q: "한 회사 주식만 100% 사는 것보다 여러 업종의 주식을 나누어 사는(분산투자) 가장 큰 이유는 무엇일까요?",
+      opts: [
+        "한 기업이 크게 떨어져도 전체 자산의 위험을 줄이고 안정적으로 지킬 수 있어서",
+        "주사위 눈금이 항상 6이 나오기 때문에",
+        "세금과 수수료를 10배 더 내기 위해서",
+      ],
+      ans: 0,
+      explain: "계란을 한 바구니에 담지 않는 분산투자를 하면, 한 회사가 흔들려도 다른 회사와 배당금이 자산을 지켜줘요!",
+    };
+  }
+
+  function getGridPos(index) {
+    if (index <= 6) return { row: 1, col: index + 1 };
+    if (index <= 11) return { row: index - 5, col: 7 };
+    if (index <= 18) return { row: 7, col: 7 - (index - 12) };
+    return { row: 7 - (index - 18), col: 1 };
+  }
+
+  function getFacingByPos(pos) {
+    return pos >= 12 ? "face-left" : "face-right";
+  }
+
+  // ── 오리지널 우주 신스팝 / 칩튠 바운스 BGM (F Major ↔ D Minor, 118 BPM, 32마디 ABCA') & 6종 효과음 ──
+  const QuantStarsAudio = (function () {
+    const BPM = 118;
+    const STEP_SEC = 60 / BPM / 4; // 16분음표 1스텝
+    const BARS = 32;
+    const STEPS_PER_BAR = 16;
+    const TOTAL_STEPS = BARS * STEPS_PER_BAR; // 512 스텝
+
+    // MIDI 음정 -> 주파수 변환
+    const NOTE_BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    function noteToFreq(note) {
+      if (!note) return 0;
+      const m = /^([A-G])([#b]?)(\d)$/.exec(note);
+      if (!m) return 0;
+      let semi = NOTE_BASE[m[1]];
+      if (m[2] === "#") semi += 1;
+      if (m[2] === "b") semi -= 1;
+      const oct = Number(m[3]);
+      const midi = (oct + 1) * 12 + semi;
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    // 마디별 화음·베이스·아르페지오·리드·하모니 설계 (32마디 ABCA')
+    const BAR_DEFS = [
+      // ── A 파트 (1~8마디 · F Major 밝은 우주 출항 테마) ──
+      { bass: "F2", chord: ["F4", "A4", "C5", "E5"], lead: { 0: "F5", 3: "A5", 6: "C6", 8: "A5", 10: "G5", 12: "F5", 14: "A5" } },
+      { bass: "E2", chord: ["E4", "G4", "C5", "E5"], lead: { 0: "G5", 3: "E5", 6: "C5", 8: "E5", 10: "G5", 12: "C6", 14: "G5" } },
+      { bass: "D2", chord: ["D4", "F4", "A4", "C5"], lead: { 0: "F5", 3: "A5", 6: "D6", 8: "C6", 10: "A5", 12: "F5", 14: "A5" } },
+      { bass: "Bb1", chord: ["Bb3", "D4", "F4", "A4"], lead: { 0: "Bb5", 3: "A5", 6: "G5", 8: "F5", 10: "D5", 12: "F5" } },
+      { bass: "F2", chord: ["F4", "A4", "C5", "E5"], lead: { 0: "C5", 2: "F5", 4: "A5", 6: "C6", 8: "F6", 10: "E6", 12: "C6", 14: "A5" } },
+      { bass: "D2", chord: ["D4", "F4", "A4", "C5"], lead: { 0: "D6", 3: "C6", 6: "A5", 8: "F5", 10: "A5", 12: "D6", 14: "A5" } },
+      { bass: "G2", chord: ["G4", "Bb4", "D5", "F5"], lead: { 0: "Bb5", 3: "A5", 6: "G5", 8: "D5", 10: "F5", 12: "G5", 14: "Bb5" } },
+      { bass: "C2", chord: ["C4", "E4", "G4", "Bb4"], lead: { 0: "A5", 3: "G5", 6: "E5", 8: "C5", 10: "E5", 12: "G5", 14: "Bb5" } },
+
+      // ── B 파트 (9~16마디 · Bb Major -> C7 데이터 탐험 전개부: 상승 아르페지오) ──
+      { bass: "Bb1", chord: ["Bb3", "D4", "F4", "A4"], arp: true, lead: { 0: "D5", 4: "F5", 8: "Bb5", 12: "A5" } },
+      { bass: "C2", chord: ["C4", "E4", "G4", "Bb4"], arp: true, lead: { 0: "E5", 4: "G5", 8: "C6", 12: "Bb5" } },
+      { bass: "A1", chord: ["A3", "C4", "E4", "G4"], arp: true, lead: { 0: "E5", 3: "G5", 6: "A5", 10: "C6", 13: "B5" } },
+      { bass: "D2", chord: ["D4", "F4", "A4", "C5"], arp: true, lead: { 0: "A5", 4: "F5", 8: "D5", 12: "F5" } },
+      { bass: "G1", chord: ["G3", "Bb3", "D4", "F4"], arp: true, lead: { 0: "G5", 3: "Bb5", 6: "D6", 10: "C6", 14: "Bb5" } },
+      { bass: "C2", chord: ["C4", "E4", "G4", "Bb4"], arp: true, lead: { 0: "A5", 3: "G5", 6: "E5", 10: "G5", 14: "C6" } },
+      { bass: "F2", chord: ["F4", "A4", "C5", "E5"], arp: true, lead: { 0: "A5", 4: "C6", 8: "F6", 12: "E6" } },
+      { bass: "C2", chord: ["C4", "E4", "G4", "Bb4"], arp: true, lead: { 0: "E6", 3: "D6", 6: "C6", 10: "Bb5", 13: "G5" } },
+
+      // ── C 파트 (17~24마디 · D Minor -> Bb Major 별빛 복리 브릿지: 서정·몽환) ──
+      { bass: "D2", chord: ["D4", "F4", "A4", "C5"], dreamy: true, lead: { 0: "A5", 6: "G5", 10: "F5" } },
+      { bass: "A1", chord: ["A3", "C4", "E4", "G4"], dreamy: true, lead: { 0: "E5", 6: "D5", 10: "C5" } },
+      { bass: "Bb1", chord: ["Bb3", "D4", "F4", "A4"], dreamy: true, lead: { 0: "D5", 4: "F5", 8: "A5", 12: "C6" } },
+      { bass: "A1", chord: ["F4", "A4", "C5", "E5"], dreamy: true, lead: { 0: "C6", 6: "A5", 12: "F5" } },
+      { bass: "G1", chord: ["G3", "Bb3", "D4", "F4"], dreamy: true, lead: { 0: "Bb5", 6: "A5", 10: "G5" } },
+      { bass: "D2", chord: ["D4", "F4", "A4", "C5"], dreamy: true, lead: { 0: "A5", 4: "F5", 8: "D5", 12: "A5" } },
+      { bass: "Bb1", chord: ["Bb3", "D4", "F4", "A4"], dreamy: true, lead: { 0: "D6", 6: "C6", 10: "Bb5" } },
+      { bass: "C2", chord: ["C4", "E4", "G4", "Bb4"], dreamy: true, lead: { 0: "G5", 4: "A5", 8: "Bb5", 12: "C6" } },
+
+      // ── A' 파트 (25~32마디 · F Major 화려한 재현부 + 화음 + 상승 엔딩 코다) ──
+      { bass: "F2", chord: ["F4", "A4", "C5", "E5"], lead: { 0: "F5", 3: "A5", 6: "C6", 8: "A5", 10: "G5", 12: "F5", 14: "A5" }, harm: { 0: "A5", 6: "F6", 12: "A5" } },
+      { bass: "E2", chord: ["E4", "G4", "C5", "E5"], lead: { 0: "G5", 3: "E5", 6: "C5", 8: "E5", 10: "G5", 12: "C6", 14: "G5" }, harm: { 0: "C6", 6: "E5", 12: "E6" } },
+      { bass: "D2", chord: ["D4", "F4", "A4", "C5"], lead: { 0: "F5", 3: "A5", 6: "D6", 8: "C6", 10: "A5", 12: "F5", 14: "A5" }, harm: { 0: "A5", 6: "F6", 12: "A5" } },
+      { bass: "Bb1", chord: ["Bb3", "D4", "F4", "A4"], lead: { 0: "Bb5", 3: "A5", 6: "G5", 8: "F5", 10: "D5", 12: "F5" }, harm: { 0: "D6", 6: "Bb5", 12: "A5" } },
+      { bass: "G2", chord: ["G4", "Bb4", "D5", "F5"], lead: { 0: "Bb5", 3: "A5", 6: "G5", 8: "D5", 10: "F5", 12: "G5", 14: "Bb5" }, harm: { 0: "D6", 6: "Bb5", 12: "D6" } },
+      { bass: "C2", chord: ["C4", "E4", "G4", "Bb4"], lead: { 0: "A5", 3: "G5", 6: "E5", 8: "G5", 10: "Bb5", 12: "C6", 14: "E6" }, harm: { 0: "C6", 12: "E6" } },
+      { bass: "F2", chord: ["F4", "A4", "C5", "E5"], arp: true, lead: { 0: "F5", 2: "A5", 4: "C6", 6: "E6", 8: "F6", 12: "C6" }, harm: { 8: "A5" } },
+      { bass: "C2", chord: ["C4", "F4", "G4", "Bb4"], arp: true, lead: { 0: "D6", 2: "E6", 4: "F6", 8: "C6", 12: "E5", 14: "G5" }, harm: { 4: "A5" } },
+    ];
+
+    let ctx = null;
+    let bgmBus = null;
+    let sfxBus = null;
+    let noiseBuffer = null;
+    let timerId = null;
+    let nextStepTime = 0;
+    let currentStep = 0;
+
+    const audio = {
+      bgmEnabled: true,
+      sfxEnabled: true,
+      isRunning: false,
+      BARS,
+      BPM,
+
+      _ensureContext() {
+        const AC = typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext);
+        if (!AC) return null;
+        if (!ctx) {
+          ctx = new AC();
+          bgmBus = ctx.createGain();
+          bgmBus.gain.value = this.bgmEnabled ? 0.24 : 0.0;
+          bgmBus.connect(ctx.destination);
+
+          sfxBus = ctx.createGain();
+          sfxBus.gain.value = 0.45;
+          sfxBus.connect(ctx.destination);
+
+          const bufLen = Math.floor(ctx.sampleRate * 0.4);
+          noiseBuffer = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+        }
+        if (ctx.state === "suspended") {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      },
+
+      unlock() {
+        const c = this._ensureContext();
+        if (!c) return;
+        if (this.bgmEnabled && !this.isRunning) {
+          this.startBgm();
+        }
+      },
+
+      setBgmEnabled(flag) {
+        this.bgmEnabled = Boolean(flag);
+        if (bgmBus && ctx) {
+          bgmBus.gain.setTargetAtTime(this.bgmEnabled ? 0.24 : 0.0, ctx.currentTime, 0.04);
+        }
+        if (this.bgmEnabled) {
+          this._ensureContext();
+          if (!this.isRunning) this.startBgm();
+        } else {
+          this.stopBgm();
+        }
+      },
+
+      setSfxEnabled(flag) {
+        this.sfxEnabled = Boolean(flag);
+      },
+
+      startBgm() {
+        if (!this.bgmEnabled) return;
+        const c = this._ensureContext();
+        if (!c || this.isRunning) return;
+        this.isRunning = true;
+        currentStep = 0;
+        nextStepTime = c.currentTime + 0.06;
+        timerId = setInterval(() => this._schedulerTick(), 55);
+      },
+
+      stopBgm() {
+        this.isRunning = false;
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      },
+
+      _playBellPluck(time, freq, dur, vol, isDreamy) {
+        if (!ctx || !bgmBus || !freq) return;
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc1.type = isDreamy ? "sine" : "triangle";
+        osc2.type = "sine";
+        osc1.frequency.setValueAtTime(freq, time);
+        osc2.frequency.setValueAtTime(freq * 2, time);
+
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(isDreamy ? 2200 : 3800, time);
+
+        gain.gain.setValueAtTime(0.001, time);
+        gain.gain.linearRampToValueAtTime(vol, time + (isDreamy ? 0.04 : 0.01));
+        gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+        const g2 = ctx.createGain();
+        g2.gain.value = isDreamy ? 0.16 : 0.28;
+
+        osc1.connect(filter);
+        osc2.connect(g2);
+        g2.connect(filter);
+        filter.connect(gain);
+        gain.connect(bgmBus);
+
+        osc1.start(time);
+        osc2.start(time);
+        osc1.stop(time + dur + 0.03);
+        osc2.stop(time + dur + 0.03);
+      },
+
+      _playBassNote(time, freq, dur, vol) {
+        if (!ctx || !bgmBus || !freq) return;
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(freq, time);
+
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(620, time);
+        filter.frequency.exponentialRampToValueAtTime(210, time + dur);
+
+        gain.gain.setValueAtTime(0.001, time);
+        gain.gain.linearRampToValueAtTime(vol, time + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(bgmBus);
+        osc.start(time);
+        osc.stop(time + dur + 0.02);
+      },
+
+      _playPadChord(time, chordNotes, dur, vol) {
+        if (!ctx || !bgmBus || !chordNotes) return;
+        chordNotes.forEach((n) => {
+          const freq = noteToFreq(n);
+          if (!freq) return;
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, time);
+          filter.type = "lowpass";
+          filter.frequency.value = 1400;
+          gain.gain.setValueAtTime(0.001, time);
+          gain.gain.linearRampToValueAtTime(vol, time + 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(bgmBus);
+          osc.start(time);
+          osc.stop(time + dur + 0.04);
+        });
+      },
+
+      _playNoiseDrum(time, kind) {
+        if (!ctx || !bgmBus || !noiseBuffer) return;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        if (kind === "hihat") {
+          filter.type = "highpass";
+          filter.frequency.value = 7200;
+          gain.gain.setValueAtTime(0.045, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
+        } else {
+          filter.type = "bandpass";
+          filter.frequency.value = 1900;
+          gain.gain.setValueAtTime(0.09, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + 0.11);
+        }
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(bgmBus);
+        src.start(time);
+        src.stop(time + 0.12);
+      },
+
+      _scheduleStep(stepIdx, time) {
+        const barIdx = Math.floor(stepIdx / STEPS_PER_BAR) % BARS;
+        const stepInBar = stepIdx % STEPS_PER_BAR;
+        const bar = BAR_DEFS[barIdx];
+        if (!bar) return;
+
+        if (stepInBar === 0) {
+          this._playPadChord(time, bar.chord, STEP_SEC * (bar.dreamy ? 15 : 10), bar.dreamy ? 0.075 : 0.045);
+        }
+        if (stepInBar % 2 === 0) {
+          const baseF = noteToFreq(bar.bass);
+          const isOctaveUp = stepInBar % 4 === 2;
+          this._playBassNote(time, isOctaveUp ? baseF * 2 : baseF, STEP_SEC * 1.65, bar.dreamy ? 0.11 : 0.16);
+        }
+        if (bar.arp || stepInBar % 4 === 2) {
+          const arpIdx = bar.arp ? stepInBar % bar.chord.length : (stepInBar / 2) % bar.chord.length;
+          const arpFreq = noteToFreq(bar.chord[Math.floor(arpIdx)]);
+          this._playBellPluck(time, arpFreq, STEP_SEC * 1.4, bar.arp ? 0.085 : 0.045, false);
+        }
+        const leadNote = bar.lead && bar.lead[stepInBar];
+        if (leadNote) {
+          this._playBellPluck(time, noteToFreq(leadNote), STEP_SEC * (bar.dreamy ? 4.2 : 2.3), bar.dreamy ? 0.17 : 0.15, Boolean(bar.dreamy));
+        }
+        const harmNote = bar.harm && bar.harm[stepInBar];
+        if (harmNote) {
+          this._playBellPluck(time, noteToFreq(harmNote), STEP_SEC * 2.1, 0.095, false);
+        }
+        if (stepInBar % 2 === 1) {
+          this._playNoiseDrum(time, "hihat");
+        }
+        if (stepInBar === 4 || stepInBar === 12) {
+          this._playNoiseDrum(time, "snare");
+        }
+      },
+
+      _schedulerTick() {
+        if (!this.isRunning || !ctx || !this.bgmEnabled) return;
+        if (typeof document !== "undefined" && !document.getElementById(ROOT_ID)) {
+          this.stopBgm();
+          return;
+        }
+        while (nextStepTime < ctx.currentTime + 0.22) {
+          this._scheduleStep(currentStep, nextStepTime);
+          nextStepTime += STEP_SEC;
+          currentStep = (currentStep + 1) % TOTAL_STEPS;
+        }
+      },
+
+      _sfxTone(delay, freqStart, freqEnd, dur, type, vol) {
+        if (!ctx || !sfxBus) return;
+        const t = ctx.currentTime + (delay || 0);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || "sine";
+        osc.frequency.setValueAtTime(freqStart, t);
+        if (freqEnd && freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), t + dur);
+        }
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(vol || 0.16, t + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(gain);
+        gain.connect(sfxBus);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      },
+
+      _sfxClickNoise(delay, centerFreq, dur, vol) {
+        if (!ctx || !sfxBus || !noiseBuffer) return;
+        const t = ctx.currentTime + (delay || 0);
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.value = centerFreq;
+        filter.Q.value = 3.2;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(vol || 0.18, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(sfxBus);
+        src.start(t);
+        src.stop(t + dur + 0.01);
+      },
+
+      trackIdx: 0,
+      trackNames: ["네온 시티", "스타 워프", "퀀트 펄스", "우주 축제"],
+      getTrackLabel() {
+        return this.trackNames[this.trackIdx % this.trackNames.length] || "네온 시티";
+      },
+      nextTrack() {
+        this.trackIdx = (this.trackIdx + 1) % this.trackNames.length;
+      },
+      playCoinFlip() {
+        this.playSfx("diceRoll");
+      },
+      playShieldComplete() {
+        this.playSfx("sellProfit");
+      },
+      playFestivalBoost() {
+        this.playSfx("quizCorrect");
+      },
+      playSfx(kind) {
+        if (!this.sfxEnabled) return;
+        const c = this._ensureContext();
+        if (!c) return;
+
+        if (kind === "diceRoll") {
+          [0, 0.08, 0.17, 0.27, 0.39, 0.54, 0.72].forEach((d, i) => {
+            this._sfxClickNoise(d, 1300 + i * 160, 0.045, 0.22 - i * 0.018);
+            this._sfxTone(d, 260 + (i % 3) * 75, 190, 0.045, "triangle", 0.08);
+          });
+          return;
+        }
+        if (kind === "stepJump") {
+          this._sfxTone(0, 440, 740, 0.09, "sine", 0.14);
+          this._sfxTone(0.01, 660, 880, 0.07, "triangle", 0.07);
+          return;
+        }
+        if (kind === "buyStock") {
+          [698.46, 880.0, 1046.5, 1396.91].forEach((f, i) => {
+            this._sfxTone(i * 0.055, f, f * 1.02, 0.14, "triangle", 0.15);
+          });
+          return;
+        }
+        if (kind === "sellProfit") {
+          this._sfxTone(0, 1318.5, 1318.5, 0.09, "sine", 0.14);
+          this._sfxTone(0.06, 1760.0, 1760.0, 0.16, "sine", 0.16);
+          this._sfxTone(0.06, 2637.0, 2637.0, 0.12, "triangle", 0.08);
+          return;
+        }
+        if (kind === "quizCorrect") {
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+            this._sfxTone(i * 0.075, f, f, i === 4 ? 0.36 : 0.14, "triangle", 0.17);
+          });
+          return;
+        }
+        if (kind === "circuitBreaker") {
+          this._sfxTone(0, 760, 180, 0.38, "sawtooth", 0.14);
+          this._sfxTone(0.18, 420, 130, 0.36, "triangle", 0.14);
+        }
+      },
+    };
+
+    return audio;
+  })();
+
+  // ── 게임 상태 ──────────────────────────────────────────────────────────
+  const state = {
+    initialized: false,
+    screen: "lobby", // 'lobby' | 'group_lobby' | 'playing' | 'finished'
+    playMode: "solo", // 'solo' | 'group'
+    showSoloSetupModal: false,
+    selectedCharId: "lumi",
+    aiCount: 3, // 2명, 3명, 4명
+    guestNick: "",
+    _guestId: "",
+    _remoteAnimUntil: 0,
+    _pendingSyncPayload: null,
+    remoteActionHint: "",
+    group: {
+      code: "",
+      isHost: false,
+      joined: false,
+      loading: false,
+      status: "waiting", // 'waiting' | 'playing'
+      members: [],
+      channel: null,
+      copied: false,
+      codeCopied: false,
+      statusMsg: "",
+      errorMsg: "",
+    },
+    maxTurns: 12,
+    currentTurn: 1,
+    activePlayerIdx: 0,
+    isBusy: false,
+    warpPending: false,
+    extraRollUsedThisTurn: false,
+    dice1: 1,
+    dice2: 1,
+    diceSpinCount: 0,
+    diceText: "3D 주사위 2개를 굴려 우주 주식 대모험을 시작하세요!",
+    prices: {},
+    prevPrices: {},
+    priceHistory: [],
+    restructuredFlags: {},
+    pendingForecast: null,
+    lastNewsOutcomeText: "",
+    festivalCompanyId: null,
+    lastGaugeZone: null,
+    shieldBannerText: "",
+    triggeredRoundQuizzes: {},
+    reflectionMemo: "",
+    players: [],
+    logs: [],
+    modal: null,
+  };
+
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function getQsIdentity() {
+    const user = window.sbUser || null;
+    if (user && user.id) {
+      const meta = user.user_metadata || {};
+      const name =
+        (meta.full_name && String(meta.full_name).trim()) ||
+        (meta.name && String(meta.name).trim()) ||
+        (user.email ? String(user.email).split("@")[0] : "우주탐험가");
+      return { loggedIn: true, isGuest: false, id: String(user.id), name };
+    }
+    let gid = state._guestId || "";
+    if (!gid) {
+      try {
+        gid = sessionStorage.getItem("qs_guest_uid") || "";
+        if (!gid) {
+          gid = `guest_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+          sessionStorage.setItem("qs_guest_uid", gid);
+        }
+      } catch (e) {
+        gid = `guest_${Math.random().toString(36).slice(2, 9)}`;
+      }
+      state._guestId = gid;
+    }
+    let gNick = (state.guestNick || "").trim();
+    if (!gNick) {
+      try {
+        gNick = (sessionStorage.getItem("qs_guest_nick") || localStorage.getItem("qs_guest_nick") || "").trim();
+      } catch (e) {}
+    }
+    if (!gNick) {
+      gNick = `우주탐험가_${gid.slice(-3).toUpperCase()}`;
+    }
+    state.guestNick = gNick;
+    return { loggedIn: false, isGuest: true, id: gid, name: gNick };
+  }
+
+  function saveGuestNick(val) {
+    const clean = String(val || "").trim().slice(0, 14);
+    state.guestNick = clean || getQsIdentity().name;
+    try {
+      sessionStorage.setItem("qs_guest_nick", state.guestNick);
+      localStorage.setItem("qs_guest_nick", state.guestNick);
+    } catch (e) {}
+  }
+
+  function generateRoomCode() {
+    return "QS" + Math.floor(1000 + Math.random() * 9000);
+  }
+
+  function getQsInviteUrl(code) {
+    const origin = (window.location && window.location.origin && window.location.origin !== "null")
+      ? window.location.origin
+      : "http://localhost:5000";
+    return `${origin}/?quant_stars_room=${encodeURIComponent(code)}`;
+  }
+
+  function getQsQrUrl(inviteUrl) {
+    return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=${encodeURIComponent(inviteUrl)}`;
+  }
+
+  async function copyTextSafe(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (e) {}
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand && document.execCommand("copy");
+      document.body.removeChild(ta);
+      return Boolean(ok);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getLocalPlayerIndex() {
+    if (!state.players.length) return -1;
+    if (state.playMode !== "group") {
+      const idx = state.players.findIndex((p) => p.isHuman);
+      return idx >= 0 ? idx : 0;
+    }
+    const meId = getQsIdentity().id;
+    const idx = state.players.findIndex((p) => p.id === meId);
+    return idx >= 0 ? idx : 0;
+  }
+
+  function getLocalHumanPlayer() {
+    const idx = getLocalPlayerIndex();
+    return idx >= 0 ? state.players[idx] : null;
+  }
+
+  function isActiveLocalClient() {
+    if (state.screen !== "playing") return false;
+    const activeP = state.players[state.activePlayerIdx];
+    if (!activeP) return false;
+    if (state.playMode === "group") {
+      return activeP.id === getQsIdentity().id;
+    }
+    return Boolean(activeP.isHuman);
+  }
+
+  function recordRoundPriceSnapshot(roundNum) {
+    const snap = { round: roundNum, prices: { ...state.prices } };
+    const existingIdx = state.priceHistory.findIndex((h) => h.round === roundNum);
+    if (existingIdx >= 0) {
+      state.priceHistory[existingIdx] = snap;
+    } else {
+      state.priceHistory.push(snap);
+    }
+  }
+
+  function initPrices() {
+    const p = {};
+    const prev = {};
+    const warn = {};
+    Object.keys(COMPANIES).forEach((cid) => {
+      p[cid] = INITIAL_STOCK_PRICE;
+      prev[cid] = INITIAL_STOCK_PRICE;
+      warn[cid] = false;
+    });
+    return { p, prev, warn };
+  }
+
+  function createPlayers(humanCharId, aiCount) {
+    const chosen = CHARACTERS.find((c) => c.id === humanCharId) || CHARACTERS[0];
+    const rivals = CHARACTERS.filter((c) => c.id !== chosen.id).slice(0, aiCount);
+    const ordered = [chosen, ...rivals];
+    return ordered.map((c, idx) => ({
+      id: idx === 0 ? "human" : `ai_${c.id}`,
+      isHuman: idx === 0,
+      charId: c.id,
+      name: idx === 0 ? `${c.name} (나)` : c.aiTitle,
+      shortName: c.name,
+      role: c.role,
+      aiStyle: c.aiStyle,
+      perkType: c.perkType,
+      color: c.color,
+      cash: INITIAL_COINS,
+      pos: 0,
+      facing: "face-right",
+      animState: "is-idle",
+      restTurns: 0,
+      // 어워드 집계용 지표
+      totalDividends: 0,
+      shieldAchieved: false,
+      minCashRatio: 1.0,
+      coinStats: { attempts: 0, stops: 0, fails: 0, totalWon: 0 },
+      safetyBelt: 0,
+      diversifyTurns: 0,
+      quizCorrectCount: 0,
+      quizAttemptedCount: 0,
+      holdings: {
+        starchip: 0,
+        botmaker: 0,
+        solarwing: 0,
+        cosmofood: 0,
+        galaxy: 0,
+        bioheal: 0,
+      },
+    }));
+  }
+
+  function getStockValue(player) {
+    let sum = 0;
+    Object.keys(player.holdings).forEach((cid) => {
+      sum += (player.holdings[cid] || 0) * (state.prices[cid] || 0);
+    });
+    return sum;
+  }
+
+  function getTotalWealth(player) {
+    return Math.round(player.cash + getStockValue(player));
+  }
+
+  function getDiversifiedCount(player) {
+    return Object.values(player.holdings).filter((q) => q > 0).length;
+  }
+
+  function getValueStars(companyId) {
+    const price = state.prices[companyId] || INITIAL_STOCK_PRICE;
+    if (price <= 750) return 5;
+    if (price <= 950) return 4;
+    if (price <= 1250) return 3;
+    if (price <= 1700) return 2;
+    return 1;
+  }
+
+  function renderStarText(count) {
+    return "★".repeat(count) + "☆".repeat(Math.max(0, 5 - count));
+  }
+
+  function addLog(msg) {
+    state.logs.unshift(msg);
+    if (state.logs.length > 40) state.logs.length = 40;
+  }
+
+  function formatCoins(n) {
+    return `${Math.round(n).toLocaleString("ko-KR")}`;
+  }
+
+  // ── 주가 변동 + 2:1 액면분할(2,500C+) & 구조조정 경고(200C-) 체크 ───────
+  function adjustPrice(companyId, pct) {
+    const comp = COMPANIES[companyId];
+    if (!comp) return;
+    const cur = state.prices[companyId] || INITIAL_STOCK_PRICE;
+    let next = Math.max(MIN_PRICE, Math.round((cur * (1 + pct)) / 10) * 10);
+    state.prices[companyId] = next;
+
+    // 2:1 액면분할 규칙 (2,500코인 이상)
+    if (next >= SPLIT_THRESHOLD) {
+      const splitPrice = Math.max(MIN_PRICE, Math.round(next / 2 / 10) * 10);
+      state.prices[companyId] = splitPrice;
+      state.prevPrices[companyId] = splitPrice;
+      state.restructuredFlags[companyId] = false;
+      state.players.forEach((p) => {
+        if ((p.holdings[companyId] || 0) > 0) {
+          p.holdings[companyId] *= 2;
+        }
+      });
+      QuantStarsAudio.playSfx("buyStock");
+      addLog(`✂️ [2:1 액면분할!] ${comp.emoji} ${comp.name} 주가가 2,500C를 돌파해 주식을 2배로 쪼개고 주가가 ${formatCoins(splitPrice)}C가 되었습니다!`);
+    } else if (next <= WARN_THRESHOLD && !state.restructuredFlags[companyId]) {
+      // 구조조정 경고 (200코인 이하)
+      state.restructuredFlags[companyId] = true;
+      addLog(`🚨 [구조조정 경고!] ${comp.emoji} ${comp.name} 주가가 ${formatCoins(next)}C 이하로 급락했습니다! 분산투자의 중요성을 확인하세요.`);
+    } else if (next > WARN_THRESHOLD + 80) {
+      state.restructuredFlags[companyId] = false;
+    }
+    recordRoundPriceSnapshot(state.currentTurn);
+  }
+
+  // ── 라운드 뉴스 예고 생성 & 80% 적중 / 20% 반전 판정 ────────────────────
+  function pickNextForecast() {
+    const card = FORECAST_DECK[Math.floor(Math.random() * FORECAST_DECK.length)];
+    return { ...card };
+  }
+
+  function resolvePendingForecast() {
+    const fc = state.pendingForecast;
+    if (!fc) return;
+
+    const comp = COMPANIES[fc.companyId];
+    const isHit = Math.random() < 0.8; // 80% 적중, 20% 반전(루머)
+    const actualDir = isHit ? fc.direction : -fc.direction;
+    const deltaPct = actualDir * fc.expectedPct;
+
+    adjustPrice(fc.companyId, deltaPct);
+
+    if (isHit) {
+      state.lastNewsOutcomeText = `✅ [적중 80%] ${comp.emoji} ${fc.hitMsg}`;
+      addLog(`📰 ${state.lastNewsOutcomeText}`);
+    } else {
+      state.lastNewsOutcomeText = `⚡ [20% 반전!] ${comp.emoji} ${fc.missMsg}`;
+      addLog(`📰 ${state.lastNewsOutcomeText}`);
+    }
+  }
+
+  // ── 3D 주사위 큐브 HTML 빌더 ──────────────────────────────────────────
+
   function renderDiceCubeHtml(diceDomId, value, spinCount, isLeft) {
     const rot = FACE_ROTATIONS[value] || FACE_ROTATIONS[1];
     const baseSpin = spinCount * 1080;
