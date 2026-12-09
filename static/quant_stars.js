@@ -1336,7 +1336,7 @@
       step = (step + 1) % WALK_CYCLE_COLS.length;
       curr.spriteCol = WALK_CYCLE_COLS[step];
       applySpriteFrameDOM(pIdx);
-    }, 110);
+    }, 95);
   }
 
   function stopWalkSpriteLoop(pIdx) {
@@ -1641,8 +1641,10 @@
         player.animState = "is-moving";
         QuantStarsAudio.playSfx("stepJump");
         syncTokenPositionsDOM();
-        spawnLandRipple(nextPos);
-        setTimeout(hopRemote, 290);
+        if (remaining === 0) {
+          spawnLandRipple(nextPos);
+        }
+        setTimeout(hopRemote, 340);
       }
       hopRemote();
     }, 1020);
@@ -3538,13 +3540,15 @@
 
       QuantStarsAudio.playSfx("stepJump");
       syncTokenPositionsDOM();
-      spawnLandRipple(nextPos);
+      if (remaining === 0) {
+        spawnLandRipple(nextPos);
+      }
 
       if (nextPos === 0 && remaining > 0) {
         grantStationSalaryAndDividend(player, pIdx);
       }
 
-      setTimeout(stepOnce, 290);
+      setTimeout(stepOnce, 340);
     }
 
     stepOnce();

@@ -837,7 +837,7 @@
   align-items: center;
   justify-content: flex-end;
   pointer-events: none;
-  transition: left 0.27s cubic-bezier(0.25, 0.8, 0.3, 1), top 0.27s cubic-bezier(0.25, 0.8, 0.3, 1);
+  transition: left 0.34s linear, top 0.34s linear;
   z-index: 14;
 }
 
@@ -915,29 +915,28 @@
 }
 
 .qs-token.is-moving .qs-sprite-shadow {
-  transform: translateX(-50%) scale(0.76);
-  opacity: 0.65;
+  transform: translateX(-50%) scale(0.95);
+  opacity: 0.92;
 }
 
-/* 1) 대기 상태 (is-idle): 가벼운 호흡 바운스 */
+/* 1) 대기 상태 (is-idle): 바닥 밀착 가벼운 호흡 */
 .qs-token.is-idle .qs-token-motion {
-  animation: charIdleFloat 1.9s ease-in-out infinite;
+  animation: charIdleFloat 2.1s ease-in-out infinite;
 }
 
 @keyframes charIdleFloat {
   0%, 100% { transform: translateY(0) scaleY(1); }
-  50% { transform: translateY(-4px) scaleY(1.02); }
+  50% { transform: translateY(-1.5px) scaleY(1.015); }
 }
 
-/* 2) 칸 이동 상태 (is-moving): 포물선 점프 + 팔다리 교차 흔들기 */
+/* 2) 칸 이동 상태 (is-moving): 점프 제거 · 바닥 밀착 미세 보행 바운스(walkBob) */
 .qs-token.is-moving .qs-token-motion {
-  animation: charHopArc 0.28s cubic-bezier(0.32, 0.9, 0.45, 1) infinite;
+  animation: walkBob 0.19s ease-in-out infinite;
 }
 
-@keyframes charHopArc {
-  0% { transform: translateY(0) scale(1, 0.96); }
-  45% { transform: translateY(-10px) scale(0.98, 1.04); }
-  100% { transform: translateY(0) scale(1.02, 0.96); }
+@keyframes walkBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
 }
 
 .qs-token.is-moving .char-arm-l {
