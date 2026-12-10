@@ -837,7 +837,7 @@
   align-items: center;
   justify-content: flex-end;
   pointer-events: none;
-  transition: left 0.57s linear, top 0.57s linear;
+  transition: left 0.36s linear, top 0.36s linear;
   z-index: 14;
 }
 
@@ -888,6 +888,7 @@
   background-repeat: no-repeat;
   background-size: 300% 400%;
   background-position: calc(var(--col, 1) * 50%) calc(var(--row, 3) * 33.3333%);
+  transition: transform 0.1s ease;
   image-rendering: auto;
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
   will-change: background-position, transform;
@@ -931,7 +932,7 @@
 
 /* 2) 칸 이동 상태 (is-moving): 점프 제거 · 바닥 밀착 미세 보행 바운스(walkBob) */
 .qs-token.is-moving .qs-token-motion {
-  animation: walkBob 0.32s ease-in-out infinite;
+  animation: walkBob 0.2s ease-in-out infinite;
 }
 
 @keyframes walkBob {

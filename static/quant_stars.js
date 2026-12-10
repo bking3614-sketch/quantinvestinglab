@@ -49,9 +49,9 @@
       aiStyle: "value",
       role: "퍼센트 계산 도우미",
       color: "#ffd600",
-      sprite: "images/sprites/lumi_idle.png?v=20261209_sprites",
-      spriteSheet: "images/sprites/lumi_sheet.png?v=20261209_sprites",
-      spriteIdle: "images/sprites/lumi_idle.png?v=20261209_sprites",
+      sprite: "images/sprites/lumi_idle.png?v=20261210_sprite_v2",
+      spriteSheet: "images/sprites/lumi_sheet.png?v=20261210_sprite_v2",
+      spriteIdle: "images/sprites/lumi_idle.png?v=20261210_sprite_v2",
       perkText: "노란 바나나 껍질 로봇 & 붐박스 · 퀴즈 정답 시 +200C 보너스",
       perkType: "quiz_bonus",
     },
@@ -63,9 +63,9 @@
       aiStyle: "momentum",
       role: "성장주 탐험가",
       color: "#00f0ff",
-      sprite: "images/sprites/astro_idle.png?v=20261209_sprites",
-      spriteSheet: "images/sprites/astro_sheet.png?v=20261209_sprites",
-      spriteIdle: "images/sprites/astro_idle.png?v=20261209_sprites",
+      sprite: "images/sprites/astro_idle.png?v=20261210_sprite_v2",
+      spriteSheet: "images/sprites/astro_sheet.png?v=20261210_sprite_v2",
+      spriteIdle: "images/sprites/astro_idle.png?v=20261210_sprite_v2",
       perkText: "네온 고글 & 바나나 스케이트보드 탐험가 · 성장주 매수 5% 할인",
       perkType: "growth_discount",
     },
@@ -77,9 +77,9 @@
       aiStyle: "dividend",
       role: "배당·복리 마법사",
       color: "#ff2a85",
-      sprite: "images/sprites/stella_idle.png?v=20261209_sprites",
-      spriteSheet: "images/sprites/stella_sheet.png?v=20261209_sprites",
-      spriteIdle: "images/sprites/stella_idle.png?v=20261209_sprites",
+      sprite: "images/sprites/stella_idle.png?v=20261210_sprite_v2",
+      spriteSheet: "images/sprites/stella_sheet.png?v=20261210_sprite_v2",
+      spriteIdle: "images/sprites/stella_idle.png?v=20261210_sprite_v2",
       perkText: "보라빛 네온 날개 & 별 마법봉 요정 · 출발지 배당금 +25% 마법",
       perkType: "div_boost",
     },
@@ -91,9 +91,9 @@
       aiStyle: "diversify",
       role: "분산투자 연구원",
       color: "#fb923c",
-      sprite: "images/sprites/coby_idle.png?v=20261209_sprites",
-      spriteSheet: "images/sprites/coby_sheet.png?v=20261209_sprites",
-      spriteIdle: "images/sprites/coby_idle.png?v=20261209_sprites",
+      sprite: "images/sprites/coby_idle.png?v=20261210_sprite_v2",
+      spriteSheet: "images/sprites/coby_sheet.png?v=20261210_sprite_v2",
+      spriteIdle: "images/sprites/coby_idle.png?v=20261210_sprite_v2",
       perkText: "황금 렌치 사이버 정비사 · 3종 이상 보유 시 턴당 +150C",
       perkType: "diversify_bonus",
     },
@@ -105,9 +105,9 @@
       aiStyle: "balanced",
       role: "퀀트 대장 파일럿",
       color: "#b938ff",
-      sprite: "images/sprites/bany_idle.png?v=20261209_sprites",
-      spriteSheet: "images/sprites/bany_sheet.png?v=20261209_sprites",
-      spriteIdle: "images/sprites/bany_idle.png?v=20261209_sprites",
+      sprite: "images/sprites/bany_idle.png?v=20261210_sprite_v2",
+      spriteSheet: "images/sprites/bany_sheet.png?v=20261210_sprite_v2",
+      spriteIdle: "images/sprites/bany_idle.png?v=20261210_sprite_v2",
       perkText: "바나나 헤드폰 & 홀로그램 패드 퀀트 대장 · 2종 이상 보유 시 턴당 +100C",
       perkType: "pilot_compound",
     },
@@ -1336,7 +1336,7 @@
       step = (step + 1) % WALK_CYCLE_COLS.length;
       curr.spriteCol = WALK_CYCLE_COLS[step];
       applySpriteFrameDOM(pIdx);
-    }, 158);
+    }, 100);
   }
 
   function stopWalkSpriteLoop(pIdx) {
@@ -1644,7 +1644,7 @@
         if (remaining === 0) {
           spawnLandRipple(nextPos);
         }
-        setTimeout(hopRemote, 570);
+        setTimeout(hopRemote, 360);
       }
       hopRemote();
     }, 1020);
@@ -3548,7 +3548,7 @@
         grantStationSalaryAndDividend(player, pIdx);
       }
 
-      setTimeout(stepOnce, 570);
+      setTimeout(stepOnce, 360);
     }
 
     stepOnce();
