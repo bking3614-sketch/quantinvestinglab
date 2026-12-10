@@ -1336,7 +1336,7 @@
       step = (step + 1) % WALK_CYCLE_COLS.length;
       curr.spriteCol = WALK_CYCLE_COLS[step];
       applySpriteFrameDOM(pIdx);
-    }, 95);
+    }, 158);
   }
 
   function stopWalkSpriteLoop(pIdx) {
@@ -1644,7 +1644,7 @@
         if (remaining === 0) {
           spawnLandRipple(nextPos);
         }
-        setTimeout(hopRemote, 340);
+        setTimeout(hopRemote, 570);
       }
       hopRemote();
     }, 1020);
@@ -3548,7 +3548,7 @@
         grantStationSalaryAndDividend(player, pIdx);
       }
 
-      setTimeout(stepOnce, 340);
+      setTimeout(stepOnce, 570);
     }
 
     stepOnce();
