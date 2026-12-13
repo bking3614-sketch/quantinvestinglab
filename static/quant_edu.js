@@ -4,10 +4,11 @@
 (function () {
   const eduState = {
     elemInitialized: false,
-    snowmanChart: null,
+    middleInitialized: false,
+    elemRole: "student",
     quizAnswers: {},
     prevMfRanks: {},
-    activeMissionLevel: '중등',
+    activeMissionLevel: "중등",
   };
 
   const ELEM_LESSONS = [
@@ -65,36 +66,42 @@
 
   const FLIP_CARDS = [
     {
+      id: "stock",
       emoji: "🍪",
       term: "주식",
       metaphor: "맛있는 과자 회사의 주인 조각",
       example: "내가 좋아하는 과자 회사의 주식을 1주 가지면, 나도 그 회사의 작은 주인이 되어 회사가 성장할 때 함께 기뻐할 수 있어요.",
     },
     {
+      id: "etf",
       emoji: "🎁",
       term: "ETF",
       metaphor: "인기 과자 종합선물세트",
       example: "과자 1개만 고르기 어려울 때 인기 과자 100개를 한 상자에 담은 선물세트처럼, 여러 회사를 한 번에 담는 바구니예요.",
     },
     {
+      id: "compound",
       emoji: "⛄",
       term: "복리",
       metaphor: "눈사람 굴리기 마법",
       example: "작은 눈덩이를 굴리면 붙은 눈 위에 또 눈이 붙어 점점 커지듯, 원금에 붙은 이자가 다시 새로운 이자를 낳는 마법이에요.",
     },
     {
+      id: "diversify",
       emoji: "🧺",
       term: "분산투자",
       metaphor: "달걀 여러 바구니에 나누기",
       example: "한 바구니를 떨어뜨려도 다른 바구니의 달걀은 무사하도록, 주식·채권·금·현금에 나누어 담아 위험을 줄이는 방법이에요.",
     },
     {
+      id: "ma",
       emoji: "📏",
       term: "이동평균선",
       metaphor: "최근 며칠간의 평균 키재기",
       example: "하루하루 들쭉날쭉한 주가 대신 최근 20일·60일 평균 가격을 선으로 이어서 전체적인 방향(오르막/내리막)을 봐요.",
     },
     {
+      id: "backtest",
       emoji: "⏱️",
       term: "백테스트",
       metaphor: "타임머신 타고 내 규칙 시험하기",
@@ -250,130 +257,12 @@
     };
   }
 
-  function updateSnowmanSimulator() {
-    const monthlyEl = document.getElementById("qeMonthlyInput");
-    const yearsEl = document.getElementById("qeYearsInput");
-    const rateEl = document.getElementById("qeRateInput");
-    if (!monthlyEl || !yearsEl || !rateEl) return;
-
-    const monthly = Math.min(100000, Math.max(5000, Number(monthlyEl.value) || 20000));
-    const years = Math.min(20, Math.max(1, Number(yearsEl.value) || 10));
-    const rate = Math.min(12, Math.max(2, Number(rateEl.value) || 7));
-
-    const data = computeCompoundSeries(monthly, years, rate);
-
-    const prinValEl = document.getElementById("qeSumPrincipal");
-    const prinSubEl = document.getElementById("qeSumPrincipalSub");
-    const snowValEl = document.getElementById("qeSumSnowman");
-    const snowSubEl = document.getElementById("qeSumSnowmanSub");
-    const gainValEl = document.getElementById("qeSumGain");
-    const gainSubEl = document.getElementById("qeSumGainSub");
-
-    if (prinValEl) prinValEl.textContent = formatWon(data.finalPrincipal);
-    if (prinSubEl) prinSubEl.textContent = `${formatWon(monthly)} × ${years * 12}개월 저축`;
-    if (snowValEl) snowValEl.textContent = formatWon(data.finalTotal);
-    if (snowSubEl) snowSubEl.textContent = `연 ${rate}% 눈사람 굴리기 (${years}년 후)`;
-    if (gainValEl) gainValEl.textContent = `+${formatWon(data.gain)}`;
-    if (gainSubEl) {
-      gainSubEl.textContent = `원금 대비 ${data.multiple.toFixed(2)}배 눈덩이 성장!`;
-    }
-
-    const canvas = document.getElementById("qeSnowmanChart");
-    if (!canvas || typeof Chart === "undefined") return;
-
-    if (eduState.snowmanChart) {
-      eduState.snowmanChart.data.labels = data.labels;
-      eduState.snowmanChart.data.datasets[0].data = data.principalSeries;
-      eduState.snowmanChart.data.datasets[1].data = data.compoundSeries;
-      eduState.snowmanChart.update();
-      return;
-    }
-
-    eduState.snowmanChart = new Chart(canvas.getContext("2d"), {
-      type: "bar",
-      data: {
-        labels: data.labels,
-        datasets: [
-          {
-            type: "bar",
-            label: "그냥 저금통 (원금 합계)",
-            data: data.principalSeries,
-            backgroundColor: "rgba(148, 163, 184, 0.45)",
-            borderColor: "rgba(148, 163, 184, 0.85)",
-            borderWidth: 1,
-            borderRadius: 5,
-            order: 2,
-          },
-          {
-            type: "line",
-            label: "복리 눈사람 (최종 자산)",
-            data: data.compoundSeries,
-            borderColor: "#38bdf8",
-            backgroundColor: "rgba(56, 189, 248, 0.16)",
-            borderWidth: 3,
-            pointRadius: 3.5,
-            pointBackgroundColor: "#6ee7b7",
-            fill: true,
-            tension: 0.28,
-            order: 1,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: "index", intersect: false },
-        plugins: {
-          legend: {
-            labels: { color: "#e2e8f0", font: { size: 12, weight: "600" } },
-          },
-          tooltip: {
-            callbacks: {
-              label: (ctx) => `${ctx.dataset.label}: ${formatWon(ctx.parsed.y)}`,
-            },
-          },
-        },
-        scales: {
-          x: {
-            ticks: { color: "#94a3b8", font: { size: 11 } },
-            grid: { color: "rgba(148, 163, 184, 0.08)" },
-          },
-          y: {
-            ticks: {
-              color: "#94a3b8",
-              font: { size: 11 },
-              callback: (v) => {
-                if (v >= 10000) return `${Math.round(v / 10000).toLocaleString("ko-KR")}만원`;
-                return `${v.toLocaleString("ko-KR")}원`;
-              },
-            },
-            grid: { color: "rgba(148, 163, 184, 0.12)" },
-          },
-        },
-      },
-    });
-  }
-
-  function renderQuizScore() {
-    const badge = document.getElementById("qeQuizScoreBadge");
-    if (!badge) return;
-    const answeredCount = Object.keys(eduState.quizAnswers).length;
-    const correctCount = Object.values(eduState.quizAnswers).filter(Boolean).length;
-    const stars = "⭐".repeat(correctCount) + "☆".repeat(Math.max(0, ELEM_QUIZ.length - correctCount));
-    if (answeredCount === 0) {
-      badge.textContent = `획득 별점: ☆☆☆ (0 / ${ELEM_QUIZ.length})`;
-    } else if (answeredCount === ELEM_QUIZ.length) {
-      badge.textContent = `완료! 획득 별점: ${stars} (${correctCount} / ${ELEM_QUIZ.length} 정답)`;
-    } else {
-      badge.textContent = `획득 별점: ${stars} (${correctCount} / ${ELEM_QUIZ.length} 진행 중)`;
-    }
-  }
-
-
   // ==========================================================================
-  // [초등 연구 허브 데이터] 12차시 표준 수업 지도안 · 4대 사고력 퀴즈 · 5대 행동편향
+  // [초등 연구 허브 데이터 & 공유 스토어] 12차시 지도안 · 4대 사고력 퀴즈 · 5대 행동편향
   // ==========================================================================
+  const ELEM_ROLE_STORAGE_KEY = "mq_edu_elem_role_v1";
   const ELEM_BIAS_STORAGE_KEY = "mq_edu_elem_bias_checks_v1";
+  const ELEM_STUDENT_PROGRESS_KEY = "mq_edu_elem_student_progress_v1";
 
   const ELEM_CURRICULUM_12 = [
     {
@@ -574,723 +463,267 @@
     },
   ];
 
-  function bindElemInteractions(root) {
-    root.querySelectorAll("[data-qe-jump]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const tabId = btn.getAttribute("data-qe-jump");
-        const scrollSel = btn.getAttribute("data-qe-scroll") || null;
-        const stepLabel = btn.getAttribute("data-qe-step") || "";
-        const titleText = btn.getAttribute("data-qe-title") || "";
-        const missionText = btn.getAttribute("data-qe-mission") || "";
-        jumpToDashboardTarget(tabId, scrollSel, stepLabel, missionText, "초등", titleText);
-      });
-    });
+  function defaultStudentProgress() {
+    return {
+      xp: 0,
+      completedMissions: [],
+      masteredCards: [],
+      quizAnswers: {},
+      thinkingAnswers: {},
+      snowmanRuns: 0,
+      lastSnowman: { monthly: 20000, years: 10, rate: 7, finalTotal: 0, multiple: 1 },
+      reflections: [],
+      activeStage: "missions",
+      updatedAt: null,
+    };
+  }
 
-    const pairs = [
-      ["qeMonthlySlider", "qeMonthlyInput"],
-      ["qeYearsSlider", "qeYearsInput"],
-      ["qeRateSlider", "qeRateInput"],
-    ];
-    pairs.forEach(([sliderId, inputId]) => {
-      const slider = document.getElementById(sliderId);
-      const input = document.getElementById(inputId);
-      if (!slider || !input) return;
-      slider.addEventListener("input", () => {
-        input.value = slider.value;
-        updateSnowmanSimulator();
-      });
-      input.addEventListener("input", () => {
-        slider.value = input.value;
-        updateSnowmanSimulator();
-      });
-    });
-
-    root.querySelectorAll(".qe-flip-card").forEach((card) => {
-      card.addEventListener("click", () => {
-        card.classList.toggle("flipped");
-      });
-      card.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          card.classList.toggle("flipped");
-        }
-      });
-    });
-
-    root.querySelectorAll(".qe-quiz-opt").forEach((optBtn) => {
-      optBtn.addEventListener("click", () => {
-        const qId = optBtn.getAttribute("data-qid");
-        const chosenIdx = Number(optBtn.getAttribute("data-idx"));
-        const quizItem = ELEM_QUIZ.find((q) => q.id === qId);
-        if (!quizItem || eduState.quizAnswers[qId] !== undefined) return;
-
-        const isCorrect = chosenIdx === quizItem.answer;
-        eduState.quizAnswers[qId] = isCorrect;
-
-        const card = optBtn.closest(".qe-quiz-card");
-        if (card) {
-          card.querySelectorAll(".qe-quiz-opt").forEach((b, idx) => {
-            b.disabled = true;
-            if (idx === quizItem.answer) b.classList.add("is-correct");
-            else if (idx === chosenIdx && !isCorrect) b.classList.add("is-wrong");
-          });
-          const fb = card.querySelector(".qe-quiz-feedback");
-          if (fb) {
-            fb.textContent = isCorrect
-              ? quizItem.explanation
-              : `아쉬워요! ${quizItem.explanation}`;
-            fb.classList.add("show", isCorrect ? "correct" : "wrong");
-          }
-        }
-        renderQuizScore();
-      });
-    });
-
-    const resetBtn = document.getElementById("qeQuizResetBtn");
-    if (resetBtn) {
-      resetBtn.addEventListener("click", () => {
-        eduState.quizAnswers = {};
-        root.querySelectorAll(".qe-quiz-card").forEach((card) => {
-          card.querySelectorAll(".qe-quiz-opt").forEach((b) => {
-            b.disabled = false;
-            b.classList.remove("is-correct", "is-wrong");
-          });
-          const fb = card.querySelector(".qe-quiz-feedback");
-          if (fb) {
-            fb.textContent = "";
-            fb.classList.remove("show", "correct", "wrong");
-          }
-        });
-        renderQuizScore();
-      });
+  function getStudentProgress() {
+    const base = defaultStudentProgress();
+    try {
+      const raw = JSON.parse(localStorage.getItem(ELEM_STUDENT_PROGRESS_KEY) || "null");
+      if (!raw || typeof raw !== "object") return base;
+      return {
+        ...base,
+        ...raw,
+        xp: Math.max(0, Number(raw.xp) || 0),
+        completedMissions: Array.isArray(raw.completedMissions) ? raw.completedMissions : [],
+        masteredCards: Array.isArray(raw.masteredCards) ? raw.masteredCards : [],
+        quizAnswers: raw.quizAnswers && typeof raw.quizAnswers === "object" ? raw.quizAnswers : {},
+        thinkingAnswers: raw.thinkingAnswers && typeof raw.thinkingAnswers === "object" ? raw.thinkingAnswers : {},
+        snowmanRuns: Math.max(0, Number(raw.snowmanRuns) || 0),
+        lastSnowman: raw.lastSnowman && typeof raw.lastSnowman === "object"
+          ? { ...base.lastSnowman, ...raw.lastSnowman }
+          : base.lastSnowman,
+        reflections: Array.isArray(raw.reflections) ? raw.reflections : [],
+        activeStage: typeof raw.activeStage === "string" ? raw.activeStage : "missions",
+      };
+    } catch (_) {
+      return base;
     }
+  }
 
-    // 1) 학술 근거 & 교수법 요약 카드 접기/펼치기 + 탭 전환
-    const insightToggleBtn = root.querySelector("#qeInsightToggleBtn");
-    const insightBody = root.querySelector("#qeInsightBody");
-    if (insightToggleBtn && insightBody) {
-      insightToggleBtn.addEventListener("click", () => {
-        const isOpen = insightBody.style.display !== "none";
-        insightBody.style.display = isOpen ? "none" : "block";
-        insightToggleBtn.innerHTML = isOpen
-          ? '<i class="fa-solid fa-chevron-down"></i> 연구 근거 펼치기'
-          : '<i class="fa-solid fa-chevron-up"></i> 접기';
-      });
-    }
-    root.querySelectorAll("[data-qe-insight-tab]").forEach((tabBtn) => {
-      tabBtn.addEventListener("click", () => {
-        const target = tabBtn.getAttribute("data-qe-insight-tab");
-        root.querySelectorAll("[data-qe-insight-tab]").forEach((b) => {
-          b.classList.toggle("active", b === tabBtn);
-        });
-        root.querySelectorAll("[data-qe-insight-pane]").forEach((pane) => {
-          pane.style.display = pane.getAttribute("data-qe-insight-pane") === target ? "block" : "none";
-        });
-        if (insightBody && insightBody.style.display === "none") {
-          insightBody.style.display = "block";
-          if (insightToggleBtn) insightToggleBtn.innerHTML = '<i class="fa-solid fa-chevron-up"></i> 접기';
-        }
-      });
-    });
+  function saveStudentProgress(patchOrUpdater) {
+    const prev = getStudentProgress();
+    const patch = typeof patchOrUpdater === "function" ? patchOrUpdater(prev) : (patchOrUpdater || {});
+    const next = {
+      ...prev,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    try {
+      localStorage.setItem(ELEM_STUDENT_PROGRESS_KEY, JSON.stringify(next));
+    } catch (_) {}
+    window.dispatchEvent(new CustomEvent("qe-student-progress-updated", { detail: next }));
+    return next;
+  }
 
-    // 2) 12차시 표준 수업 지도안 아코디언 & 전체 펼침/접기 & 인쇄
-    root.querySelectorAll(".qe-c12-head").forEach((head) => {
-      head.addEventListener("click", () => {
-        const row = head.closest(".qe-c12-item");
-        if (!row) return;
-        row.classList.toggle("is-open");
-      });
-    });
-    const expandAllBtn = root.querySelector("#qeC12ExpandAllBtn");
-    const collapseAllBtn = root.querySelector("#qeC12CollapseAllBtn");
-    const printC12Btn = root.querySelector("#qeC12PrintBtn");
-    if (expandAllBtn) {
-      expandAllBtn.addEventListener("click", () => {
-        root.querySelectorAll(".qe-c12-item").forEach((el) => el.classList.add("is-open"));
-      });
+  function resetStudentProgress({ includeBias = false } = {}) {
+    const next = defaultStudentProgress();
+    try {
+      localStorage.setItem(ELEM_STUDENT_PROGRESS_KEY, JSON.stringify(next));
+      if (includeBias) {
+        localStorage.removeItem(ELEM_BIAS_STORAGE_KEY);
+      }
+    } catch (_) {}
+    window.dispatchEvent(new CustomEvent("qe-student-progress-updated", { detail: next }));
+    if (includeBias) {
+      window.dispatchEvent(new CustomEvent("qe-bias-checks-updated", { detail: {} }));
     }
-    if (collapseAllBtn) {
-      collapseAllBtn.addEventListener("click", () => {
-        root.querySelectorAll(".qe-c12-item").forEach((el) => el.classList.remove("is-open"));
-      });
-    }
-    if (printC12Btn) {
-      printC12Btn.addEventListener("click", () => {
-        const win = window.open("", "_blank", "width=960,height=780");
-        if (!win) {
-          window.print();
-          return;
-        }
-        const rowsHtml = ELEM_CURRICULUM_12.map(
-          (c) => `
-            <tr>
-              <td style="font-weight:700;white-space:nowrap;">${c.step}<br><small style="color:#475569;">${c.unit}</small></td>
-              <td><strong>${c.title}</strong><br><small style="color:#1e40af;">${c.standards.join(" · ")}</small></td>
-              <td>${c.activity}<br><small style="color:#047857;"><strong>🎯 보드게임 미션:</strong> ${c.gameMission}</small></td>
-            </tr>
-          `
-        ).join("");
-        win.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>초등 4~6학년 12차시 표준 수업 지도안</title>
-          <style>
-            body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;padding:24px;color:#0f172a;line-height:1.5;}
-            h1{font-size:20px;margin:0 0 6px;} p{font-size:12px;color:#475569;margin:0 0 16px;}
-            table{width:100%;border-collapse:collapse;font-size:12px;}
-            th,td{border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;text-align:left;}
-            th{background:#f1f5f9;font-weight:700;}
-            @media print{body{padding:0;}}
-          </style></head><body>
-          <h1>2022 개정 교육과정 연계 초등 4~6학년 12차시 주식·퀀트 표준 수업 지도안</h1>
-          <p>My Quant Investing Labs · 초등 퀀트 탐험대 & 퀀트 스타즈 보드게임 연계</p>
-          <table><thead><tr><th style="width:90px;">차시</th><th style="width:260px;">수업 주제 및 성취기준</th><th>주요 활동 및 퀀트 스타즈 미션</th></tr></thead><tbody>${rowsHtml}</tbody></table>
-          </body></html>`);
-        win.document.close();
-        win.focus();
-        setTimeout(() => win.print(), 250);
-      });
-    }
+    return next;
+  }
 
-    // 3) 4대 형성평가 & 사고력 퀴즈 연습장
-    const tqSolved = {};
-    function updateTqScore() {
-      const badge = root.querySelector("#qeTqScoreBadge");
-      if (!badge) return;
-      const done = Object.keys(tqSolved).length;
-      const ok = Object.values(tqSolved).filter(Boolean).length;
-      badge.textContent = `완료 ${done} / ${ELEM_THINKING_QUIZ.length} (정답 ${ok}문항)`;
+  function getBiasChecks() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(ELEM_BIAS_STORAGE_KEY) || "{}");
+      return raw && typeof raw === "object" ? raw : {};
+    } catch (_) {
+      return {};
     }
-    root.querySelectorAll(".qe-tq-opt").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const qId = btn.getAttribute("data-tqid");
-        const chosen = Number(btn.getAttribute("data-idx"));
-        const qObj = ELEM_THINKING_QUIZ.find((q) => q.id === qId);
-        if (!qObj || tqSolved[qId] !== undefined) return;
-        const isRight = chosen === qObj.answer;
-        tqSolved[qId] = isRight;
-        const card = btn.closest(".qe-tq-card");
-        if (card) {
-          card.querySelectorAll(".qe-tq-opt").forEach((b, idx) => {
-            b.disabled = true;
-            if (idx === qObj.answer) b.classList.add("is-correct");
-            else if (idx === chosen && !isRight) b.classList.add("is-wrong");
-          });
-          const fb = card.querySelector(".qe-tq-feedback");
-          if (fb) {
-            fb.innerHTML = `<strong>${isRight ? "✅ 정답입니다!" : "💡 다시 한 번 원리를 확인해 볼까요?"}</strong> ${qObj.explanation}`;
-            fb.classList.add("show", isRight ? "correct" : "wrong");
-          }
-        }
-        updateTqScore();
-      });
-    });
-    const tqResetBtn = root.querySelector("#qeTqResetBtn");
-    if (tqResetBtn) {
-      tqResetBtn.addEventListener("click", () => {
-        Object.keys(tqSolved).forEach((k) => delete tqSolved[k]);
-        root.querySelectorAll(".qe-tq-card").forEach((card) => {
-          card.querySelectorAll(".qe-tq-opt").forEach((b) => {
-            b.disabled = false;
-            b.classList.remove("is-correct", "is-wrong");
-          });
-          const fb = card.querySelector(".qe-tq-feedback");
-          if (fb) {
-            fb.innerHTML = "";
-            fb.classList.remove("show", "correct", "wrong");
-          }
-        });
-        updateTqScore();
-      });
-    }
+  }
 
-    // 4) 학부모·교사용 행동재무학 5대 편향 체크리스트 (localStorage 유지)
-    function updateBiasCount() {
-      const badge = root.querySelector("#qeBiasCountBadge");
-      if (!badge) return;
-      const checked = root.querySelectorAll(".qe-bias-chk:checked").length;
-      badge.textContent = `점검 완료 ${checked} / ${ELEM_BIAS_CHECKLIST.length}`;
+  function saveBiasChecks(map) {
+    const clean = map && typeof map === "object" ? map : {};
+    try {
+      localStorage.setItem(ELEM_BIAS_STORAGE_KEY, JSON.stringify(clean));
+    } catch (_) {}
+    window.dispatchEvent(new CustomEvent("qe-bias-checks-updated", { detail: clean }));
+    return clean;
+  }
+
+  function destroyChart(canvasOrId) {
+    if (typeof Chart === "undefined" || typeof Chart.getChart !== "function") return;
+    const el = typeof canvasOrId === "string" ? document.getElementById(canvasOrId) : canvasOrId;
+    if (!el) return;
+    const existing = Chart.getChart(el);
+    if (existing) {
+      try {
+        existing.destroy();
+      } catch (_) {}
     }
-    root.querySelectorAll(".qe-bias-chk").forEach((chk) => {
-      chk.addEventListener("change", () => {
-        const saved = {};
-        root.querySelectorAll(".qe-bias-chk").forEach((c) => {
-          saved[c.getAttribute("data-bias-id")] = c.checked;
-          const card = c.closest(".qe-bias-card");
-          if (card) card.classList.toggle("is-checked", c.checked);
-        });
-        try {
-          localStorage.setItem(ELEM_BIAS_STORAGE_KEY, JSON.stringify(saved));
-        } catch (e) {}
-        updateBiasCount();
-      });
+  }
+
+  function mountElemAiTutor(containerId, getContextSummaryFn) {
+    if (!window.QuantAiChat || typeof window.QuantAiChat.mount !== "function") return;
+    const target = document.getElementById(containerId);
+    if (!target) return;
+    window.QuantAiChat.mount(containerId, {
+      tabKey: "edu_elem",
+      tabName: "초등 AI 퀀트 튜터",
+      suggestions: [
+        "복리가 왜 눈사람 굴리기와 비슷한가요?",
+        "ETF를 과자 종합선물세트로 쉽게 설명해 주세요!",
+        "달걀을 한 바구니에 담지 말라는 뜻이 무엇인가요?",
+      ],
+      getContextSummary: typeof getContextSummaryFn === "function"
+        ? getContextSummaryFn
+        : () => "[대상: 초등 4~6학년 퀀트 탐험대] 친절한 비유와 쉬운 존댓말로 설명해 주세요.",
     });
   }
+
+  function switchElemSubTab(subKey) {
+    if (typeof window.switchElemEduSubTab === "function") {
+      window.switchElemEduSubTab(subKey || "study");
+    }
+  }
+
+  function resolveInitialElemRole() {
+    const h = (window.location.hash || "").toLowerCase();
+    if (h === "#elem-teacher") return "teacher";
+    if (h === "#elem-student") return "student";
+    try {
+      const saved = localStorage.getItem(ELEM_ROLE_STORAGE_KEY);
+      if (saved === "teacher" || saved === "student") return saved;
+    } catch (_) {}
+    return "student";
+  }
+
+  function setElemRole(role, opts = {}) {
+    const normalized = role === "teacher" ? "teacher" : "student";
+    eduState.elemRole = normalized;
+    try {
+      localStorage.setItem(ELEM_ROLE_STORAGE_KEY, normalized);
+    } catch (_) {}
+
+    const elemPane = document.getElementById("paneQuantEduElem");
+    const isElemVisible = elemPane && elemPane.style.display !== "none";
+    const h = (window.location.hash || "").toLowerCase();
+    if (opts.updateHash !== false && (opts.forceHash || isElemVisible || h === "#elem-student" || h === "#elem-teacher")) {
+      const nextHash = normalized === "teacher" ? "#elem-teacher" : "#elem-student";
+      if (window.location.hash !== nextHash && window.history && typeof window.history.replaceState === "function") {
+        window.history.replaceState(null, "", nextHash);
+      }
+    }
+
+    const studentBtn = document.getElementById("qeRoleBtnStudent");
+    const teacherBtn = document.getElementById("qeRoleBtnTeacher");
+    if (studentBtn) {
+      const active = normalized === "student";
+      studentBtn.classList.toggle("active", active);
+      studentBtn.setAttribute("aria-selected", active ? "true" : "false");
+    }
+    if (teacherBtn) {
+      const active = normalized === "teacher";
+      teacherBtn.classList.toggle("active", active);
+      teacherBtn.setAttribute("aria-selected", active ? "true" : "false");
+    }
+
+    const studentRoot = document.getElementById("qeStudentRoot");
+    const teacherRoot = document.getElementById("qeTeacherRoot");
+    if (studentRoot) studentRoot.style.display = normalized === "student" ? "block" : "none";
+    if (teacherRoot) teacherRoot.style.display = normalized === "teacher" ? "block" : "none";
+
+    if (normalized === "student" && studentRoot) {
+      if (window.ElemStudentView && typeof window.ElemStudentView.render === "function") {
+        window.ElemStudentView.render(studentRoot, window.QuantEduShared);
+      } else {
+        studentRoot.innerHTML = `<div class="qe-section"><p class="qe-section-desc">학생 학습실 모듈(<code>elem_student.js</code>)을 불러오는 중입니다...</p></div>`;
+      }
+    } else if (normalized === "teacher" && teacherRoot) {
+      if (window.ElemTeacherView && typeof window.ElemTeacherView.render === "function") {
+        window.ElemTeacherView.render(teacherRoot, window.QuantEduShared);
+      } else {
+        teacherRoot.innerHTML = `<div class="qe-section"><p class="qe-section-desc">교사 수업실 모듈(<code>elem_teacher.js</code>)을 불러오는 중입니다...</p></div>`;
+      }
+    }
+
+    if (window.QuantI18n && elemPane) {
+      window.QuantI18n.applyDomTranslations(elemPane);
+    }
+    return normalized;
+  }
+
+  window.QuantEduShared = {
+    ELEM_LESSONS,
+    FLIP_CARDS,
+    ELEM_QUIZ,
+    ELEM_CURRICULUM_12,
+    ELEM_THINKING_QUIZ,
+    ELEM_BIAS_CHECKLIST,
+    STORAGE_KEYS: {
+      ROLE: ELEM_ROLE_STORAGE_KEY,
+      BIAS_CHECKS: ELEM_BIAS_STORAGE_KEY,
+      STUDENT_PROGRESS: ELEM_STUDENT_PROGRESS_KEY,
+    },
+    computeCompoundSeries,
+    launchQuantEduMission: window.launchQuantEduMission,
+    switchElemSubTab,
+    formatWon,
+    getElemRole: () => eduState.elemRole,
+    setElemRole,
+    getStudentProgress,
+    saveStudentProgress,
+    resetStudentProgress,
+    getBiasChecks,
+    saveBiasChecks,
+    destroyChart,
+    mountElemAiTutor,
+  };
 
   function renderElemHub() {
     const root = document.getElementById("quantEduElemRoot");
     if (!root) return;
 
-    const lessonsHtml = ELEM_LESSONS.map(
-      (item) => `
-      <article class="qe-lesson-card">
-        <div>
-          <div class="qe-lesson-top">
-            <span class="qe-lesson-badge">${item.step}</span>
-            <span class="qe-lesson-subject">${item.subject}</span>
-          </div>
-          <h3 class="qe-lesson-title">${item.title}</h3>
-          <div class="qe-lesson-tags">
-            ${item.tags.map((t) => `<span class="qe-ach-tag">${t}</span>`).join("")}
-          </div>
-          <p class="qe-lesson-goal">${item.goal}</p>
-          <div class="qe-lesson-mission"><strong>🎯 미션:</strong> ${item.mission}</div>
-        </div>
-        <button type="button" class="qe-lesson-btn" data-qe-jump="${item.targetTabBtn}" data-qe-step="${item.step}" data-qe-title="${item.title.replace(/"/g, '&quot;')}" data-qe-mission="${item.mission.replace(/"/g, '&quot;')}" ${
-          item.scrollSelector ? `data-qe-scroll="${item.scrollSelector}"` : ""
-        }>
-          <i class="fa-solid fa-rocket"></i> 지금 웹앱에서 실습하기
-        </button>
-      </article>
-    `
-    ).join("");
-
-    const flipCardsHtml = FLIP_CARDS.map(
-      (c) => `
-      <div class="qe-flip-card" role="button" tabindex="0" aria-label="${c.term} 설명 보기">
-        <div class="qe-flip-inner">
-          <div class="qe-flip-face qe-flip-front">
-            <div class="qe-flip-emoji">${c.emoji}</div>
-            <div class="qe-flip-term">${c.term}</div>
-            <div class="qe-flip-hint"><i class="fa-solid fa-rotate"></i> 클릭해서 뒤집기</div>
-          </div>
-          <div class="qe-flip-face qe-flip-back">
-            <div class="qe-flip-back-title">${c.emoji} ${c.term}</div>
-            <div class="qe-flip-back-metaphor">"${c.metaphor}"</div>
-            <div class="qe-flip-back-example">${c.example}</div>
-          </div>
-        </div>
-      </div>
-    `
-    ).join("");
-
-    const quizHtml = ELEM_QUIZ.map(
-      (q) => `
-      <div class="qe-quiz-card">
-        <p class="qe-quiz-q">${q.question}</p>
-        <div class="qe-quiz-options">
-          ${q.options
-            .map(
-              (opt, idx) =>
-                `<button type="button" class="qe-quiz-opt" data-qid="${q.id}" data-idx="${idx}">${idx + 1}. ${opt}</button>`
-            )
-            .join("")}
-        </div>
-        <div class="qe-quiz-feedback"></div>
-      </div>
-    `
-    ).join("");
-
-    let savedBiasMap = {};
-    try {
-      savedBiasMap = JSON.parse(localStorage.getItem(ELEM_BIAS_STORAGE_KEY) || "{}") || {};
-    } catch (e) {
-      savedBiasMap = {};
-    }
-    const checkedBiasTotal = ELEM_BIAS_CHECKLIST.filter((b) => savedBiasMap[b.id]).length;
-
-    const curriculum12Html = ELEM_CURRICULUM_12.map(
-      (c, idx) => `
-      <div class="qe-c12-item ${idx < 2 ? "is-open" : ""}">
-        <button type="button" class="qe-c12-head">
-          <span class="qe-c12-step">${c.step}</span>
-          <span class="qe-c12-unit">${c.unit}</span>
-          <span class="qe-c12-title">${c.title}</span>
-          <span class="qe-c12-std-preview">${c.standards[0]}</span>
-          <i class="fa-solid fa-chevron-down qe-c12-arrow" aria-hidden="true"></i>
-        </button>
-        <div class="qe-c12-body">
-          <div class="qe-c12-tags">
-            ${c.standards.map((st) => `<span class="qe-ach-tag">${st}</span>`).join("")}
-          </div>
-          <div class="qe-c12-cols">
-            <div class="qe-c12-box">
-              <strong>📘 주요 수업 활동</strong>
-              <p>${c.activity}</p>
-            </div>
-            <div class="qe-c12-box is-mission">
-              <strong>🚀 퀀트 스타즈 보드게임 미션</strong>
-              <p>${c.gameMission}</p>
-            </div>
-          </div>
-          <div class="qe-c12-tip">💡 <strong>교사·학부모 발문 팁:</strong> ${c.teacherTip}</div>
-        </div>
-      </div>
-    `
-    ).join("");
-
-    const thinkingQuizHtml = ELEM_THINKING_QUIZ.map(
-      (q) => `
-      <article class="qe-tq-card">
-        <div class="qe-tq-tag">${q.tag}</div>
-        <p class="qe-tq-q">${q.question}</p>
-        <div class="qe-tq-options">
-          ${q.options
-            .map(
-              (opt, idx) =>
-                `<button type="button" class="qe-tq-opt" data-tqid="${q.id}" data-idx="${idx}">${idx + 1}. ${opt}</button>`
-            )
-            .join("")}
-        </div>
-        <div class="qe-tq-feedback"></div>
-      </article>
-    `
-    ).join("");
-
-    const biasChecklistHtml = ELEM_BIAS_CHECKLIST.map((b) => {
-      const isChecked = Boolean(savedBiasMap[b.id]);
-      return `
-        <article class="qe-bias-card ${isChecked ? "is-checked" : ""}">
-          <div class="qe-bias-head">
-            <h4>${b.title}</h4>
-            <label class="qe-bias-check-label">
-              <input type="checkbox" class="qe-bias-chk" data-bias-id="${b.id}" ${isChecked ? "checked" : ""}>
-              <span>지도 완료</span>
-            </label>
-          </div>
-          <div class="qe-bias-compare">
-            <div class="qe-bias-col is-habit">
-              <small>⚠️ 모의투자 시 흔한 실수</small>
-              <p>${b.kidHabit}</p>
-            </div>
-            <div class="qe-bias-col is-guide">
-              <small>🌱 가정·학교 지도 팁</small>
-              <p>${b.guideTip}</p>
-            </div>
-          </div>
-        </article>
-      `;
-    }).join("");
+    destroyChart("qeSnowmanChart");
 
     root.innerHTML = `
-      <div class="qe-container">
-        <header class="qe-hero-banner">
-          <div class="qe-hero-top-row">
-            <span class="qe-hero-badge"><i class="fa-solid fa-seedling"></i> 2022 개정 교육과정 연계 · 초등 4~6학년 연구 허브</span>
-            <div class="qe-hero-meta-tags">
-              <span class="qe-meta-chip"><i class="fa-solid fa-user-graduate"></i> 대상: 초등 4~6학년</span>
-              <span class="qe-meta-chip"><i class="fa-solid fa-book"></i> 연계 교과: 수학 · 사회 · 실과</span>
-            </div>
+      <div class="qe-elem-shell">
+        <div class="qe-role-bar" role="region" aria-label="초등 퀀트 학습 역할 전환">
+          <div class="qe-role-bar-info">
+            <span class="qe-role-pill-badge">🌱 초등 4~6학년 · 2022 개정 교육과정</span>
+            <span class="qe-role-bar-caption">누구로 접속했나요? 목적에 맞는 화면을 선택하세요</span>
           </div>
-          <h1 class="qe-hero-title">초등 퀀트 탐험대: 숫자와 규칙으로 배우는 슬기로운 경제·데이터 탐험</h1>
-          <p class="qe-hero-subtitle">용돈 관리에서 출발해 퍼센트·그래프 읽기, 12차시 표준 수업 지도안, 형성평가 퀴즈, 행동재무학 편향 예방까지 한곳에 담은 교육과정·수업 설계 허브입니다.</p>
-        </header>
-
-        <!-- 모듈 1: 왜 초등 4~6학년부터 퀀트·주식 교육인가? (학술 근거 & 글로벌 교수법 요약 카드) -->
-        <section class="qe-section qe-insight-banner">
-          <div class="qe-insight-header">
-            <div class="qe-section-title-wrap">
-              <span class="qe-section-icon" style="background: rgba(245, 158, 11, 0.16); color: #fbbf24; border-color: rgba(245, 158, 11, 0.35);"><i class="fa-solid fa-graduation-cap"></i></span>
-              <div>
-                <h2 class="qe-section-title">왜 초등 4~6학년부터 퀀트·주식 교육인가?</h2>
-                <p class="qe-section-desc">초등 4~6학년 주식·금융 투자 교육 심층 연구 보고서의 학술 실증과 국내외 교수법을 요약했습니다.</p>
-              </div>
-            </div>
-            <button type="button" class="qe-btn-mini" id="qeInsightToggleBtn">
-              <i class="fa-solid fa-chevron-up"></i> 접기
+          <div class="qe-role-tabs" role="tablist" aria-label="학생 학습실 및 교사 수업실 선택">
+            <button type="button" class="qe-role-btn" id="qeRoleBtnStudent" data-qe-role="student" role="tab" aria-selected="true">
+              <span class="qe-role-emoji" aria-hidden="true">🎒</span>
+              <span class="qe-role-text">
+                <strong>학생 학습실</strong>
+                <small>미션·눈사람 실험·퀴즈·성찰</small>
+              </span>
+            </button>
+            <button type="button" class="qe-role-btn" id="qeRoleBtnTeacher" data-qe-role="teacher" role="tab" aria-selected="false">
+              <span class="qe-role-emoji" aria-hidden="true">👩‍🏫</span>
+              <span class="qe-role-text">
+                <strong>교사 수업실</strong>
+                <small>12차시 지도안·타이머·성찰현황</small>
+              </span>
             </button>
           </div>
-
-          <div class="qe-insight-tabs" role="tablist">
-            <button type="button" class="qe-insight-tab active" data-qe-insight-tab="evidence">📊 학술 실증 (SMG RCT &amp; 행동재무학)</button>
-            <button type="button" class="qe-insight-tab" data-qe-insight-tab="pedagogy">🎬 국내외 키즈 금융 유튜브 교수법 가이드</button>
-          </div>
-
-          <div class="qe-insight-body" id="qeInsightBody">
-            <div class="qe-insight-pane" data-qe-insight-pane="evidence">
-              <div class="qe-insight-grid">
-                <div class="qe-evidence-card">
-                  <span class="qe-ev-badge">SMG 무작위 대조 실험 (RCT)</span>
-                  <h3>초등 4~6학년 수학 성취도 유의미 상승</h3>
-                  <p class="qe-ev-stat">통계적 유의성 <strong>p &lt; 0.01</strong> · 효과크기 <strong>d = 0.46</strong></p>
-                  <p class="qe-ev-desc">모의 주식 시뮬레이션을 수업에 적용한 집단이 일반 수학 수업 집단보다 백분율·평균·그래프 해석 성취도가 뚜렷하게 높았습니다.</p>
-                  <div class="qe-bar-group">
-                    <div class="qe-bar-row">
-                      <span>모의투자 시뮬레이션 수업</span>
-                      <div class="qe-bar-track"><div class="qe-bar-fill is-primary" style="width: 82%;">효과크기 d = 0.46</div></div>
-                    </div>
-                    <div class="qe-bar-row">
-                      <span>기존 단순 암기식 수업</span>
-                      <div class="qe-bar-track"><div class="qe-bar-fill is-muted" style="width: 48%;">기준선 (Baseline)</div></div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="qe-evidence-card">
-                  <span class="qe-ev-badge is-green">행동재무학 예방접종 효과</span>
-                  <h3>안전한 실패 경험으로 편향 사전 차단</h3>
-                  <p class="qe-ev-desc">가짜 코인(모의투자) 환경에서 작은 실수를 직접 겪고 성찰하면 성인이 되기 전 3대 투자 편향이 크게 줄어듭니다.</p>
-                  <div class="qe-bar-group">
-                    <div class="qe-bar-row">
-                      <span>루머 몰빵 감소</span>
-                      <div class="qe-bar-track"><div class="qe-bar-fill is-emerald" style="width: 85%;">높은 억제 효과</div></div>
-                    </div>
-                    <div class="qe-bar-row">
-                      <span>뇌동매매·과잉거래 억제</span>
-                      <div class="qe-bar-track"><div class="qe-bar-fill is-cyan" style="width: 78%;">충동 조절 향상</div></div>
-                    </div>
-                    <div class="qe-bar-row">
-                      <span>단일종목 집중 완화</span>
-                      <div class="qe-bar-track"><div class="qe-bar-fill is-amber" style="width: 88%;">분산투자 습관화</div></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="qe-insight-pane" data-qe-insight-pane="pedagogy" style="display: none;">
-              <div class="qe-pedagogy-intro">
-                <span><strong>🇰🇷 한국형 교수법</strong> (존리의부자학교 · EBS: 기업 소유권·동업자 철학)</span>
-                <span><strong>➕</strong></span>
-                <span><strong>🇺🇸 영미권 교수법</strong> (PragerU Kids · PBS Biz Kid$: 워크북 연계 · 리스크 경고 스토리텔링)</span>
-              </div>
-              <div class="qe-loop-grid">
-                <div class="qe-loop-card">
-                  <span class="qe-loop-step">STEP 1</span>
-                  <h4>기업 소유권(동업자) 깨치기</h4>
-                  <p>소비를 줄이고 좋아하는 기업의 '작은 주인'이 되는 동업자 관점을 일상 사례로 도입합니다.</p>
-                </div>
-                <div class="qe-loop-card">
-                  <span class="qe-loop-step">STEP 2</span>
-                  <h4>리스크 경고 스토리텔링</h4>
-                  <p>주가 하락·소문 반전 등 위험 상황을 동화적 스토리로 먼저 경고해 과신을 예방합니다.</p>
-                </div>
-                <div class="qe-loop-card">
-                  <span class="qe-loop-step">STEP 3</span>
-                  <h4>퀀트 스타즈·시뮬레이터 체험</h4>
-                  <p>실제 주가·배당·분산투자 보너스 규칙이 담긴 보드게임과 눈사람 시뮬레이터를 실습합니다.</p>
-                </div>
-                <div class="qe-loop-card">
-                  <span class="qe-loop-step">STEP 4</span>
-                  <h4>워크북 성찰 &amp; 수식 검증</h4>
-                  <p>형성평가 퀴즈와 체크리스트로 자신의 선택을 수학(백분율·평균)으로 점검합니다.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 5차시 수업 로드맵 -->
-        <section class="qe-section">
-          <div class="qe-section-header">
-            <div class="qe-section-title-wrap">
-              <span class="qe-section-icon"><i class="fa-solid fa-map-location-dot"></i></span>
-              <div>
-                <h2 class="qe-section-title">2022 개정 교육과정 5차시 수업 로드맵</h2>
-                <p class="qe-section-desc">각 차시의 '실습 화면 바로가기'를 누르면 실제 데이터 화면으로 즉시 이동합니다.</p>
-              </div>
-            </div>
-          </div>
-          <div class="qe-roadmap-grid">${lessonsHtml}</div>
-        </section>
-
-        <!-- 모듈 2: 2022 개정 교육과정 연계 초등 4~6학년 12차시 표준 수업 지도안 -->
-        <section class="qe-section">
-          <div class="qe-section-header qe-c12-header-row">
-            <div class="qe-section-title-wrap">
-              <span class="qe-section-icon" style="background: rgba(99, 102, 241, 0.16); color: #818cf8;"><i class="fa-solid fa-table-list"></i></span>
-              <div>
-                <h2 class="qe-section-title">2022 개정 교육과정 연계 「초등 4~6학년 12차시 표준 수업 지도안」</h2>
-                <p class="qe-section-desc">1차시(용돈의 세 가지 길)부터 12차시(퀀트 어워드 시상식)까지 각 차시를 눌러 수업 주제·성취기준·퀀트 스타즈 미션을 확인하세요.</p>
-              </div>
-            </div>
-            <div class="qe-c12-actions">
-              <button type="button" class="qe-btn-mini" id="qeC12ExpandAllBtn">모두 펼치기</button>
-              <button type="button" class="qe-btn-mini" id="qeC12CollapseAllBtn">모두 접기</button>
-              <button type="button" class="qe-btn-mini is-print" id="qeC12PrintBtn"><i class="fa-solid fa-print"></i> 지도안 인쇄</button>
-            </div>
-          </div>
-          <div class="qe-c12-list">${curriculum12Html}</div>
-        </section>
-
-        <!-- 인터랙티브 교구 ①: 복리 눈사람 시뮬레이터 -->
-        <section class="qe-section">
-          <div class="qe-section-header">
-            <div class="qe-section-title-wrap">
-              <span class="qe-section-icon" style="background: rgba(56, 189, 248, 0.16); color: #38bdf8;"><i class="fa-solid fa-snowman"></i></span>
-              <div>
-                <h2 class="qe-section-title">⛄ 복리 눈사람 시뮬레이터</h2>
-                <p class="qe-section-desc">매달 모으는 용돈과 시간, 수익률을 조절해 복리 눈덩이가 얼마나 커지는지 직접 확인해 보세요.</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="qe-snowman-layout">
-            <div class="qe-snowman-controls">
-              <div class="qe-control-item">
-                <div class="qe-control-header">
-                  <label class="qe-control-label" for="qeMonthlySlider">매달 모으는 용돈</label>
-                  <div class="qe-control-num-wrap">
-                    <input type="number" id="qeMonthlyInput" class="qe-num-input" min="5000" max="100000" step="1000" value="20000">
-                    <span class="qe-num-unit">원</span>
-                  </div>
-                </div>
-                <input type="range" id="qeMonthlySlider" class="qe-range-slider" min="5000" max="100000" step="5000" value="20000">
-                <div class="qe-range-hints"><span>5,000원</span><span>100,000원</span></div>
-              </div>
-
-              <div class="qe-control-item">
-                <div class="qe-control-header">
-                  <label class="qe-control-label" for="qeYearsSlider">모으는 기간</label>
-                  <div class="qe-control-num-wrap">
-                    <input type="number" id="qeYearsInput" class="qe-num-input" min="1" max="20" step="1" value="10">
-                    <span class="qe-num-unit">년</span>
-                  </div>
-                </div>
-                <input type="range" id="qeYearsSlider" class="qe-range-slider" min="1" max="20" step="1" value="10">
-                <div class="qe-range-hints"><span>1년</span><span>20년</span></div>
-              </div>
-
-              <div class="qe-control-item">
-                <div class="qe-control-header">
-                  <label class="qe-control-label" for="qeRateSlider">연평균 수익률 (눈사람 굴리기 속도)</label>
-                  <div class="qe-control-num-wrap">
-                    <input type="number" id="qeRateInput" class="qe-num-input" min="2" max="12" step="0.5" value="7">
-                    <span class="qe-num-unit">%</span>
-                  </div>
-                </div>
-                <input type="range" id="qeRateSlider" class="qe-range-slider" min="2" max="12" step="0.5" value="7">
-                <div class="qe-range-hints"><span>2%</span><span>12%</span></div>
-              </div>
-
-              <div class="qe-snowman-tip">
-                💡 <strong>탐구 팁:</strong> 기간을 10년에서 20년으로 늘리면 하늘색 선(복리 눈사람)이 회색 막대(저금통)보다 얼마나 가파르게 솟아오르는지 관찰해 보세요!
-              </div>
-            </div>
-
-            <div class="qe-snowman-visual">
-              <div class="qe-summary-cards">
-                <div class="qe-summary-card">
-                  <span class="qe-sum-label">🐷 그냥 저금통에 모았을 때 (원금 합계)</span>
-                  <span class="qe-sum-value" id="qeSumPrincipal">-</span>
-                  <span class="qe-sum-sub" id="qeSumPrincipalSub">-</span>
-                </div>
-                <div class="qe-summary-card highlight-snow">
-                  <span class="qe-sum-label">⛄ 복리 눈사람으로 굴렸을 때 (최종 자산)</span>
-                  <span class="qe-sum-value" id="qeSumSnowman">-</span>
-                  <span class="qe-sum-sub" id="qeSumSnowmanSub">-</span>
-                </div>
-                <div class="qe-summary-card highlight-gain">
-                  <span class="qe-sum-label">✨ 불어난 눈덩이 수익</span>
-                  <span class="qe-sum-value" id="qeSumGain">-</span>
-                  <span class="qe-sum-sub" id="qeSumGainSub">-</span>
-                </div>
-              </div>
-              <div class="qe-chart-box">
-                <canvas id="qeSnowmanChart"></canvas>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 인터랙티브 교구 ②: 용어 플립 카드 6종 & 미니 퀴즈 -->
-        <section class="qe-section">
-          <div class="qe-section-header">
-            <div class="qe-section-title-wrap">
-              <span class="qe-section-icon" style="background: rgba(16, 185, 129, 0.16); color: #34d399;"><i class="fa-solid fa-layer-group"></i></span>
-              <div>
-                <h2 class="qe-section-title">🃏 초등 눈높이 퀀트 용어 플립 카드</h2>
-                <p class="qe-section-desc">카드를 클릭하면 초등학생 눈높이의 비유와 실생활 예시가 나타납니다.</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="qe-flip-grid">${flipCardsHtml}</div>
-
-          <div class="qe-quiz-box">
-            <div class="qe-quiz-header">
-              <h3 class="qe-quiz-title"><i class="fa-solid fa-circle-question text-primary"></i> 오늘의 초등 퀀트 퀴즈</h3>
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <span class="qe-quiz-score-badge" id="qeQuizScoreBadge">획득 별점: ☆☆☆ (0 / 3)</span>
-                <button type="button" class="qe-quiz-reset-btn" id="qeQuizResetBtn"><i class="fa-solid fa-rotate-left"></i> 다시 풀기</button>
-              </div>
-            </div>
-            <div class="qe-quiz-list">${quizHtml}</div>
-          </div>
-        </section>
-
-        <!-- 모듈 3: 초등 4~6학년 수학·사회 융합 형성평가 & 사고력 퀴즈 연습장 -->
-        <section class="qe-section">
-          <div class="qe-section-header qe-c12-header-row">
-            <div class="qe-section-title-wrap">
-              <span class="qe-section-icon" style="background: rgba(56, 189, 248, 0.16); color: #38bdf8;"><i class="fa-solid fa-pen-ruler"></i></span>
-              <div>
-                <h2 class="qe-section-title">📝 수학·사회 융합 「형성평가 &amp; 사고력 퀴즈 연습장」</h2>
-                <p class="qe-section-desc">4대 대표 문항을 직접 눌러 풀어 보고, 정답과 단계별 친절한 풀이를 확인해 보세요.</p>
-              </div>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span class="qe-quiz-score-badge" id="qeTqScoreBadge">완료 0 / 4 (정답 0문항)</span>
-              <button type="button" class="qe-quiz-reset-btn" id="qeTqResetBtn"><i class="fa-solid fa-rotate-left"></i> 다시 풀기</button>
-            </div>
-          </div>
-          <div class="qe-tq-grid">${thinkingQuizHtml}</div>
-        </section>
-
-        <!-- 모듈 4: 학부모·교사용 행동재무학 5대 편향 교정 체크리스트 -->
-        <section class="qe-section">
-          <div class="qe-section-header qe-c12-header-row">
-            <div class="qe-section-title-wrap">
-              <span class="qe-section-icon" style="background: rgba(244, 63, 94, 0.16); color: #fb7185;"><i class="fa-solid fa-clipboard-check"></i></span>
-              <div>
-                <h2 class="qe-section-title">🛡️ 학부모·교사용 「행동재무학 5대 편향 교정 체크리스트」</h2>
-                <p class="qe-section-desc">아이가 모의투자 중 흔히 빠지는 5가지 심리 편향을 점검하고 가정·학교 지도 팁을 체크해 보세요.</p>
-              </div>
-            </div>
-            <span class="qe-quiz-score-badge" id="qeBiasCountBadge">점검 완료 ${checkedBiasTotal} / 5</span>
-          </div>
-          <div class="qe-bias-list">${biasChecklistHtml}</div>
-        </section>
-
-        <!-- 초등 맞춤형 AI 퀀트 튜터 -->
-        <section class="qe-section">
-          <div class="qe-section-header">
-            <div class="qe-section-title-wrap">
-              <span class="qe-section-icon" style="background: rgba(139, 92, 246, 0.18); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.35);"><i class="fa-solid fa-robot"></i></span>
-              <div>
-                <h2 class="qe-section-title">🤖 초등 맞춤형 AI 퀀트 튜터</h2>
-                <p class="qe-section-desc">어려운 경제·투자 용어나 눈사람 시뮬레이터 결과를 초등학생 눈높이로 친절하게 물어보세요.</p>
-              </div>
-            </div>
-          </div>
-          <div id="eduElemAiChatContainer"></div>
-        </section>
+        </div>
+        <div id="qeStudentRoot" class="qe-page-root" role="tabpanel" aria-labelledby="qeRoleBtnStudent"></div>
+        <div id="qeTeacherRoot" class="qe-page-root" role="tabpanel" aria-labelledby="qeRoleBtnTeacher" style="display: none;"></div>
       </div>
     `;
 
-    bindElemInteractions(root);
-    updateSnowmanSimulator();
-    if (window.QuantAiChat && typeof window.QuantAiChat.mount === "function") {
-      window.QuantAiChat.mount("eduElemAiChatContainer", {
-        tabKey: "edu_elem",
-        tabName: "초등 AI 퀀트 튜터",
-        suggestions: [
-          "복리가 왜 눈사람 굴리기와 비슷한가요?",
-          "ETF를 과자 종합선물세트로 쉽게 설명해 주세요!",
-          "달걀을 한 바구니에 담지 말라는 뜻이 무엇인가요?",
-        ],
-        getContextSummary: () => {
-          const m = document.getElementById("qeMonthlyInput")?.value || "20000";
-          const y = document.getElementById("qeYearsInput")?.value || "10";
-          const r = document.getElementById("qeRateInput")?.value || "7";
-          const prin = document.getElementById("qeSumPrincipal")?.textContent || "-";
-          const snow = document.getElementById("qeSumSnowman")?.textContent || "-";
-          return [
-            "[대상: 초등 5~6학년 퀀트 탐험대 · 2022 개정 교육과정 연계]",
-            "답변 스타일: 초등학생이 이해하기 쉬운 일상 비유(용돈, 과자, 눈사람 등)와 따뜻한 존댓말로 설명하세요.",
-            `현재 복리 눈사람 시뮬레이터 설정: 매월 ${m}원, 기간 ${y}년, 연평균 수익률 ${r}%`,
-            `시뮬레이션 결과: 저금통 원금 ${prin} vs 복리 눈사람 최종 자산 ${snow}`,
-          ].join("\n");
-        },
+    root.querySelectorAll("[data-qe-role]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextRole = btn.getAttribute("data-qe-role");
+        setElemRole(nextRole, { updateHash: true, forceHash: true });
       });
-    }
+    });
+
+    const initialRole = resolveInitialElemRole();
+    setElemRole(initialRole, { updateHash: false });
   }
 
   // ==========================================================================
@@ -2339,8 +1772,12 @@
     if (!eduState.elemInitialized) {
       eduState.elemInitialized = true;
       renderElemHub();
-    } else if (eduState.snowmanChart) {
-      eduState.snowmanChart.resize();
+    } else {
+      const canvas = document.getElementById("qeSnowmanChart");
+      if (canvas && typeof Chart !== "undefined" && typeof Chart.getChart === "function") {
+        const chart = Chart.getChart(canvas);
+        if (chart) chart.resize();
+      }
     }
   };
 
@@ -2351,12 +1788,19 @@
     }
   };
 
+  window.addEventListener("hashchange", () => {
+    if (!eduState.elemInitialized) return;
+    const h = (window.location.hash || "").toLowerCase();
+    if (h === "#elem-teacher" && eduState.elemRole !== "teacher") {
+      setElemRole("teacher", { updateHash: false });
+    } else if (h === "#elem-student" && eduState.elemRole !== "student") {
+      setElemRole("student", { updateHash: false });
+    }
+  });
+
   window.addEventListener("mq-lang-changed", () => {
     if (eduState.elemInitialized) {
-      if (eduState.snowmanChart) {
-        eduState.snowmanChart.destroy();
-        eduState.snowmanChart = null;
-      }
+      destroyChart("qeSnowmanChart");
       renderElemHub();
       if (window.QuantI18n) {
         window.QuantI18n.applyDomTranslations(document.getElementById("paneQuantEduElem"));

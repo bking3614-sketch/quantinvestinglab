@@ -3,3 +3,8 @@
 .env
 .venv/
 venv/
+data/
+*.db
+*.db-wal
+*.db-shm
+.auth_secret

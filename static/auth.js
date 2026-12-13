@@ -1,6 +1,6 @@
 /**
- * auth.js - Supabase Auth 전역 세션 관리 및 Google 로그인 모듈
- * - window.sbClient : Supabase 클라이언트 인스턴스
+ * auth.js - 통합 인증 세션 관리 모듈 (로컬 이메일/비밀번호 + Supabase Google OAuth 폴백)
+ * - window.sbClient : Supabase 클라이언트 인스턴스 (Google OAuth용)
  * - window.sbUser   : 현재 로그인된 유저 객체 (비로그인 시 null)
  * - CustomEvent 'sb-auth-changed' ({ detail: { user } }) 발행
  */
@@ -13,6 +13,7 @@
   window.sbClient = window.sbClient || null;
   window.sbUser = window.sbUser || null;
   let lastInitError = null;
+  let currentAuthProvider = null; // 'local' | 'supabase' | null
 
   function isGuestMode() {
     try {
@@ -77,6 +78,7 @@
       const saved = (localStorage.getItem('mq_user_nickname') || '').trim();
       if (saved) return saved;
     } catch (e) {}
+    if (user.nickname) return String(user.nickname).trim();
     const meta = user.user_metadata || {};
     if (meta.full_name) return String(meta.full_name).trim();
     if (meta.name) return String(meta.name).trim();
@@ -155,6 +157,9 @@
 
   function dispatchAuthChanged(user) {
     window.sbUser = user || null;
+    if (!user) {
+      currentAuthProvider = null;
+    }
     updateAuthModalUI();
     updateUserProfileUI(window.sbUser);
     updateAuthGateUI(window.sbUser);
@@ -162,6 +167,118 @@
     window.dispatchEvent(new CustomEvent('sb-auth-changed', {
       detail: { user: window.sbUser }
     }));
+  }
+
+  async function fetchLocalSession() {
+    try {
+      const res = await fetch('/api/auth/me', {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json' }
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.ok && data.user) {
+        return data.user;
+      }
+      return null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async function loginWithEmail(email, password) {
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data && data.ok && data.user) {
+        currentAuthProvider = 'local';
+        lastInitError = null;
+        dispatchAuthChanged(data.user);
+        return { ok: true, user: data.user };
+      }
+      return {
+        ok: false,
+        error: (data && data.error) || '이메일 또는 비밀번호를 확인해주세요.',
+        code: (data && data.code) || 'LOGIN_FAILED'
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: '서버와 통신할 수 없습니다. 잠시 후 다시 시도해주세요.',
+        code: 'NETWORK_ERROR'
+      };
+    }
+  }
+
+  async function registerWithEmail(email, password, nickname) {
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({ email, password, nickname })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data && data.ok && data.user) {
+        currentAuthProvider = 'local';
+        lastInitError = null;
+        dispatchAuthChanged(data.user);
+        return { ok: true, user: data.user };
+      }
+      return {
+        ok: false,
+        error: (data && data.error) || '회원가입에 실패했습니다.',
+        code: (data && data.code) || 'REGISTER_FAILED'
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: '서버와 통신할 수 없습니다. 잠시 후 다시 시도해주세요.',
+        code: 'NETWORK_ERROR'
+      };
+    }
+  }
+
+  async function refreshLocalSession() {
+    const localUser = await fetchLocalSession();
+    if (localUser) {
+      currentAuthProvider = 'local';
+      lastInitError = null;
+      dispatchAuthChanged(localUser);
+      return localUser;
+    }
+    if (currentAuthProvider === 'local') {
+      currentAuthProvider = null;
+      dispatchAuthChanged(null);
+    }
+    return null;
+  }
+
+  function ensureSupabaseClient() {
+    if (window.sbClient) return window.sbClient;
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      return null;
+    }
+    try {
+      window.sbClient = window.supabase.createClient(SUPABASE_URL.trim(), SUPABASE_ANON_KEY.trim());
+      return window.sbClient;
+    } catch (err) {
+      lastInitError = err && err.message ? err.message : String(err);
+      window.sbClient = null;
+      return null;
+    }
   }
 
   async function initSupabaseAuth() {
@@ -172,26 +289,46 @@
       localStorage.removeItem('sb_project_config_v1');
     } catch (e) {}
 
-    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
-      lastInitError = 'Supabase JS SDK(@supabase/supabase-js@2)가 로드되지 않았습니다.';
+    // 1. 로컬 세션(/api/auth/me) 우선 확인
+    const localUser = await fetchLocalSession();
+    if (localUser) {
+      currentAuthProvider = 'local';
+      dispatchAuthChanged(localUser);
+      // Google OAuth 클라이언트도 백그라운드에서 준비만 해둠 (세션 덮어쓰기 방지)
+      const client = ensureSupabaseClient();
+      if (client) {
+        client.auth.onAuthStateChange((event, session) => {
+          if (event === 'SIGNED_IN' && session && session.user && currentAuthProvider !== 'local') {
+            currentAuthProvider = 'supabase';
+            dispatchAuthChanged(session.user);
+          }
+        });
+      }
+      return true;
+    }
+
+    // 2. 로컬 세션이 없으면 Supabase 세션 폴백 확인
+    const client = ensureSupabaseClient();
+    if (!client) {
       window.sbClient = null;
       dispatchAuthChanged(null);
       return false;
     }
 
     try {
-      const url = SUPABASE_URL.trim();
-      const anonKey = SUPABASE_ANON_KEY.trim();
-      window.sbClient = window.supabase.createClient(url, anonKey);
-
-      const { data, error } = await window.sbClient.auth.getSession();
+      const { data, error } = await client.auth.getSession();
       if (error) throw error;
 
       const currentUser = data && data.session ? data.session.user : null;
+      if (currentUser) {
+        currentAuthProvider = 'supabase';
+      }
       dispatchAuthChanged(currentUser);
 
-      window.sbClient.auth.onAuthStateChange((_event, session) => {
+      client.auth.onAuthStateChange((_event, session) => {
+        if (currentAuthProvider === 'local') return;
         const nextUser = session && session.user ? session.user : null;
+        currentAuthProvider = nextUser ? 'supabase' : null;
         dispatchAuthChanged(nextUser);
       });
       return true;
@@ -212,7 +349,7 @@
       statusEl.textContent = `로그인됨: ${window.sbUser.email || window.sbUser.id}`;
       statusEl.style.color = '#6ee7b7';
     } else if (lastInitError) {
-      statusEl.textContent = `Supabase 연결 오류: ${lastInitError}`;
+      statusEl.textContent = `연결 오류: ${lastInitError}`;
       statusEl.style.color = '#fca5a5';
     } else {
       statusEl.textContent = '데이터 모드 기록과 랭킹을 저장하려면 로그인하세요';
@@ -241,18 +378,19 @@
     const statusEl = document.getElementById('sbLoginStatusMsg');
 
     if (!window.sbClient) {
-      await initSupabaseAuth();
+      ensureSupabaseClient();
     }
 
     if (!window.sbClient) {
+      const errMsg = lastInitError || 'Supabase JS SDK(@supabase/supabase-js@2)가 로드되지 않았습니다.';
       if (statusEl) {
-        statusEl.textContent = `Supabase 연결 오류: ${lastInitError || '클라이언트 초기화에 실패했습니다.'}`;
+        statusEl.textContent = `Supabase 연결 오류: ${errMsg}`;
         statusEl.style.color = '#fca5a5';
       }
+      const introStatusEl = document.getElementById('introAuthStatusMsg');
+      if (introStatusEl) introStatusEl.textContent = `Google 로그인 오류: ${errMsg}`;
       return;
     }
-
-
 
     try {
       const { error } = await window.sbClient.auth.signInWithOAuth({
@@ -274,10 +412,22 @@
   }
 
   async function signOut() {
-    if (!window.sbClient) return;
     try {
-      await window.sbClient.auth.signOut();
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json' }
+      });
     } catch (e) {}
+
+    if (window.sbClient) {
+      try {
+        await window.sbClient.auth.signOut();
+      } catch (e) {}
+    }
+
+    currentAuthProvider = null;
+    dispatchAuthChanged(null);
   }
 
   function bindModalEvents() {
@@ -294,6 +444,29 @@
     if (googleBtn) googleBtn.addEventListener('click', signInWithGoogle);
     const introBtn = document.getElementById('introGoogleStartBtn');
     if (introBtn) introBtn.addEventListener('click', signInWithGoogle);
+
+    // 선택적 인라인 로컬 로그인 폼 연동 (존재할 경우)
+    const modalLoginForm = document.getElementById('sbLocalLoginForm');
+    if (modalLoginForm) {
+      modalLoginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const emailEl = document.getElementById('sbLocalEmailInput');
+        const pwEl = document.getElementById('sbLocalPasswordInput');
+        const errEl = document.getElementById('sbLocalLoginError') || document.getElementById('sbLoginStatusMsg');
+        const submitBtn = modalLoginForm.querySelector('button[type="submit"]');
+        const email = emailEl ? emailEl.value.trim() : '';
+        const password = pwEl ? pwEl.value : '';
+        if (submitBtn) submitBtn.disabled = true;
+        const result = await loginWithEmail(email, password);
+        if (submitBtn) submitBtn.disabled = false;
+        if (!result.ok && errEl) {
+          errEl.textContent = result.error;
+          errEl.style.color = '#fca5a5';
+        } else if (result.ok && pwEl) {
+          pwEl.value = '';
+        }
+      });
+    }
 
     const skipBtn = document.getElementById('introSkipGuestBtn');
     const skipWrap = document.querySelector('.intro-skip-wrap');
@@ -351,8 +524,8 @@
         if (window.QuantAiChat && typeof window.QuantAiChat.openSettingsModal === 'function') {
           window.QuantAiChat.openSettingsModal();
         } else {
-          const modal = document.getElementById('aiSettingsModal');
-          if (modal) modal.style.display = 'flex';
+          const modalEl = document.getElementById('aiSettingsModal');
+          if (modalEl) modalEl.style.display = 'flex';
         }
       });
     }
@@ -362,7 +535,6 @@
         closeProfileDropdown();
         try { sessionStorage.removeItem('mq_guest_mode'); } catch (e) {}
         await signOut();
-        dispatchAuthChanged(null);
       });
     }
   }
@@ -373,8 +545,11 @@
     closeLoginModal,
     signInWithGoogle,
     signOut,
+    loginWithEmail,
+    registerWithEmail,
+    refreshLocalSession,
     refreshProfileUI: () => updateUserProfileUI(window.sbUser),
-    isConfigured: () => Boolean(window.sbClient)
+    isConfigured: () => Boolean(window.sbClient || currentAuthProvider === 'local')
   };
 
   if (document.readyState === 'loading') {

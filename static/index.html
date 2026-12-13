@@ -14,12 +14,12 @@
   <link rel="stylesheet" href="custom_quant.css?v=20261205_fold_dart_fix">
   <link rel="stylesheet" href="chart_game.css?v=20261206_mobile_fix">
   <link rel="stylesheet" href="ai_chat.css?v=20261205_i18n_fast">
-  <link rel="stylesheet" href="quant_edu.css?v=20261207_pwa_board_width">
+  <link rel="stylesheet" href="quant_edu.css?v=20261213_elem_split">
   <link rel="stylesheet" href="larry_williams.css?v=20261205_lw_kr_search">
   <link rel="stylesheet" href="zoo_stock.css?v=20261206_qm_final">
   <link rel="stylesheet" href="rich_zoo.css?v=20261207_game_polish_v2">
   <link rel="stylesheet" href="quant_marble.css?v=20261207_game_polish_v2">
-  <link rel="stylesheet" href="quant_stars.css?v=20261210_sprite_v2">
+  <link rel="stylesheet" href="quant_stars.css?v=20261210_walk_motion">
   <!-- PWA 전체화면(Standalone) 앱 설정 -->
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#0b1120">
@@ -60,6 +60,17 @@
         </svg>
         <span>Google 계정으로 로그인하고 시작하기</span>
       </button>
+      <div class="intro-auth-divider"><span>또는 이메일 계정으로</span></div>
+      <div class="intro-email-actions">
+        <a href="/signup?mode=login" id="introEmailLoginLink" class="intro-email-cta intro-email-login">
+          <i class="fa-solid fa-right-to-bracket"></i>
+          <span>이메일 로그인</span>
+        </a>
+        <a href="/signup" id="introEmailSignupLink" class="intro-email-cta intro-email-signup">
+          <i class="fa-solid fa-user-plus"></i>
+          <span>회원가입</span>
+        </a>
+      </div>
       <div class="intro-skip-row">
         <div class="intro-skip-wrap">
           <button type="button" id="introSkipGuestBtn" class="intro-skip-btn" aria-describedby="introSkipTooltip">
@@ -5799,7 +5810,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
   <script src="ai_chat.js?v=20261205_settings_lang_close"></script>
-  <script src="app.js?v=20261210_sim_fix"></script>
+  <script src="app.js?v=20261213_elem_split"></script>
   <script src="custom_quant.js?v=20261205_fold_dart_fix"></script>
   <script src="chart_game.js?v=20261205_cg_mobile_views"></script>
   <script src="screener.js?v=20261206_restore"></script>
@@ -5864,6 +5875,17 @@
         </svg>
         <span>Google로 로그인</span>
       </button>
+      <div class="sb-login-divider"><span>또는</span></div>
+      <div class="sb-email-actions">
+        <a href="/signup?mode=login" id="sbEmailLoginLink" class="sb-email-btn sb-email-login">
+          <i class="fa-solid fa-envelope"></i>
+          <span>이메일 로그인</span>
+        </a>
+        <a href="/signup" id="sbEmailSignupLink" class="sb-email-btn sb-email-signup">
+          <i class="fa-solid fa-user-plus"></i>
+          <span>회원가입</span>
+        </a>
+      </div>
       <p class="sb-login-privacy-note">
         계속 진행 시 <a href="/privacy" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a>에 동의하게 됩니다.
       </p>
@@ -6230,11 +6252,13 @@
   <button type="button" class="btn-scroll-top" id="btnScrollTop" aria-label="페이지 맨 위로 이동" title="맨 위로">
     <i class="fa-solid fa-arrow-up"></i>
   </button>
-  <script src="quant_edu.js?v=20261206_landscape_games"></script>
+  <script src="elem_student.js?v=20261213_elem_split"></script>
+  <script src="elem_teacher.js?v=20261213_elem_split"></script>
+  <script src="quant_edu.js?v=20261213_elem_split"></script>
   <script src="larry_williams.js?v=20261205_lw_kr_search"></script>
   <script src="zoo_stock.js?v=20261206_qm_final"></script>
   <script src="rich_zoo.js?v=20261207_game_polish_v2"></script>
   <script src="quant_marble.js?v=20261207_game_polish_v2"></script>
-  <script src="quant_stars.js?v=20261210_sprite_v2"></script>
+  <script src="quant_stars.js?v=20261210_walk_motion"></script>
 </body>
 </html>

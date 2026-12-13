@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>회원가입 &amp; 로그인 | My Quant Investing Labs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="/signup.css?v=20261213_init">
+  <meta name="theme-color" content="#0a0e17">
+  <link rel="icon" href="/icon-192.png">
+</head>
+<body>
+  <div class="signup-bg-grid" aria-hidden="true"></div>
+
+  <header class="signup-topbar">
+    <a href="/" class="signup-brand" aria-label="My Quant Investing Labs 홈으로 이동">
+      <img src="/icon-192.png" alt="My Quant Labs" class="signup-brand-logo">
+      <div class="signup-brand-text">
+        <span class="signup-brand-title">My Quant Investing Labs</span>
+        <span class="signup-brand-sub">QUANT ALPHA TERMINAL</span>
+      </div>
+    </a>
+    <div class="signup-topbar-actions">
+      <button type="button" id="topbarGuestBtn" class="signup-back-btn">
+        <i class="fa-solid fa-arrow-left"></i>
+        <span>대시보드</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="signup-main">
+    <div class="signup-shell">
+      <!-- 좌측/하단 서비스 소개 패널 -->
+      <section class="signup-showcase" aria-label="서비스 주요 기능">
+        <span class="showcase-badge">AI-POWERED QUANT &amp; TRADING LAB</span>
+        <h1 class="showcase-title">데이터로 검증하는<br>나만의 퀀트 투자 터미널</h1>
+        <p class="showcase-desc">
+          계절성 스위칭 백테스트부터 한·미 기업 공시 AI 분석, 실전 차트 매매 훈련까지 한 곳에서 경험하세요.
+        </p>
+
+        <ul class="showcase-list">
+          <li>
+            <span class="showcase-icon"><i class="fa-solid fa-flask-vial"></i></span>
+            <div>
+              <strong>5대 퀀트 전략 백테스트</strong>
+              <span>계절성·영구·올웨더·동적자산배분·마법공식 1:1 비교</span>
+            </div>
+          </li>
+          <li>
+            <span class="showcase-icon"><i class="fa-solid fa-robot"></i></span>
+            <div>
+              <strong>한·미 기업 펀더멘털 &amp; AI 분석</strong>
+              <span>OpenDART 공시와 재무지표 기반 스마트 스크리닝</span>
+            </div>
+          </li>
+          <li>
+            <span class="showcase-icon"><i class="fa-solid fa-gamepad"></i></span>
+            <div>
+              <strong>실전 차트게임 &amp; 모의 시뮬레이션</strong>
+              <span>계정 연동으로 전적, 자산, 환경설정을 안전하게 보관</span>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <!-- 우측/상단 인증 카드 -->
+      <section class="auth-card" aria-label="계정 인증">
+        <!-- 이미 로그인된 경우 표시되는 패널 -->
+        <div id="alreadyLoggedInBox" class="auth-session-box" hidden>
+          <div class="session-avatar">
+            <i class="fa-solid fa-user-check"></i>
+          </div>
+          <h2 class="session-title">이미 로그인되어 있습니다</h2>
+          <p class="session-user-info">
+            <strong id="sessionUserNickname">-</strong>
+            <span id="sessionUserEmail">-</span>
+          </p>
+          <div class="session-actions">
+            <a href="/" class="auth-submit-btn session-go-btn">
+              <i class="fa-solid fa-chart-line"></i>
+              <span>대시보드로 이동</span>
+            </a>
+            <button type="button" id="btnSessionLogout" class="auth-secondary-btn">
+              <i class="fa-solid fa-arrow-right-from-bracket"></i>
+              <span>로그아웃</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 로그인/회원가입 폼 컨테이너 -->
+        <div id="authFormsContainer">
+          <div class="auth-tabs" role="tablist" aria-label="인증 방식 선택">
+            <button type="button" id="tabBtnSignup" class="auth-tab-btn active" role="tab" aria-selected="true" aria-controls="signupPanel" data-mode="signup">
+              회원가입
+            </button>
+            <button type="button" id="tabBtnLogin" class="auth-tab-btn" role="tab" aria-selected="false" aria-controls="loginPanel" data-mode="login">
+              로그인
+            </button>
+          </div>
+
+          <!-- 회원가입 패널 -->
+          <div id="signupPanel" class="auth-panel" role="tabpanel" aria-labelledby="tabBtnSignup">
+            <div class="auth-panel-head">
+              <h2>새 계정 만들기</h2>
+              <p>이메일로 간편하게 가입하고 모든 기능을 이용하세요.</p>
+            </div>
+
+            <div id="signupErrorBox" class="auth-alert auth-alert-error" role="alert" hidden></div>
+            <div id="signupSuccessBox" class="auth-alert auth-alert-success" role="status" hidden></div>
+
+            <form id="signupForm" novalidate>
+              <div class="form-field">
+                <label for="signupEmail">이메일</label>
+                <div class="input-action-row">
+                  <input type="email" id="signupEmail" name="email" autocomplete="email" placeholder="name@example.com" required>
+                  <button type="button" id="btnCheckEmail" class="inline-check-btn">중복확인</button>
+                </div>
+                <p id="emailCheckMsg" class="field-hint" aria-live="polite"></p>
+              </div>
+
+              <div class="form-field">
+                <label for="signupNickname">닉네임</label>
+                <input type="text" id="signupNickname" name="nickname" autocomplete="nickname" minlength="2" maxlength="24" placeholder="2~24자 (예: 퀀트트레이더)" required>
+                <p id="nicknameCheckMsg" class="field-hint">대시보드와 랭킹에 표시될 이름입니다 (2~24자).</p>
+              </div>
+
+              <div class="form-field">
+                <label for="signupPassword">비밀번호</label>
+                <div class="password-input-wrap">
+                  <input type="password" id="signupPassword" name="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="영문 + 숫자 또는 특수문자 포함 8자 이상" required>
+                  <button type="button" class="toggle-pw-btn" data-target="signupPassword" aria-label="비밀번호 표시 전환">
+                    <i class="fa-regular fa-eye"></i>
+                  </button>
+                </div>
+                <div class="pw-strength-wrap" aria-live="polite">
+                  <div class="pw-strength-bar">
+                    <div id="pwStrengthFill" class="pw-strength-fill"></div>
+                  </div>
+                  <span id="pwStrengthLabel" class="pw-strength-label">비밀번호 강도: 입력 전</span>
+                </div>
+                <ul class="pw-rules" id="pwRulesList">
+                  <li id="ruleLen"><i class="fa-regular fa-circle"></i> 8자 이상 128자 이하</li>
+                  <li id="ruleLetter"><i class="fa-regular fa-circle"></i> 영문(a-z, A-Z) 포함</li>
+                  <li id="ruleNumSym"><i class="fa-regular fa-circle"></i> 숫자 또는 특수문자 포함</li>
+                </ul>
+              </div>
+
+              <div class="form-field">
+                <label for="signupPasswordConfirm">비밀번호 확인</label>
+                <div class="password-input-wrap">
+                  <input type="password" id="signupPasswordConfirm" name="passwordConfirm" autocomplete="new-password" placeholder="비밀번호를 한 번 더 입력하세요" required>
+                  <button type="button" class="toggle-pw-btn" data-target="signupPasswordConfirm" aria-label="비밀번호 확인 표시 전환">
+                    <i class="fa-regular fa-eye"></i>
+                  </button>
+                </div>
+                <p id="pwConfirmMsg" class="field-hint" aria-live="polite"></p>
+              </div>
+
+              <label class="checkbox-field" for="signupAgreeTerms">
+                <input type="checkbox" id="signupAgreeTerms" required>
+                <span><a href="/privacy" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a> 및 서비스 이용약관에 동의합니다.</span>
+              </label>
+
+              <button type="submit" id="btnSignupSubmit" class="auth-submit-btn">
+                <span class="btn-label">회원가입 완료</span>
+                <span class="btn-spinner" hidden><i class="fa-solid fa-circle-notch fa-spin"></i></span>
+              </button>
+            </form>
+          </div>
+
+          <!-- 로그인 패널 -->
+          <div id="loginPanel" class="auth-panel" role="tabpanel" aria-labelledby="tabBtnLogin" hidden>
+            <div class="auth-panel-head">
+              <h2>다시 오신 것을 환영합니다</h2>
+              <p>가입하신 이메일과 비밀번호로 로그인하세요.</p>
+            </div>
+
+            <div id="loginErrorBox" class="auth-alert auth-alert-error" role="alert" hidden></div>
+            <div id="loginSuccessBox" class="auth-alert auth-alert-success" role="status" hidden></div>
+
+            <form id="loginForm" novalidate>
+              <div class="form-field">
+                <label for="loginEmail">이메일</label>
+                <input type="email" id="loginEmail" name="email" autocomplete="email" placeholder="name@example.com" required>
+              </div>
+
+              <div class="form-field">
+                <label for="loginPassword">비밀번호</label>
+                <div class="password-input-wrap">
+                  <input type="password" id="loginPassword" name="password" autocomplete="current-password" placeholder="비밀번호 입력" required>
+                  <button type="button" class="toggle-pw-btn" data-target="loginPassword" aria-label="비밀번호 표시 전환">
+                    <i class="fa-regular fa-eye"></i>
+                  </button>
+                </div>
+              </div>
+
+              <button type="submit" id="btnLoginSubmit" class="auth-submit-btn">
+                <span class="btn-label">로그인</span>
+                <span class="btn-spinner" hidden><i class="fa-solid fa-circle-notch fa-spin"></i></span>
+              </button>
+            </form>
+          </div>
+
+          <div class="auth-footer-links">
+            <button type="button" id="guestExploreBtn" class="auth-guest-link">
+              로그인 없이 게스트로 둘러보기 <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/signup.js?v=20261213_init"></script>
+</body>
+</html>

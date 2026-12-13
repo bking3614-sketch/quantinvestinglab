@@ -121,7 +121,7 @@ warnings.filterwarnings('ignore')
 
 app = Flask(__name__, static_folder='static', static_url_path='')
 app.json.ensure_ascii = False
-CORS(app)
+CORS(app, supports_credentials=True)
 
 try:
     from custom_quant import custom_quant_bp
@@ -134,6 +134,12 @@ try:
     app.register_blueprint(chart_game_bp)
 except Exception as e:
     warnings.warn(f"Failed to load chart_game blueprint: {e}")
+
+try:
+    from auth_routes import auth_bp
+    app.register_blueprint(auth_bp)
+except Exception as e:
+    warnings.warn(f"Failed to load auth blueprint: {e}")
 
 # ── 상수 및 ETF 메타데이터 ──────────────────────────────────────
 TICKER_INFO = {

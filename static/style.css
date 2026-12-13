@@ -9570,3 +9570,188 @@ body {
   height: auto;
   border-radius: 10px;
 }
+
+
+/* ==========================================================================
+   이메일 로그인 / 회원가입 진입 링크 (인트로 게이트 & 로그인 모달)
+   ========================================================================== */
+.intro-auth-divider,
+.sb-login-divider {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 10px;
+  color: #64748b;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.intro-auth-divider::before,
+.intro-auth-divider::after,
+.sb-login-divider::before,
+.sb-login-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(148, 163, 184, 0.2);
+}
+
+.intro-email-actions,
+.sb-email-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.intro-email-cta,
+.sb-email-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.intro-email-login,
+.sb-email-login {
+  background: rgba(99, 102, 241, 0.18);
+  border: 1px solid rgba(129, 140, 248, 0.45);
+  color: #e0e7ff;
+}
+
+.intro-email-login:hover,
+.sb-email-login:hover {
+  background: rgba(99, 102, 241, 0.3);
+  border-color: rgba(165, 180, 252, 0.7);
+  transform: translateY(-1px);
+}
+
+.intro-email-signup,
+.sb-email-signup {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  color: #d1fae5;
+}
+
+.intro-email-signup:hover,
+.sb-email-signup:hover {
+  background: rgba(16, 185, 129, 0.28);
+  border-color: rgba(110, 231, 183, 0.7);
+  transform: translateY(-1px);
+}
+
+/* ==========================================================================
+   전역 PC / 태블릿 / 모바일(375px) 반응형 레이아웃 보강
+   ========================================================================== */
+.results-panel,
+.chart-panel,
+.table-panel,
+.kpi-card,
+.control-panel {
+  min-width: 0;
+}
+
+@media (min-width: 769px) and (max-width: 1280px) {
+  .top-nav {
+    padding: 0 14px;
+    gap: 10px;
+  }
+
+  .top-nav .sub-badge,
+  .top-nav .status-badge {
+    display: none;
+  }
+
+  .top-nav .brand-text h1 {
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+
+  .main-tab-nav .tab-btn {
+    padding: 7px 10px;
+    font-size: 0.8rem;
+    gap: 5px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 768px) {
+  .ai-settings-overlay {
+    padding: 12px !important;
+  }
+
+  .ai-settings-card,
+  .settings-modal-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: calc(100dvh - 24px) !important;
+    overflow-y: auto !important;
+    padding: 18px 16px !important;
+    border-radius: 16px !important;
+  }
+
+  .user-profile-dropdown {
+    right: 0;
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (max-width: 480px) {
+  .intro-gate {
+    padding: 14px 12px;
+  }
+
+  .intro-card {
+    padding: 24px 16px 20px;
+    border-radius: 18px;
+  }
+
+  .intro-title {
+    font-size: 1.35rem;
+    margin-bottom: 14px;
+  }
+
+  .intro-features {
+    padding: 12px 14px;
+    margin-bottom: 18px;
+    gap: 8px;
+  }
+
+  .intro-features li {
+    font-size: 0.84rem;
+  }
+
+  .intro-google-cta {
+    padding: 12px 14px;
+    font-size: 0.88rem;
+  }
+
+  .sb-login-card {
+    width: 100%;
+    padding: 24px 16px 20px;
+  }
+
+  .intro-email-actions,
+  .sb-email-actions {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .nav-guest-login-btn {
+    padding: 5px 10px;
+    font-size: 0.74rem;
+    gap: 4px;
+  }
+
+  .top-nav .brand-text h1 {
+    font-size: 13.5px !important;
+  }
+}

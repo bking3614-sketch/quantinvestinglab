@@ -1918,9 +1918,11 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (tab !== 'eduelementary') {
         document.body.classList.remove("elem-game-landscape", "elem-force-rotate-landscape");
         if (el.paneEduElementary) el.paneEduElementary.classList.remove("is-rotated-landscape");
-        tryLockMobileLandscape(false);
-      } else {
-        setTimeout(syncElemLandscapeUI, 40);
+        if (typeof window.tryLockMobileLandscape === "function") {
+          window.tryLockMobileLandscape(false);
+        }
+      } else if (typeof window.syncElemLandscapeUI === "function") {
+        setTimeout(window.syncElemLandscapeUI, 40);
       }
       if (el.paneEduMiddle) el.paneEduMiddle.style.display = tab === 'edumiddle' ? 'block' : 'none';
       if (el.paneChecklist) {
@@ -4914,6 +4916,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }, { passive: true });
   })();
 
+  window.tryLockMobileLandscape = tryLockMobileLandscape;
+  window.syncElemLandscapeUI = syncElemLandscapeUI;
   window.addEventListener("resize", syncElemLandscapeUI);
   window.addEventListener("orientationchange", () => setTimeout(syncElemLandscapeUI, 120));
 
