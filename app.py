@@ -5814,7 +5814,8 @@ def api_larry_williams_analyze():
         max_gap_pct = float(payload.get('max_gap_pct') or 2.5)
         account_balance = float(payload.get('account_balance') or 10000000)
         risk_pct = float(payload.get('risk_pct') or 1.0)
-        fee_pct = float(payload.get('fee_pct') or 0.12)
+        _raw_fee = payload.get('fee_pct')
+        fee_pct = float(_raw_fee) if _raw_fee not in (None, '') else None
         force_refresh = str(payload.get('force_refresh') or '').lower() in ('1', 'true', 'yes')
 
         result = analyze_larry_williams(
@@ -5832,6 +5833,31 @@ def api_larry_williams_analyze():
         return jsonify(result), code
     except Exception as e:
         return jsonify({"status": "error", "message": f"래리 윌리엄즈 분석 오류: {e}"}), 500
+
+
+@app.route('/api/larry-williams/screener', methods=['GET', 'POST'])
+def api_larry_williams_screener():
+    try:
+        from larry_williams import run_conditional_screener
+        if request.method == 'POST':
+            payload = request.get_json(force=True, silent=True) or {}
+        else:
+            payload = request.args or {}
+
+        raw_tickers = payload.get('tickers') or ''
+        if isinstance(raw_tickers, str):
+            raw_tickers = [t for t in re.split(r'[,\s]+', raw_tickers) if t]
+        result = run_conditional_screener(
+            universe=str(payload.get('universe') or 'KR_ETF').strip(),
+            tickers=list(raw_tickers),
+            seed_money=float(payload.get('seed_money') or 10000000),
+            risk_pct=float(payload.get('risk_pct') or 1.5),
+            min_score=int(payload.get('min_score') if payload.get('min_score') not in (None, '') else 3),
+            force_refresh=str(payload.get('force_refresh') or '').lower() in ('1', 'true', 'yes'),
+        )
+        return jsonify(result), (200 if result.get('status') == 'success' else 400)
+    except Exception as e:
+        return jsonify({"status": "error", "message": f"조건부 종목 스크리너 오류: {e}"}), 500
 
 
 if __name__ == '__main__':

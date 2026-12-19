@@ -23,6 +23,21 @@
     return `${Math.round(Number(val)).toLocaleString("ko-KR")}원`;
   }
 
+  function fmtMoney(val, market) {
+    if (val === null || val === undefined || Number.isNaN(Number(val))) return "-";
+    const num = Number(val);
+    if (market === "US") return `$${num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    return `${Math.round(num).toLocaleString("ko-KR")}원`;
+  }
+
+  function isLikelyUsTicker(q) {
+    const s = String(q || "").trim().toUpperCase();
+    if (!s || /[가-힣]/.test(s)) return false;
+    if (/^\d{6}(\.KS|\.KQ)?$/.test(s)) return false;
+    if (s.endsWith(".KS") || s.endsWith(".KQ")) return false;
+    return /^\^?[A-Z][A-Z0-9.\-]{0,10}$/.test(s);
+  }
+
   function renderSkeleton() {
     const root = document.getElementById("larryWilliamsRoot");
     if (!root) return;
@@ -42,12 +57,25 @@
           </div>
 
           <div class="lw-ticker-bar">
-            <button type="button" class="lw-quick-btn active" data-lw-ticker="069500">KODEX 200 (069500)</button>
-            <button type="button" class="lw-quick-btn" data-lw-ticker="122630">KODEX 레버리지 (122630)</button>
-            <button type="button" class="lw-quick-btn" data-lw-ticker="233740">KODEX 코스닥150레버리지 (233740)</button>
+            <div class="lw-quick-groups">
+              <div class="lw-quick-group">
+                <span class="lw-quick-label kr">국내</span>
+                <button type="button" class="lw-quick-btn active" data-lw-ticker="069500" data-lw-mkt="KR">KODEX 200 (069500)</button>
+                <button type="button" class="lw-quick-btn" data-lw-ticker="122630" data-lw-mkt="KR">KODEX 레버리지 (122630)</button>
+                <button type="button" class="lw-quick-btn" data-lw-ticker="233740" data-lw-mkt="KR">KODEX 코스닥150레버리지 (233740)</button>
+                <button type="button" class="lw-quick-btn" data-lw-ticker="005930" data-lw-mkt="KR">삼성전자 (005930)</button>
+              </div>
+              <div class="lw-quick-group">
+                <span class="lw-quick-label us">해외</span>
+                <button type="button" class="lw-quick-btn" data-lw-ticker="SPY" data-lw-mkt="US">S&amp;P 500 (SPY)</button>
+                <button type="button" class="lw-quick-btn" data-lw-ticker="QQQ" data-lw-mkt="US">나스닥 100 (QQQ)</button>
+                <button type="button" class="lw-quick-btn" data-lw-ticker="TQQQ" data-lw-mkt="US">나스닥 3배 (TQQQ)</button>
+                <button type="button" class="lw-quick-btn" data-lw-ticker="NVDA" data-lw-mkt="US">엔비디아 (NVDA)</button>
+              </div>
+            </div>
             <div class="lw-search-wrap">
               <div class="lw-input-wrap">
-                <input type="text" id="lwTickerInput" class="lw-input" value="069500" autocomplete="off" placeholder="종목코드 또는 종목명 (예: 069500, 삼성전자, SPY)">
+                <input type="text" id="lwTickerInput" class="lw-input" value="069500" autocomplete="off" placeholder="한글 종목명(에코프로·SK하이닉스), 코드(000660), 미국 티커(AAPL·SPY)">
                 <div id="lwSuggestBox" class="lw-suggest-box"></div>
               </div>
               <button type="button" id="lwRunBtn" class="lw-run-btn">
@@ -84,7 +112,7 @@
             </div>
 
             <div class="lw-param-item">
-              <label for="lwSeedInput">계좌 시드머니 (원)</label>
+              <label for="lwSeedInput" id="lwSeedLabel">계좌 시드머니 (원)</label>
               <input type="number" id="lwSeedInput" class="lw-input" value="10000000" min="100000" step="1000000">
             </div>
 
@@ -97,6 +125,9 @@
 
         <!-- 로딩 / 오류 안내 배너 -->
         <div id="lwStatusBanner" class="lw-status-banner" role="status" aria-live="polite"></div>
+
+        <!-- 조건부 종목 스크리너 (4대 조건 정렬) -->
+        <div id="lwScreenerMount"></div>
 
         <!-- 2. 핵심 요약 KPI 카드 (4열 그리드) -->
         <section class="lw-kpi-grid" id="lwKpiGrid">
@@ -207,6 +238,7 @@
     `;
 
     bindControls();
+    if (typeof mountScreener === "function") mountScreener();
   }
 
   function bindControls() {
@@ -218,13 +250,33 @@
       });
     }
 
+    function syncSeedUnitForMarket(mkt) {
+      const seedLbl = document.getElementById("lwSeedLabel");
+      const seedInp = document.getElementById("lwSeedInput");
+      if (seedLbl) seedLbl.textContent = mkt === "US" ? "계좌 시드머니 ($)" : "계좌 시드머니 (원)";
+      if (seedInp) {
+        const cur = Number(seedInp.value || 0);
+        if (mkt === "US" && cur >= 1000000) {
+          seedInp.value = "10000";
+          seedInp.min = "100";
+          seedInp.step = "1000";
+        } else if (mkt === "KR" && cur > 0 && cur < 100000) {
+          seedInp.value = "10000000";
+          seedInp.min = "100000";
+          seedInp.step = "1000000";
+        }
+      }
+    }
+
     document.querySelectorAll(".lw-quick-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".lw-quick-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         const tk = btn.getAttribute("data-lw-ticker");
+        const mkt = btn.getAttribute("data-lw-mkt") || (isLikelyUsTicker(tk) ? "US" : "KR");
         const inp = document.getElementById("lwTickerInput");
         if (inp && tk) inp.value = tk;
+        syncSeedUnitForMarket(mkt);
         fetchAndRender();
       });
     });
@@ -337,13 +389,19 @@
       } catch (_) {}
     }
 
+    const likelyUs = isLikelyUsTicker(rawTicker);
+    const seedInpEl = document.getElementById("lwSeedInput");
+    const rawSeed = Number(seedInpEl?.value || (likelyUs ? 10000 : 10000000));
+    const adjSeed = (likelyUs && rawSeed >= 1000000) ? 10000 : ((!likelyUs && rawSeed < 100000) ? 10000000 : rawSeed);
+    if (seedInpEl && adjSeed !== rawSeed) seedInpEl.value = String(adjSeed);
+
     const payload = {
       ticker: rawTicker,
       k_mode: document.getElementById("lwKModeSelect")?.value || "dynamic",
       manual_k: Number(document.getElementById("lwManualKInput")?.value || 0.5),
       nr_period: Number(document.getElementById("lwNrSelect")?.value || 7),
       max_gap_pct: Number(document.getElementById("lwGapInput")?.value || 2.5),
-      account_balance: Number(document.getElementById("lwSeedInput")?.value || 10000000),
+      account_balance: adjSeed,
       risk_pct: Number(document.getElementById("lwRiskInput")?.value || 1.0),
     };
 
@@ -418,8 +476,12 @@
     const market = meta.market || "KR";
 
     const subEl = document.getElementById("lwMetaSubtitle");
+    const seedLbl = document.getElementById("lwSeedLabel");
+    if (seedLbl) seedLbl.textContent = market === "US" ? "계좌 시드머니 ($)" : "계좌 시드머니 (원)";
     if (subEl) {
-      subEl.textContent = `${meta.name} (${meta.ticker}) · 기준일 ${meta.as_of} · 현재가 ${fmtPrice(meta.current_price, market)} (${meta.daily_change_pct >= 0 ? "+" : ""}${meta.daily_change_pct}%)`;
+      const mktTag = market === "US" ? "미국 USD" : "국내 KRW";
+      const costTag = meta.cost_pct !== undefined ? ` · 비용 ${meta.cost_pct}%` : "";
+      subEl.textContent = `[${mktTag}] ${meta.name} (${meta.ticker}) · 기준일 ${meta.as_of} · 현재가 ${fmtPrice(meta.current_price, market)} (${meta.daily_change_pct >= 0 ? "+" : ""}${meta.daily_change_pct}%)${costTag}`;
     }
 
     // ① 조합 자물쇠 상태
@@ -479,8 +541,8 @@
     const riskAtrEl = document.getElementById("lwRiskAtrVal");
     const optFEl = document.getElementById("lwOptFBadge");
     if (sharesEl) sharesEl.textContent = `${Number(pos.recommended_shares || 0).toLocaleString("ko-KR")}주`;
-    if (amtEl) amtEl.textContent = fmtWon(pos.recommended_amount);
-    if (riskAtrEl) riskAtrEl.textContent = `${fmtWon(pos.risk_amount)} / ${fmtPrice(pos.atr14, market)}`;
+    if (amtEl) amtEl.textContent = fmtMoney(pos.recommended_amount, market);
+    if (riskAtrEl) riskAtrEl.textContent = `${fmtMoney(pos.risk_amount, market)} / ${fmtPrice(pos.atr14, market)}`;
     if (optFEl) optFEl.textContent = `Optimal f: ${pos.optimal_f}`;
 
     // ④ 3년 백테스트 성과
@@ -699,6 +761,327 @@
         `;
       })
       .join("");
+  }
+
+  /* ======================================================================
+     조건부 종목 스크리너 (래리 윌리엄즈 4대 조건 정렬)
+     ====================================================================== */
+  const SCR_COND_COLS = [
+    { key: "c1_trend", label: "① 추세" },
+    { key: "c2_flow", label: "② 수급/RS" },
+    { key: "c3_season", label: "③ 계절/사이클" },
+    { key: "c4_trigger", label: "④ 가격트리거" },
+  ];
+  const SCR_UNIVERSES = [
+    { key: "KR_ETF", label: "국내 ETF", market: "KR" },
+    { key: "KOSPI", label: "코스피 상위 100", market: "KR" },
+    { key: "KOSDAQ", label: "코스닥 상위 100", market: "KR" },
+    { key: "US_INDEX_ETF", label: "미국 지수 ETF", market: "US" },
+    { key: "US_TECH_SP500", label: "미국 나스닥/S&P500", market: "US" },
+    { key: "WATCHLIST", label: "관심 종목", market: "KR" },
+  ];
+  const scrState = { loading: false, data: null, activeCode: null, universe: "KR_ETF" };
+
+  function esc(v) {
+    return String(v === null || v === undefined ? "" : v)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function mountScreener() {
+    const mount = document.getElementById("lwScreenerMount");
+    if (!mount) return;
+    let savedWatch = "";
+    try { savedWatch = localStorage.getItem("lwScreenerWatch") || ""; } catch (_) {}
+
+    const tabsHtml = SCR_UNIVERSES.map((u) =>
+      `<button type="button" class="lw-scr-tab ${u.key === scrState.universe ? "active" : ""}" data-scr-uni="${u.key}" data-scr-mkt="${u.market}">${esc(u.label)}</button>`
+    ).join("");
+
+    mount.innerHTML = `
+      <section class="lw-scr-card" id="lwScreener">
+        <div class="lw-scr-head">
+          <div>
+            <h3 class="lw-scr-title">조건부 종목 스크리너 (국내 · 해외 통합)</h3>
+            <p class="lw-scr-sub">추세(SMA20/120) · 상대강도/거래량(KODEX 200·SPY 대비) · 계절성/WVF · 가격·변동성 트리거 4대 조건을 병렬 스캔합니다.</p>
+          </div>
+        </div>
+
+        <div class="lw-scr-tabs" id="lwScrUniTabs" role="tablist" aria-label="스크리닝 시장 선택">
+          ${tabsHtml}
+        </div>
+
+        <div class="lw-scr-filters">
+          <label class="lw-scr-field lw-scr-watch" id="lwScrWatchWrap" hidden>
+            <span>종목코드/티커 (쉼표로 구분)</span>
+            <input type="text" id="lwScrWatch" class="lw-input" value="${esc(savedWatch)}" placeholder="005930, 247540, QQQ, NVDA">
+          </label>
+          <label class="lw-scr-field">
+            <span id="lwScrSeedLabel">계좌 시드머니 (원)</span>
+            <input type="number" id="lwScrSeed" class="lw-input" value="10000000" min="100" step="1000000">
+          </label>
+          <label class="lw-scr-field lw-scr-narrow">
+            <span>허용 리스크 (%)</span>
+            <input type="number" id="lwScrRisk" class="lw-input" value="1.5" min="0.2" max="5" step="0.1">
+          </label>
+          <div class="lw-scr-score-filter" role="group" aria-label="최소 정렬 점수 필터">
+            <button type="button" class="lw-scr-score-btn active" data-min-score="3">3점 이상만 보기</button>
+            <button type="button" class="lw-scr-score-btn" data-min-score="0">전체 보기</button>
+          </div>
+          <button type="button" id="lwScrRunBtn" class="lw-run-btn lw-scr-run">
+            <i class="fa-solid fa-filter"></i> 조건 정렬 스캔 실행
+          </button>
+        </div>
+
+        <div id="lwScrStatus" class="lw-scr-status" role="status" aria-live="polite"></div>
+        <div id="lwScrSummary" class="lw-scr-summary"></div>
+
+        <div class="lw-table-wrap">
+          <table class="lw-table lw-scr-table">
+            <thead>
+              <tr>
+                <th>종목명(코드)</th>
+                <th>정렬도</th>
+                ${SCR_COND_COLS.map((c) => `<th class="lw-scr-center">${c.label}</th>`).join("")}
+                <th class="lw-scr-num">진입 목표가</th>
+                <th class="lw-scr-num">무효화 손절가</th>
+                <th class="lw-scr-num">권장 수량</th>
+                <th>반대 근거(주의)</th>
+              </tr>
+            </thead>
+            <tbody id="lwScrBody">
+              <tr><td colspan="10" class="lw-scr-empty">시장 탭을 선택하고 스캔 버튼을 누르면 조건이 정렬된 종목이 나타납니다.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="lwScrSkipped" class="lw-scr-skipped"></div>
+      </section>
+
+      <aside class="lw-scr-checklist" aria-label="매매 전 최종 체크리스트">
+        <strong class="lw-scr-check-title"><i class="fa-solid fa-triangle-exclamation"></i> 매매 전 최종 체크</strong>
+        <ul>
+          <li>단일 지표만으로 진입하지 않는다</li>
+          <li>충족 조건이 3개 미만이면 관망한다</li>
+          <li>1회 최대 손실은 계좌의 1~2%를 넘기지 않는다</li>
+        </ul>
+      </aside>
+      <div id="lwScrTip" class="lw-scr-tip" role="tooltip"></div>
+    `;
+
+    const checklist = mount.querySelector(".lw-scr-checklist");
+    const container = mount.closest(".lw-container");
+    if (checklist && container) container.appendChild(checklist);
+
+    const watchWrap = document.getElementById("lwScrWatchWrap");
+    const scrSeedLbl = document.getElementById("lwScrSeedLabel");
+    const scrSeedInp = document.getElementById("lwScrSeed");
+
+    mount.querySelectorAll("#lwScrUniTabs .lw-scr-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        mount.querySelectorAll("#lwScrUniTabs .lw-scr-tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const uKey = btn.getAttribute("data-scr-uni") || "KR_ETF";
+        const uMkt = btn.getAttribute("data-scr-mkt") || "KR";
+        scrState.universe = uKey;
+        if (watchWrap) watchWrap.hidden = uKey !== "WATCHLIST";
+        if (scrSeedLbl) scrSeedLbl.textContent = uMkt === "US" ? "계좌 시드머니 ($)" : "계좌 시드머니 (원)";
+        if (scrSeedInp) {
+          const cur = Number(scrSeedInp.value || 0);
+          if (uMkt === "US" && cur >= 1000000) {
+            scrSeedInp.value = "10000";
+            scrSeedInp.step = "1000";
+          } else if (uMkt === "KR" && cur < 100000) {
+            scrSeedInp.value = "10000000";
+            scrSeedInp.step = "1000000";
+          }
+        }
+      });
+    });
+
+    scrState.minScoreFilter = 3;
+    mount.querySelectorAll(".lw-scr-score-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        mount.querySelectorAll(".lw-scr-score-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        scrState.minScoreFilter = Number(btn.getAttribute("data-min-score") || 0);
+        if (scrState.data) renderScreenerResults();
+      });
+    });
+
+    document.getElementById("lwScrRunBtn").addEventListener("click", runScreener);
+    document.getElementById("lwScrWatch").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); runScreener(); }
+    });
+
+    const body = document.getElementById("lwScrBody");
+    body.addEventListener("click", (e) => {
+      const tr = e.target.closest("tr[data-lw-code]");
+      if (tr) selectScreenerRow(tr.getAttribute("data-lw-code"), tr.getAttribute("data-lw-mkt"));
+    });
+    body.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const tr = e.target.closest("tr[data-lw-code]");
+      if (tr) { e.preventDefault(); selectScreenerRow(tr.getAttribute("data-lw-code"), tr.getAttribute("data-lw-mkt")); }
+    });
+
+    const tip = document.getElementById("lwScrTip");
+    const showTip = (el) => {
+      tip.textContent = el.getAttribute("data-lw-tip") || "";
+      tip.classList.add("show");
+      const r = el.getBoundingClientRect();
+      const tw = tip.offsetWidth, th = tip.offsetHeight;
+      let left = Math.min(Math.max(8, r.left + r.width / 2 - tw / 2), window.innerWidth - tw - 8);
+      let top = r.top - th - 8;
+      if (top < 8) top = r.bottom + 8;
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+    };
+    const hideTip = () => tip.classList.remove("show");
+    body.addEventListener("mouseover", (e) => { const el = e.target.closest("[data-lw-tip]"); if (el) showTip(el); });
+    body.addEventListener("mouseout", (e) => { if (e.target.closest("[data-lw-tip]")) hideTip(); });
+    body.addEventListener("focusin", (e) => { const el = e.target.closest("[data-lw-tip]"); if (el) showTip(el); });
+    body.addEventListener("focusout", hideTip);
+    window.addEventListener("scroll", hideTip, { passive: true });
+  }
+
+  function setScrStatus(mode, html) {
+    const el = document.getElementById("lwScrStatus");
+    if (!el) return;
+    el.className = mode ? `lw-scr-status ${mode}` : "lw-scr-status";
+    el.innerHTML = html || "";
+  }
+
+  async function runScreener() {
+    if (scrState.loading) return;
+    scrState.loading = true;
+    const btn = document.getElementById("lwScrRunBtn");
+    const universe = scrState.universe || "KR_ETF";
+    const watch = (document.getElementById("lwScrWatch")?.value || "").trim();
+
+    if (universe === "WATCHLIST") {
+      if (!watch) {
+        setScrStatus("error", "관심 종목 코드/티커를 입력해 주세요. 예: 005930, 247540, QQQ, NVDA");
+        scrState.loading = false;
+        return;
+      }
+      try { localStorage.setItem("lwScreenerWatch", watch); } catch (_) {}
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 스캔 중...';
+    setScrStatus("loading", '<i class="fa-solid fa-circle-notch fa-spin"></i> 선택한 시장의 종목을 병렬 스캔하는 중입니다. (당일 캐시 재조회 시 1초 이내)');
+
+    const reqBody = {
+      universe,
+      seed_money: Number(document.getElementById("lwScrSeed")?.value || 10000000),
+      risk_pct: Number(document.getElementById("lwScrRisk")?.value || 1.5),
+      min_score: 0,
+    };
+    if (universe === "WATCHLIST") reqBody.tickers = watch;
+
+    try {
+      const resp = await fetch("/api/larry-williams/screener", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reqBody),
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.status !== "success") throw new Error(data.message || `서버 오류 (${resp.status})`);
+      scrState.data = data;
+      setScrStatus("", "");
+      renderScreenerResults();
+    } catch (err) {
+      scrState.data = null;
+      setScrStatus("error", `스캔에 실패했습니다: ${esc(err.message)} <button type="button" class="lw-scr-retry" id="lwScrRetry">다시 시도</button>`);
+      document.getElementById("lwScrRetry")?.addEventListener("click", runScreener);
+    } finally {
+      scrState.loading = false;
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-filter"></i> 조건 정렬 스캔 실행';
+    }
+  }
+
+  function renderScreenerResults() {
+    const data = scrState.data;
+    if (!data) return;
+    const minScore = Number(scrState.minScoreFilter || 0);
+    const rows = (data.results || []).filter((r) => (r.alignment_score || 0) >= minScore);
+    const sm = data.summary || {};
+
+    document.getElementById("lwScrSummary").innerHTML =
+      `<span><strong>${sm.scanned ?? 0}</strong>개 스캔</span>` +
+      `<span class="pass"><strong>${sm.passed ?? 0}</strong>개 선정(3/4↑)</span>` +
+      `<span>표시 <strong>${rows.length}</strong>개</span>` +
+      (data.cached ? `<span class="cache-hit">⚡ 당일 캐시 즉시 응답</span>` : "") +
+      (sm.skipped ? `<span class="skip"><strong>${sm.skipped}</strong>개 제외</span>` : "");
+
+    const body = document.getElementById("lwScrBody");
+    if (!rows.length) {
+      body.innerHTML = `<tr><td colspan="10" class="lw-scr-empty">${
+        minScore >= 3 ? "조건 3개 이상 정렬된 종목이 없습니다. '전체 보기'를 누르면 2점 이하 종목도 확인할 수 있습니다."
+                      : "표시할 종목이 없습니다."}</td></tr>`;
+    } else {
+      body.innerHTML = rows.map(screenerRowHtml).join("");
+    }
+
+    const sk = document.getElementById("lwScrSkipped");
+    const skipped = data.skipped || [];
+    sk.innerHTML = skipped.length
+      ? `<details><summary>제외된 종목 ${skipped.length}개 (데이터 부족·거래정지·조회 실패)</summary><ul>${
+          skipped.map((s) => `<li>${esc(s.name)} (${esc(s.code)}) — ${esc(s.reason)}</li>`).join("")}</ul></details>`
+      : "";
+  }
+
+  function screenerRowHtml(r) {
+    const pass = (r.alignment_score || 0) >= 3;
+    const mkt = r.market || (/^\d{6}$/.test(r.code) ? "KR" : "US");
+    const px = (v) => fmtMoney(v, mkt);
+    const badges = SCR_COND_COLS.map((c) => {
+      const cond = (r.conditions || {})[c.key] || { ok: false, note: "" };
+      return `<td class="lw-scr-center"><span class="lw-scr-cond ${cond.ok ? "on" : "off"}" tabindex="0"
+        data-lw-tip="${esc(`${c.label} ${cond.ok ? "충족" : "미충족"}\n${cond.note}`)}">${cond.ok ? "충족" : "미충족"}</span></td>`;
+    }).join("");
+    const chg = Number(r.daily_change_pct || 0);
+    const counters = Array.isArray(r.counter_reasons) ? r.counter_reasons : [];
+    const counterShort = counters.length ? counters[0] : "특이 주의 요인 없음";
+    const counterTip = counters.length ? counters.map((c) => `• ${c}`).join("\n") : "모든 주요 조건이 안정적입니다.";
+    return `
+      <tr class="lw-scr-row ${r.code === scrState.activeCode ? "active" : ""}" data-lw-code="${esc(r.code)}" data-lw-mkt="${mkt}" tabindex="0" title="클릭하면 상단 상세 분석기가 이 종목으로 전환됩니다">
+        <td><div class="lw-scr-name">${esc(r.name)} <span class="lw-scr-mkt-badge ${mkt === "US" ? "us" : "kr"}">${mkt}</span></div>
+            <div class="lw-scr-code">${esc(r.code)} · ${px(r.current_price)} <span class="${chg >= 0 ? "up" : "down"}">${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%</span></div></td>
+        <td><span class="lw-scr-score ${pass ? "pass" : "wait"}">${r.alignment_score}/4 ${pass ? "PASS" : "WAIT"}</span></td>
+        ${badges}
+        <td class="lw-scr-num"><span data-lw-tip="${esc(r.entry_type)}" tabindex="0">${px(r.entry_trigger)}</span></td>
+        <td class="lw-scr-num"><span data-lw-tip="${esc(r.stop_loss_basis)}" tabindex="0">${px(r.stop_loss)}</span></td>
+        <td class="lw-scr-num"><span data-lw-tip="${esc(`예상 투입 ${px(r.recommended_amount)} · 손절 시 최대 손실 ${px(r.max_loss_amount)}`)}" tabindex="0">${(r.recommended_qty || 0).toLocaleString("ko-KR")}주</span></td>
+        <td><span class="lw-scr-counter ${counters.length ? "warn" : "ok"}" tabindex="0" data-lw-tip="${esc(counterTip)}">${esc(counterShort)}</span></td>
+      </tr>`;
+  }
+
+  function selectScreenerRow(code, market) {
+    if (!code) return;
+    scrState.activeCode = code;
+    document.querySelectorAll("#lwScrBody tr[data-lw-code]").forEach((tr) => {
+      tr.classList.toggle("active", tr.getAttribute("data-lw-code") === code);
+    });
+    const inp = document.getElementById("lwTickerInput");
+    if (inp) inp.value = code;
+    document.querySelectorAll(".lw-quick-btn").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-lw-ticker") === code);
+    });
+    const mkt = market || (isLikelyUsTicker(code) ? "US" : "KR");
+    const seed = document.getElementById("lwSeedInput"), risk = document.getElementById("lwRiskInput");
+    const seedLbl = document.getElementById("lwSeedLabel");
+    if (seedLbl) seedLbl.textContent = mkt === "US" ? "계좌 시드머니 ($)" : "계좌 시드머니 (원)";
+    if (seed) {
+      const scrSeedVal = Number(document.getElementById("lwScrSeed")?.value || (mkt === "US" ? 10000 : 10000000));
+      seed.value = String(mkt === "US" && scrSeedVal >= 1000000 ? 10000 : scrSeedVal);
+    }
+    if (risk) risk.value = document.getElementById("lwScrRisk").value;
+
+    fetchAndRender();
+    const target = document.getElementById("lwKpiGrid");
+    if (target) target.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   }
 
   window.initLarryWilliamsTab = function () {

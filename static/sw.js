@@ -1,4 +1,4 @@
-const CACHE_NAME = "smart-assistant-v2-20261210_sim_fix";
+const CACHE_NAME = "smart-assistant-v2-20261219_lw_global";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
