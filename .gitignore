@@ -1,4 +1,4 @@
-﻿__pycache__/
+__pycache__/
 *.py[cod]
 .env
 .venv/
@@ -8,3 +8,7 @@ data/
 *.db-wal
 *.db-shm
 .auth_secret
+debug.log
+*.zip
+quant_cache/lw_unified_*.json
+quant_cache/lw_screener_*.json

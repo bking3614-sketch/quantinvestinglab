@@ -9,3 +9,7 @@ scratch/
 run.bat
 generate_seed_cache.py
 README.md
+debug.log
+*.zip
+quant_cache/lw_unified_*.json
+quant_cache/lw_screener_*.json
