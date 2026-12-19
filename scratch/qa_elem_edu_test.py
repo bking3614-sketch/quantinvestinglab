@@ -75,7 +75,7 @@ def attach_listeners(page, console_errors, page_errors, bad_responses):
         if resp.status == 401 and "/api/auth/me" in url:
             return
         if resp.status >= 400:
-            if "/api/stock_analysis/" in url or "/api/status" in url or "/api/dynamic_live_signal" in url or "/api/date_range" in url:
+            if "/api/stock_analysis/" in url or "/api/status" in url:
                 return
             bad_responses.append(f"{resp.status} {url}")
 
@@ -372,7 +372,7 @@ def run_mobile_tests(browser, console_errors, page_errors, bad_responses):
     page.fill("#qesReflectInput", "모바일에서도 퀀트 공부가 정말 재미있어요!")
     page.click("#qesReflectSubmitBtn")
     page.wait_for_timeout(200)
-    assert_true("모바일에서도 퀀트 공부가 정말 재미있어요!" in page.inner_text(".qes-reflect-list"), "Mobile saved reflection should appear in student list")
+    assert_true("모바일에서도 퀀트 공부가 정말 재미있어요!" in page.inner_text(".qes-reflect-list"))
     page.screenshot(path=os.path.join(ARTIFACT_DIR, "qa_elem_student_mobile.png"))
 
     # Switch to Teacher Mode on Mobile
@@ -380,7 +380,7 @@ def run_mobile_tests(browser, console_errors, page_errors, bad_responses):
     page.wait_for_selector("#qeTeacherRoot", state="visible", timeout=5000)
     page.wait_for_timeout(200)
     check_no_overflow(page, "Mobile Teacher Mode")
-    assert_true("모바일에서도 퀀트 공부가 정말 재미있어요!" in page.inner_text("#qeTchReflectionList"), "Mobile Teacher Mode should display student's saved reflection")
+    assert_true("모바일에서도 퀀트 공부가 정말 재미있어요!" in page.inner_text("#qeTchReflectionList"))
     page.screenshot(path=os.path.join(ARTIFACT_DIR, "qa_elem_teacher_mobile.png"))
 
     # Mobile Middle School Regression

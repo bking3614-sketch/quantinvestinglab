@@ -4,6 +4,7 @@ import math
 import os
 import re
 import threading
+import traceback
 import time
 import warnings
 import numpy as np
@@ -292,6 +293,8 @@ def _synthesize_leverage_etfs(df: pd.DataFrame) -> pd.DataFrame:
     - GLD / DBC / SLV: 금/원자재 선물 및 헤지 프록시 역산
     - SGOV / BIL: ^IRX(13주 단기국채 금리) 기준 일일 무위험 수익률 역산
     """
+    if df is None or df.empty:
+        return df
     df = df.copy()
 
     def _backward_compound(s_col: str, r_series: pd.Series, mult: float = 1.0, clamp_min: float = -0.99):
@@ -401,28 +404,45 @@ def _load_or_fetch_data(force_download=False):
 
     try:
         df = None
-        # 1. 로컬 캐시 확인 (Vercel 임시 캐시 -> 내장 캐시 순으로 읽기)
-        cache_path = CACHE_FILE if os.path.exists(CACHE_FILE) else BUNDLED_CACHE_FILE
-        if not force_download and os.path.exists(cache_path):
-            try:
-                df = pd.read_csv(cache_path, index_col=0, parse_dates=True)
-                # 주요 티커 컬럼이 존재하는지 검증
-                if all(t in df.columns for t in ['TQQQ', 'SOXL', 'BIL']):
-                    if (df <= 0).any().any():
-                        df = _synthesize_leverage_etfs(df)
-                        try:
-                            df.to_csv(CACHE_FILE)
-                        except Exception:
-                            pass
-                    print(f"[CACHE] 로컬 캐시에서 데이터 로드 완료 ({len(df)} 행)")
-                else:
+        # 1. 로컬 캐시 확인 (Vercel 임시 캐시 -> 내장 캐시 순으로 유효성 검증 후 읽기)
+        cache_candidates = []
+        for _cp in [CACHE_FILE, BUNDLED_CACHE_FILE]:
+            if _cp and os.path.exists(_cp) and _cp not in cache_candidates:
+                cache_candidates.append(_cp)
+        if not force_download:
+            for cache_path in cache_candidates:
+                try:
+                    if os.path.getsize(cache_path) < 256:
+                        print(f"[CACHE] 캐시 파일이 비어 있거나 헤더만 존재함 (스킵): {cache_path}")
+                        continue
+                    tmp_df = pd.read_csv(cache_path, index_col=0)
+                    if tmp_df is None or tmp_df.empty:
+                        print(f"[CACHE] 캐시 데이터 행이 0개임 (스킵): {cache_path}")
+                        continue
+                    tmp_df.index = pd.to_datetime(tmp_df.index, errors='coerce')
+                    tmp_df = tmp_df[tmp_df.index.notna()]
+                    if not tmp_df.empty:
+                        tmp_df = tmp_df[~tmp_df.index.duplicated(keep='last')].sort_index()
+                    # 주요 티커 컬럼과 실제 데이터 행이 모두 존재하는지 검증
+                    if not tmp_df.empty and all(t in tmp_df.columns for t in ['TQQQ', 'SOXL', 'BIL']):
+                        df = tmp_df
+                        if (df <= 0).any().any():
+                            df = _synthesize_leverage_etfs(df)
+                            try:
+                                df.to_csv(CACHE_FILE)
+                            except Exception:
+                                pass
+                        print(f"[CACHE] 로컬 캐시에서 데이터 로드 완료: {cache_path} ({len(df)} 행)")
+                        break
+                    else:
+                        print(f"[CACHE] 필수 컬럼 누락 또는 유효 데이터 없음 (스킵): {cache_path}")
+                        df = None
+                except Exception as e:
+                    print(f"[CACHE] 캐시 파일 읽기 실패 ({cache_path}): {e}\n{traceback.format_exc()}")
                     df = None
-            except Exception as e:
-                print(f"[CACHE] 캐시 파일 읽기 실패: {e}")
-                df = None
 
         # 2. 없거나 강제 다운로드 시 Yahoo Finance API 직접 수집 (1970-01-01부터)
-        if df is None:
+        if df is None or df.empty:
             print(f"[YAHOO FINANCE] yfinance 라이브러리를 통해 {len(ALL_DOWNLOAD_TICKERS)}개 ETF/종목 다운로드 시작 (1970-01-01 ~ 현재)...")
             today_str = datetime.date.today().strftime('%Y-%m-%d')
             
@@ -434,6 +454,9 @@ def _load_or_fetch_data(force_download=False):
                 progress=False
             )
 
+            if raw is None or raw.empty:
+                raise ValueError("Yahoo Finance 응답 데이터가 비어 있습니다 (네트워크 또는 티커 응답 확인 필요).")
+
             if isinstance(raw.columns, pd.MultiIndex):
                 if 'Close' in raw.columns.levels[0]:
                     df = raw['Close'].copy()
@@ -441,6 +464,9 @@ def _load_or_fetch_data(force_download=False):
                     df = raw.xs('Close', axis=1, level=0).copy()
             else:
                 df = raw.copy()
+
+            if df is None or df.empty:
+                raise ValueError("다운로드된 종가(Close) 데이터가 비어 있습니다.")
 
             # 전방향 보간 (휴일 처리)
             df.ffill(inplace=True)
@@ -450,14 +476,20 @@ def _load_or_fetch_data(force_download=False):
 
             # CSV 캐시 저장
             try:
-                df.to_csv(CACHE_FILE)
-                print(f"[CACHE] Yahoo Finance 데이터 CSV 저장 완료: {CACHE_FILE}")
+                if df is not None and not df.empty:
+                    df.to_csv(CACHE_FILE)
+                    print(f"[CACHE] Yahoo Finance 데이터 CSV 저장 완료: {CACHE_FILE}")
             except Exception as e:
                 print(f"[CACHE] CSV 저장 실패: {e}")
 
-        # 정렬 및 인덱스 정리
-        df.index = pd.to_datetime(df.index)
-        df.sort_index(inplace=True)
+        # 정렬 및 인덱스 정리 (빈 DataFrame / NaT 방어)
+        if df is None or df.empty:
+            raise ValueError("사용 가능한 시계열 데이터가 없습니다 (data_cache.csv가 비어 있거나 누락됨).")
+        df.index = pd.to_datetime(df.index, errors='coerce')
+        df = df[df.index.notna()]
+        df = df[~df.index.duplicated(keep='last')].sort_index()
+        if df.empty:
+            raise ValueError("유효한 날짜 인덱스를 가진 데이터가 없습니다.")
 
         with _lock:
             _data = df
@@ -472,11 +504,12 @@ def _load_or_fetch_data(force_download=False):
         print(f"[READY] Yahoo Finance 데이터 로드 완료: {_data_status['start_date']} ~ {_data_status['end_date']} (총 {len(df)} 거래일)")
 
     except Exception as e:
+        tb_str = traceback.format_exc()
         with _lock:
             _data_status["ready"] = False
             _data_status["loading"] = False
             _data_status["error"] = str(e)
-        print(f"[ERROR] Yahoo Finance 데이터 수집 실패: {e}")
+        print(f"[ERROR] Yahoo Finance 데이터 수집 실패: {e}\n{tb_str}")
 
 # app.py (337행 부근에 추가)
 def _ensure_data_ready() -> bool:
@@ -491,13 +524,13 @@ def _ensure_data_ready() -> bool:
         BUNDLED_CACHE_FILE,
         os.path.join(os.getcwd(), "data_cache.csv"),
     ]
-    has_local_cache = any(os.path.exists(p) for p in candidates)
+    has_local_cache = any(os.path.exists(p) and os.path.getsize(p) >= 256 for p in candidates)
 
     # Vercel 환경인데 로컬 CSV 캐시조차 없으면 무한 대기 방지를 위해 즉시 에러 반환
     if os.environ.get("VERCEL") and not has_local_cache:
         with _lock:
             _data_status["ready"] = False
-            _data_status["error"] = "배포 번들에 data_cache.csv 파일이 누락되었습니다."
+            _data_status["error"] = "배포 번들에 유효한 data_cache.csv 파일이 누락되었거나 비어 있습니다."
         return False
 
     _load_or_fetch_data(force_download=False)
@@ -1288,11 +1321,13 @@ def _run_allweather_portfolio_backtest(
 
 # ── 동적 자산 배분 (Dynamic Asset Allocation) 라이브 시그널 산출 ──
 def _get_dynamic_live_signal(strategy_id="BAA", target_date=None):
-    if _data is None:
+    if _data is None or _data.empty:
         raise ValueError("데이터셋이 아직 준비되지 않았습니다.")
     
     # 월말 종가 시계열 구성 + 최신 거래일 포함
     m_ends = _data.resample('ME').last()
+    if m_ends is None or m_ends.empty:
+        raise ValueError("월말 리샘플링 데이터가 비어 있습니다.")
     latest_dt = _data.index[-1]
     if latest_dt > m_ends.index[-1]:
         m_ends.loc[latest_dt] = _data.iloc[-1]
@@ -3172,6 +3207,8 @@ def _compute_ticker_checklist_metrics(series: pd.Series, ticker_sym: str, monthl
         m_completed = m_src[m_src.index.to_period("M") < curr_p]
         if len(m_completed) < 5:
             m_completed = m_src
+        if m_completed is None or m_completed.empty:
+            return out
         m_close = round(float(m_completed.iloc[-1]), 2)
         sma5m = round(float(m_completed.tail(5).mean()), 2)
         m_lbl = m_completed.index[-1].strftime("%Y-%m")
@@ -3243,7 +3280,7 @@ def api_checklist_signals():
     vix_curr = None
     vix_cond_met = False
     vix_days_elapsed = None
-    if not vix_s.empty:
+    if vix_s is not None and not vix_s.empty:
         vix_curr = round(float(vix_s.iloc[-1]), 2)
         for dt, val in vix_s.tail(90).items():
             vix_90d.append({"date": dt.strftime("%Y-%m-%d"), "value": round(float(val), 2)})
@@ -3258,7 +3295,7 @@ def api_checklist_signals():
 
     gspc_mdd_52w = None
     gspc_daily_ret = None
-    if len(gspc_s) >= 2:
+    if gspc_s is not None and len(gspc_s) >= 2:
         gspc_curr = float(gspc_s.iloc[-1])
         gspc_high_52w = float(gspc_s.tail(252).max())
         if gspc_high_52w > 0:

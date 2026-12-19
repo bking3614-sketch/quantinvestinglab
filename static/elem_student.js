@@ -1369,7 +1369,6 @@
         const qList = localState.activeQuizSet === "basic" ? shared.ELEM_QUIZ || [] : shared.ELEM_THINKING_QUIZ || [];
         qList.forEach((q) => {
           delete localState.wrongSelections[q.id];
-          delete localState.hintsOpen[q.id];
         });
         saveWithXp(shared, containerEl, { [mapKey]: {} }, "퀴즈를 처음부터 다시 풀어요!");
         render(containerEl, shared);
@@ -1493,6 +1492,10 @@
 
     if (Object.keys(progress.quizAnswers).length === 0 && Object.keys(progress.thinkingAnswers).length === 0) {
       localState.wrongSelections = {};
+      localState.hintsOpen = {};
+    }
+    if (progress.xp === 0 && progress.masteredCards.length === 0) {
+      localState.flippedCards = {};
     }
 
     let stageHtml = "";
@@ -1527,24 +1530,6 @@
       localState.boundListener = true;
       window.addEventListener("qe-student-progress-updated", () => {
         if (localState.isSelfSaving) return;
-        const latest = normalizeProgress(
-          localState.lastShared && typeof localState.lastShared.getStudentProgress === "function"
-            ? localState.lastShared.getStudentProgress()
-            : {}
-        );
-        if (
-          latest.xp === 0 &&
-          latest.completedMissions.length === 0 &&
-          latest.masteredCards.length === 0 &&
-          Object.keys(latest.quizAnswers).length === 0 &&
-          Object.keys(latest.thinkingAnswers).length === 0 &&
-          latest.snowmanRuns === 0 &&
-          latest.reflections.length === 0
-        ) {
-          localState.hintsOpen = {};
-          localState.wrongSelections = {};
-          localState.flippedCards = {};
-        }
         if (localState.lastContainer && document.body.contains(localState.lastContainer)) {
           const style = window.getComputedStyle(localState.lastContainer);
           if (style.display !== "none") {
