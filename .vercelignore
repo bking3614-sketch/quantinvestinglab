@@ -13,3 +13,12 @@ debug.log
 *.zip
 quant_cache/lw_unified_*.json
 quant_cache/lw_screener_*.json
+data/
+*.db
+*.db-wal
+*.db-shm
+.auth_secret
+git/
+github/
+gitignore
+vercelignore
