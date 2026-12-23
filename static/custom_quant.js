@@ -24,7 +24,17 @@
     lastScreenedStocks: [],
     lastBacktestResult: null,
     showAllocation: false,
-    currentInsightStock: null
+    currentInsightStock: null,
+    activePresetKey: null,
+    activePresetId: null,
+    activePresetCategory: 'all',
+    activePresetSnapshot: null,
+    presetModified: false,
+    labPresets: [],
+    presetTickers: null,
+    isApplyingPreset: false,
+    isBacktestRunning: false,
+    progressTimers: []
   };
 
   // 팩터 카테고리별 기본 정렬 방향
@@ -113,14 +123,52 @@
       rebalance: document.getElementById('cqRebalance'),
       topN: document.getElementById('cqTopN'),
       costRate: document.getElementById('cqCostRate'),
+      feeBps: document.getElementById('cqFeeBps'),
+      feeBpsHint: document.getElementById('cqFeeBpsHint'),
+      slippageBps: document.getElementById('cqSlippageBps'),
+      slippageBpsHint: document.getElementById('cqSlippageBpsHint'),
+      nextOpenExecution: document.getElementById('cqNextOpenExecution'),
+      costSummaryHint: document.getElementById('cqCostSummaryHint'),
+      costFootnote: document.getElementById('cqCostFootnote'),
+      slippageAccordion: document.getElementById('cqSlippageAccordion'),
+      advancedVerifySummary: document.getElementById('cqAdvancedVerifySummary'),
+      lookbackDays: document.getElementById('cqLookbackDays'),
+      stopLossPct: document.getElementById('cqStopLossPct'),
+      chartSplitBadge: document.getElementById('cqChartSplitBadge'),
+      executionNoteBanner: document.getElementById('cqExecutionNoteBanner'),
+      executionNoteText: document.getElementById('cqExecutionNoteText'),
+      presetCategoryTabs: document.getElementById('cqPresetCategoryTabs'),
+      presetCardsGrid: document.getElementById('cqPresetCardsGrid'),
+      presetCustomBar: document.getElementById('cqPresetCustomBar'),
+      presetActiveLabel: document.getElementById('cqPresetActiveLabel'),
+      presetCustomBadge: document.getElementById('cqPresetCustomBadge'),
+      presetResetBtn: document.getElementById('cqPresetResetBtn'),
       btnRunScreen: document.getElementById('cqBtnRunScreen'),
       btnRunBacktest: document.getElementById('cqBtnRunBacktest'),
+      resultsContainer: document.querySelector('#paneCustomQuant .cq-results-container'),
+      progressBanner: document.getElementById('cqProgressBanner'),
+      progressTitle: document.getElementById('cqProgressTitle'),
+      progressPct: document.getElementById('cqProgressPct'),
+      progressStepper: document.getElementById('cqProgressStepper'),
+      progressBarFill: document.getElementById('cqProgressBarFill'),
+      skeletonOverlay: document.getElementById('cqSkeletonOverlay'),
+      kpiGrid: document.getElementById('cqKpiGrid'),
       kpiFinalWealth: document.getElementById('cqKpiFinalWealth'),
       kpiTotalReturn: document.getElementById('cqKpiTotalReturn'),
       kpiCAGR: document.getElementById('cqKpiCAGR'),
       kpiMDD: document.getElementById('cqKpiMDD'),
       kpiSharpe: document.getElementById('cqKpiSharpe'),
       kpiMAR: document.getElementById('cqKpiMAR'),
+      kpiExecSummary: document.getElementById('cqKpiExecSummary'),
+      kpiOverfitCard: document.getElementById('cqKpiOverfitCard'),
+      kpiOverfitBadge: document.getElementById('cqKpiOverfitBadge'),
+      kpiOverfitIcon: document.getElementById('cqKpiOverfitIcon'),
+      kpiOverfitLevel: document.getElementById('cqKpiOverfitLevel'),
+      kpiOverfitScore: document.getElementById('cqKpiOverfitScore'),
+      kpiOverfitSub: document.getElementById('cqKpiOverfitSub'),
+      highRiskCallout: document.getElementById('cqHighRiskCallout'),
+      highRiskCalloutText: document.getElementById('cqHighRiskCalloutText'),
+      highRiskJumpBtn: document.getElementById('cqHighRiskJumpBtn'),
       chartCanvas: document.getElementById('customQuantChart'),
       screeningCount: document.getElementById('cqScreeningCount'),
       tableBody: document.getElementById('cqScreeningTableBody'),
@@ -149,11 +197,28 @@
       presetList: document.getElementById('cqPresetList'),
       // 과최적화 검증 리포트
       overfitCard: document.getElementById('cqOverfitCard'),
+      overfitMetaPills: document.getElementById('cqOverfitMetaPills'),
       overfitRiskBadge: document.getElementById('cqOverfitRiskBadge'),
+      overfitRiskText: document.getElementById('cqOverfitRiskText'),
+      overfitTrafficLights: document.getElementById('cqOverfitTrafficLights'),
+      overfitScoreVal: document.getElementById('cqOverfitScoreVal'),
+      overfitScoreMeter: document.getElementById('cqOverfitScoreMeter'),
+      overfitScoreFill: document.getElementById('cqOverfitScoreFill'),
+      overfitSplitDate: document.getElementById('cqOverfitSplitDate'),
       overfitSummary: document.getElementById('cqOverfitSummary'),
+      overfitAuxMetrics: document.getElementById('cqOverfitAuxMetrics'),
       overfitRetention: document.getElementById('cqOverfitRetention'),
       overfitPermCI: document.getElementById('cqOverfitPermCI'),
+      overfitSplitNote: document.getElementById('cqOverfitSplitNote'),
+      isOosCompareGrid: document.getElementById('cqIsOosCompareGrid'),
+      isOosDeltaStrip: document.getElementById('cqIsOosDeltaStrip'),
       overfitTableBody: document.getElementById('cqOverfitTableBody'),
+      overfitWarnCount: document.getElementById('cqOverfitWarnCount'),
+      overfitWarnings: document.getElementById('cqOverfitWarnings'),
+      overfitStabilitySection: document.getElementById('cqOverfitStabilitySection'),
+      overfitStabilityStatus: document.getElementById('cqOverfitStabilityStatus'),
+      overfitStabilityBars: document.getElementById('cqOverfitStabilityBars'),
+      overfitStabilityTableBody: document.getElementById('cqOverfitStabilityTableBody'),
       // 매수 금액 계산 토글 & 종목 인사이트 드로어
       toggleAllocation: document.getElementById('cqToggleAllocation'),
       insightBackdrop: document.getElementById('cqInsightBackdrop'),
@@ -296,6 +361,182 @@
     return false;
   }
 
+  function escapeHtml(val) {
+    if (val === null || val === undefined) return '';
+    return String(val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function getExecutionCostOptions() {
+    const rawFee = dom.feeBps ? parseFloat(dom.feeBps.value) : NaN;
+    const feeBps = Number.isFinite(rawFee) && rawFee >= 0 ? rawFee : 10;
+    const rawSlip = dom.slippageBps ? parseFloat(dom.slippageBps.value) : NaN;
+    const slippageBps = Number.isFinite(rawSlip) && rawSlip >= 0 ? rawSlip : 5;
+    const nextOpenExecution = dom.nextOpenExecution ? !!dom.nextOpenExecution.checked : true;
+    return {
+      fee_bps: feeBps,
+      slippage_bps: slippageBps,
+      next_open_execution: nextOpenExecution
+    };
+  }
+
+  function getAdvancedValidationOptions() {
+    const rawLb = dom.lookbackDays ? parseInt(dom.lookbackDays.value, 10) : NaN;
+    const lookbackDays = Number.isFinite(rawLb) && rawLb >= 5 ? rawLb : 60;
+    const rawSl = dom.stopLossPct && dom.stopLossPct.value !== '' ? parseFloat(dom.stopLossPct.value) : NaN;
+    const stopLossPct = Number.isFinite(rawSl) && rawSl > 0 ? rawSl : null;
+    return {
+      lookback_days: lookbackDays,
+      stop_loss_pct: stopLossPct
+    };
+  }
+
+  function syncExecutionCostUI() {
+    const cfg = getExecutionCostOptions();
+    const totalBps = cfg.fee_bps + cfg.slippage_bps;
+    const totalPct = totalBps / 100.0;
+
+    if (dom.feeBpsHint) {
+      dom.feeBpsHint.textContent = `${(cfg.fee_bps / 100.0).toFixed(2)}%`;
+    }
+    if (dom.slippageBpsHint) {
+      dom.slippageBpsHint.textContent = `${(cfg.slippage_bps / 100.0).toFixed(2)}%`;
+    }
+    if (dom.costRate) {
+      dom.costRate.value = totalPct.toFixed(4);
+    }
+    if (dom.costSummaryHint) {
+      const execShort = cfg.next_open_execution ? '익일 시가' : '당일 종가';
+      dom.costSummaryHint.textContent = `수수료 ${cfg.fee_bps}bps · 슬리피지 ${cfg.slippage_bps}bps · ${execShort}`;
+    }
+    if (dom.kpiExecSummary) {
+      const execLabel = cfg.next_open_execution ? 'Open[t+1]' : 'Close[t]';
+      dom.kpiExecSummary.textContent = `${totalBps} bps · ${execLabel}`;
+    }
+    if (dom.costFootnote) {
+      const modeNote = cfg.next_open_execution
+        ? '매수·매도 양방향 적용 · 익일 시가 체결'
+        : '매수·매도 양방향 적용 · 당일 종가 체결(주의)';
+      dom.costFootnote.innerHTML = `편도 합계 <strong>${escapeHtml(totalBps)} bps (${totalPct.toFixed(2)}%)</strong> · ${escapeHtml(modeNote)}`;
+    }
+    if (dom.nextOpenExecution) {
+      const toggleBox = dom.nextOpenExecution.closest('.cq-next-open-toggle');
+      if (toggleBox) {
+        toggleBox.classList.toggle('disabled-mode', !cfg.next_open_execution);
+      }
+    }
+  }
+
+  function setupExecutionCostControls() {
+    if (dom.feeBps) dom.feeBps.addEventListener('input', syncExecutionCostUI);
+    if (dom.slippageBps) dom.slippageBps.addEventListener('input', syncExecutionCostUI);
+    if (dom.nextOpenExecution) dom.nextOpenExecution.addEventListener('change', syncExecutionCostUI);
+    if (dom.slippageAccordion && dom.advancedVerifySummary) {
+      const syncAccordionAria = () => {
+        dom.advancedVerifySummary.setAttribute('aria-expanded', dom.slippageAccordion.open ? 'true' : 'false');
+      };
+      dom.slippageAccordion.addEventListener('toggle', syncAccordionAria);
+      syncAccordionAria();
+    }
+    syncExecutionCostUI();
+  }
+
+  function clearActiveQuickPresetIfManual() {
+    if (state.isApplyingPreset) return;
+    if (state.activePresetId) {
+      checkPresetModification();
+      return;
+    }
+    state.activePresetKey = null;
+    state.presetTickers = null;
+    const container = document.getElementById('cqQuickPresetsCard');
+    if (container) {
+      container.querySelectorAll('.cq-lab-preset-card').forEach(b => {
+        b.classList.remove('active');
+      });
+    }
+  }
+
+  function renderExecutionNoteBanner(noteText) {
+    const banner = dom.executionNoteBanner || document.getElementById('cqExecutionNoteBanner');
+    const textEl = dom.executionNoteText || document.getElementById('cqExecutionNoteText');
+    if (!banner || !textEl) return;
+    const clean = String(noteText || '').trim();
+    if (clean) {
+      textEl.textContent = clean;
+      banner.style.display = 'flex';
+    } else {
+      textEl.textContent = '';
+      banner.style.display = 'none';
+    }
+  }
+
+  // ── 백테스트 단계별 진행 배너 & 스켈레톤 로딩 피드백 ──
+  function setBacktestProgressStep(stepNum) {
+    const stepLabels = {
+      1: { pct: 'Step 1 / 3', width: '28%', subtitle: '1. 데이터 로드 중...' },
+      2: { pct: 'Step 2 / 3', width: '64%', subtitle: '2. 전략 시뮬레이션 중...' },
+      3: { pct: 'Step 3 / 3', width: '88%', subtitle: '3. 과최적화 검증 중...' },
+      4: { pct: '완료', width: '100%', subtitle: '검증 완료! 결과를 렌더링합니다...' }
+    };
+    const meta = stepLabels[stepNum] || stepLabels[1];
+
+    if (dom.progressPct) dom.progressPct.textContent = meta.pct;
+    if (dom.progressBarFill) dom.progressBarFill.style.width = meta.width;
+
+    if (dom.progressStepper) {
+      dom.progressStepper.querySelectorAll('.cq-progress-step').forEach(el => {
+        const s = parseInt(el.dataset.step || '0', 10);
+        el.classList.remove('is-pending', 'is-active', 'is-done');
+        if (s < stepNum) {
+          el.classList.add('is-done');
+        } else if (s === stepNum && stepNum <= 3) {
+          el.classList.add('is-active');
+        } else if (stepNum >= 4) {
+          el.classList.add('is-done');
+        } else {
+          el.classList.add('is-pending');
+        }
+      });
+      dom.progressStepper.querySelectorAll('.cq-progress-connector').forEach(conn => {
+        const after = parseInt(conn.dataset.afterStep || '0', 10);
+        conn.classList.toggle('is-done', stepNum > after);
+      });
+    }
+  }
+
+  function clearProgressTimers() {
+    if (Array.isArray(state.progressTimers)) {
+      state.progressTimers.forEach(id => clearTimeout(id));
+    }
+    state.progressTimers = [];
+  }
+
+  function startBacktestProgressFeedback(titleLabel) {
+    clearProgressTimers();
+    if (dom.progressTitle) {
+      dom.progressTitle.textContent = titleLabel || '퀀트 전략 백테스트 및 과최적화 검증 진행 중...';
+    }
+    setBacktestProgressStep(1);
+    if (dom.progressBanner) dom.progressBanner.style.display = 'flex';
+    if (dom.skeletonOverlay) dom.skeletonOverlay.style.display = 'flex';
+    if (dom.resultsContainer) dom.resultsContainer.classList.add('cq-is-loading');
+
+    state.progressTimers.push(setTimeout(() => setBacktestProgressStep(2), 360));
+    state.progressTimers.push(setTimeout(() => setBacktestProgressStep(3), 900));
+  }
+
+  function stopBacktestProgressFeedback() {
+    clearProgressTimers();
+    if (dom.progressBanner) dom.progressBanner.style.display = 'none';
+    if (dom.skeletonOverlay) dom.skeletonOverlay.style.display = 'none';
+    if (dom.resultsContainer) dom.resultsContainer.classList.remove('cq-is-loading');
+  }
+
   // ─────────────────────────────────────────────────────────────
   // 4. 국가 및 시장 선택 로직
   // ─────────────────────────────────────────────────────────────
@@ -336,6 +577,7 @@
         btn.classList.add('active');
         state.country = normalizeCountryCode(btn.dataset.country || 'KR');
         updateMarketVisibility(state.country);
+        clearActiveQuickPresetIfManual();
       });
     });
 
@@ -345,6 +587,7 @@
         dom.marketGroup.querySelectorAll('.cq-pill-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         state.market = btn.dataset.market || 'ALL';
+        clearActiveQuickPresetIfManual();
       });
     });
 
@@ -1116,14 +1359,22 @@
   // ─────────────────────────────────────────────────────────────
   // 9. 전략 백테스트 API 연동, KPI 카드 및 차트 렌더링
   // ─────────────────────────────────────────────────────────────
-  async function runBacktest() {
+  async function runBacktest(options) {
+    const opts = (options && typeof options === 'object' && !(options instanceof Event)) ? options : {};
     const rawIndustryVal = dom.industrySelect ? dom.industrySelect.value : 'ALL';
     const isAll = isAllIndustry(rawIndustryVal);
     const topN = parseInt(dom.topN?.value || '20', 10);
-    const costRateVal = parseFloat(dom.costRate?.value || '0.2');
     const normCountry = normalizeCountryCode(state.country);
-
+    const execCostCfg = getExecutionCostOptions();
+    const advValCfg = getAdvancedValidationOptions();
     const weightCfg = collectWeightConfig();
+
+    const effLookbackDays = Number.isFinite(Number(opts.lookback_days))
+      ? Math.max(5, parseInt(opts.lookback_days, 10))
+      : advValCfg.lookback_days;
+    const effStopLossPct = (opts.stop_loss_pct !== undefined && opts.stop_loss_pct !== null && Number.isFinite(Number(opts.stop_loss_pct)))
+      ? Number(opts.stop_loss_pct)
+      : advValCfg.stop_loss_pct;
 
     const payload = {
       country: normCountry,
@@ -1140,12 +1391,53 @@
       rebalance_period: dom.rebalance?.value || 'Q',
       top_n: topN,
       num_holdings: topN,
-      transaction_cost: costRateVal / 100.0,
+      fee_bps: execCostCfg.fee_bps,
+      slippage_bps: execCostCfg.slippage_bps,
+      next_open_execution: execCostCfg.next_open_execution,
+      lookback_days: effLookbackDays,
+      transaction_cost: (execCostCfg.fee_bps + execCostCfg.slippage_bps) / 10000.0,
       ...weightCfg
     };
 
-    setButtonLoading(dom.btnRunBacktest, true, '분석 계산 중...');
-    showLoading(`[${normCountry}] 사용자 정의 퀀트 백테스트 시뮬레이션 실행 중...`);
+    if (effStopLossPct !== null && effStopLossPct > 0) {
+      payload.stop_loss_pct = effStopLossPct;
+    }
+
+    const effectivePresetId = opts.presetId || state.activePresetId || null;
+    if (effectivePresetId) {
+      payload.preset_id = effectivePresetId;
+      const presetObj = getLabPresetById(effectivePresetId);
+      const mergedPresetParams = Object.assign({}, (presetObj && presetObj.params) ? presetObj.params : {});
+      if (Number.isFinite(effLookbackDays)) {
+        mergedPresetParams.lookback_days = effLookbackDays;
+        if (effectivePresetId === 'seasonality_trend') mergedPresetParams.sma_window = effLookbackDays;
+        else if (effectivePresetId === 'fear_pullback') mergedPresetParams.sma_window = effLookbackDays;
+        else if (effectivePresetId === 'lw_vol_breakout') mergedPresetParams.trend_sma = effLookbackDays;
+        else if (effectivePresetId === 'dual_momentum_etf') mergedPresetParams.momentum_days = effLookbackDays;
+      }
+      if (effStopLossPct !== null && effStopLossPct > 0 && 'stop_loss_pct' in mergedPresetParams) {
+        mergedPresetParams.stop_loss_pct = effStopLossPct;
+      }
+      payload.preset_params = mergedPresetParams;
+    }
+
+    const effectiveTickers = (Array.isArray(opts.tickers) && opts.tickers.length > 0)
+      ? opts.tickers
+      : (Array.isArray(state.presetTickers) && state.presetTickers.length > 0 ? state.presetTickers : null);
+    if (effectiveTickers) {
+      payload.tickers = effectiveTickers;
+    }
+
+    state.isBacktestRunning = true;
+    const startedAt = Date.now();
+    const activePresetMeta = effectivePresetId ? getLabPresetById(effectivePresetId) : null;
+    const resolvedPresetName = opts.presetName || (activePresetMeta ? activePresetMeta.name : '');
+    const progressHeading = resolvedPresetName
+      ? `[${resolvedPresetName}] 백테스트 및 과최적화 검증 중...`
+      : `[${normCountry}] 전략 백테스트 및 과최적화 검증 중...`;
+
+    setButtonLoading(dom.btnRunBacktest, true, '검증 실행 중...');
+    startBacktestProgressFeedback(progressHeading);
     hideStatusBanner();
 
     try {
@@ -1166,97 +1458,614 @@
         throw new Error(res.message || '백테스트 실패');
       }
 
+      // 초고속 캐시 응답 시에도 단계별 진행 피드백이 자연스럽게 전환되도록 최소 240ms 표시
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 240) {
+        setBacktestProgressStep(2);
+        await new Promise(resolve => setTimeout(resolve, 110));
+        setBacktestProgressStep(3);
+        await new Promise(resolve => setTimeout(resolve, 110));
+      }
+      setBacktestProgressStep(4);
+
       state.lastBacktestResult = res;
 
-      // 1) KPI 카드 갱신
+      // 0) 체결 가정 주의 배너(execution_note) 갱신 (닫기 불가 1줄 배너)
+      const execNote = res.execution_note || (res.preset_meta && res.preset_meta.execution_note) || '';
+      renderExecutionNoteBanner(execNote);
+
+      // 1) KPI 카드 갱신 (4열 핵심 KPI + 신호등 + 보조 스트립)
       renderKPIs(res, payload.initial_capital);
 
-      // 2) Chart.js 수익률 차트 렌더링
+      // 2) Chart.js 수익률 차트 렌더링 (IS/OOS 분할선 및 음영 포함)
       renderBacktestChart(res);
 
-      // 2-1) 과최적화(부풀림) 검증 리포트 렌더링
-      renderOverfittingAnalysis(res.overfitting_analysis);
+      // 2-1) 과최적화 진단 리포트 렌더링 (사이드바이사이드 IS/OOS 카드 + 테이블 + 경고 + 안정성)
+      renderOverfittingAnalysis(res);
 
       // 3) 적용된 팩터 비중 배지 렌더링
       renderAppliedFactorWeights(res.latest_factor_weights || res.applied_factor_weights, res.optimization_diagnostics);
 
-      // 3) 최신 편입 종목 목록이 함께 응답된 경우 테이블 자동 갱신
+      // 4) 최신 편입 종목 목록이 함께 응답된 경우 테이블 자동 갱신
       if (res.latest_portfolio && Array.isArray(res.latest_portfolio) && res.latest_portfolio.length > 0) {
         renderScreeningTable(res.latest_portfolio);
       }
 
-      const cqResEl = document.querySelector('#tabCustomQuant .cq-results-container');
-      if (cqResEl) cqResEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const cqResEl = dom.resultsContainer || document.querySelector('#paneCustomQuant .cq-results-container');
+      if (cqResEl && window.innerWidth <= 1100) {
+        cqResEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
       const fxNote = (res.currency === 'USD' && res.fx_rate) ? ` · 적용 환율 1$=${Number(res.fx_rate).toLocaleString()}원` : '';
-      showStatusBanner(`[${state.country}] 퀀트 전략 백테스트 완료! (CAGR: ${res.metrics?.cagr || 0}%, MDD: -${Math.abs(res.metrics?.mdd || 0)}%${fxNote})`, 'success');
+      const strategyLabel = resolvedPresetName ? `${resolvedPresetName}` : `${state.country} 퀀트 전략`;
+      const riskTag = res.validation?.risk_level ? ` · 과최적화 ${res.validation.risk_level}(${res.validation.overfitting_score}점)` : '';
+      showStatusBanner(`[${strategyLabel}] 백테스트 완료! (CAGR: ${res.metrics?.cagr || 0}%, MDD: -${Math.abs(res.metrics?.mdd || 0)}%${riskTag}${fxNote})`, 'success');
 
     } catch (err) {
       console.error('[Custom Quant] 백테스트 실패:', err);
       showStatusBanner(`백테스트 실행 실패: ${err.message}`, 'error');
-      alert(`백테스트 실행 중 오류가 발생했습니다: ${err.message}`);
     } finally {
+      state.isBacktestRunning = false;
+      stopBacktestProgressFeedback();
       hideLoading();
       setButtonLoading(dom.btnRunBacktest, false);
     }
   }
 
-  function renderOverfittingAnalysis(overfit) {
-    if (!dom.overfitCard) return;
-    if (!overfit || !overfit.in_sample || !overfit.out_of_sample) {
-      dom.overfitCard.style.display = 'none';
+  function updateOverfitKpiCard(validation) {
+    if (!dom.kpiOverfitCard) return;
+
+    if (!validation || typeof validation !== 'object') {
+      dom.kpiOverfitCard.className = 'cq-kpi-card cq-kpi-overfit-card risk-idle';
+      if (dom.kpiOverfitBadge) dom.kpiOverfitBadge.className = 'cq-kpi-risk-badge risk-idle';
+      if (dom.kpiOverfitIcon) dom.kpiOverfitIcon.className = 'fa-solid fa-shield-halved';
+      if (dom.kpiOverfitLevel) dom.kpiOverfitLevel.textContent = '대기';
+      if (dom.kpiOverfitScore) dom.kpiOverfitScore.textContent = '- / 100';
+      if (dom.kpiOverfitSub) dom.kpiOverfitSub.textContent = '실행 시 70:30 자동 검증';
+      if (dom.highRiskCallout) dom.highRiskCallout.style.display = 'none';
       return;
     }
 
-    const grade = overfit.risk_grade || '주의';
-    const level = (overfit.risk_level || 'MEDIUM').toUpperCase();
+    const rawLevel = String(validation.risk_level || 'MEDIUM').toUpperCase();
+    const level = (rawLevel === 'LOW' || rawLevel === 'HIGH') ? rawLevel : 'MEDIUM';
+    const rawScore = Number(validation.overfitting_score);
+    const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 0;
+    const warnings = Array.isArray(validation.warnings)
+      ? validation.warnings.filter(w => w !== null && w !== undefined && String(w).trim() !== '')
+      : [];
+
+    const riskConfig = {
+      LOW: {
+        cls: 'risk-low',
+        icon: 'fa-solid fa-circle-check',
+        label: '안전 (LOW)',
+        sub: warnings.length > 0 ? `주의 참고 ${warnings.length}건 · 전반적 안정` : 'IS/OOS 안정성 기준 통과'
+      },
+      MEDIUM: {
+        cls: 'risk-medium',
+        icon: 'fa-solid fa-triangle-exclamation',
+        label: '주의 (MEDIUM)',
+        sub: warnings.length > 0 ? `경고 ${warnings.length}건 · 검증 지표 확인` : '구간별 성과 변동 주의'
+      },
+      HIGH: {
+        cls: 'risk-high',
+        icon: 'fa-solid fa-circle-exclamation',
+        label: '위험 (HIGH)',
+        sub: warnings.length > 0 ? `경고 ${warnings.length}건 · 과최적화 위험` : 'OOS 급락 또는 표본 부족'
+      }
+    }[level];
+
+    dom.kpiOverfitCard.className = `cq-kpi-card cq-kpi-overfit-card ${riskConfig.cls}`;
+    if (dom.kpiOverfitBadge) dom.kpiOverfitBadge.className = `cq-kpi-risk-badge ${riskConfig.cls}`;
+    if (dom.kpiOverfitIcon) dom.kpiOverfitIcon.className = riskConfig.icon;
+    if (dom.kpiOverfitLevel) dom.kpiOverfitLevel.textContent = riskConfig.label;
+    if (dom.kpiOverfitScore) dom.kpiOverfitScore.textContent = `${score} / 100`;
+    if (dom.kpiOverfitSub) dom.kpiOverfitSub.textContent = riskConfig.sub;
+
+    if (dom.highRiskCallout) {
+      if (level === 'HIGH') {
+        const primaryWarn = warnings.length > 0
+          ? warnings[0]
+          : '학습 구간(IS) 대비 검증 구간(OOS) 성과가 급격히 하락했거나 거래 표본이 부족합니다.';
+        if (dom.highRiskCalloutText) {
+          dom.highRiskCalloutText.textContent = `과최적화 점수 ${score}/100점 — ${primaryWarn}`;
+        }
+        dom.highRiskCallout.style.display = 'flex';
+      } else {
+        dom.highRiskCallout.style.display = 'none';
+      }
+    }
+  }
+
+  function renderOverfittingAnalysis(resOrValidation, legacyOverfitArg, execConfigArg) {
+    if (!dom.overfitCard) return;
+
+    // 전체 응답 객체(res) 또는 validation / legacy overfitting_analysis 직접 전달 모두 지원
+    let validation = null;
+    let legacy = legacyOverfitArg || null;
+    let execCfg = execConfigArg || null;
+
+    if (resOrValidation && typeof resOrValidation === 'object') {
+      if (resOrValidation.validation || resOrValidation.overfitting_analysis || resOrValidation.execution_config) {
+        validation = resOrValidation.validation || null;
+        legacy = resOrValidation.overfitting_analysis || legacy;
+        execCfg = resOrValidation.execution_config || execCfg;
+      } else if (
+        resOrValidation.overfitting_score !== undefined ||
+        resOrValidation.is_oos_split_date !== undefined ||
+        resOrValidation.param_stability !== undefined ||
+        Array.isArray(resOrValidation.warnings)
+      ) {
+        validation = resOrValidation;
+      } else if (resOrValidation.in_sample && resOrValidation.out_of_sample) {
+        legacy = resOrValidation;
+      }
+    }
+
+    // 구버전 응답(overfitting_analysis만 존재) 시 우아한 폴백 합성
+    if (!validation && legacy && legacy.in_sample && legacy.out_of_sample) {
+      const legacyLevel = String(legacy.risk_level || 'MEDIUM').toUpperCase();
+      const fallbackScore = legacyLevel === 'LOW' ? 18 : (legacyLevel === 'HIGH' ? 72 : 42);
+      validation = {
+        is_oos_split_date: legacy.split_date || legacy.out_of_sample.start_date || '',
+        in_sample: legacy.in_sample,
+        out_of_sample: legacy.out_of_sample,
+        overfitting_score: fallbackScore,
+        risk_level: legacyLevel,
+        warnings: legacy.risk_comment ? [legacy.risk_comment] : [],
+        param_stability: []
+      };
+    }
+
+    if (!validation || (!validation.in_sample && !validation.out_of_sample)) {
+      dom.overfitCard.style.display = 'none';
+      updateOverfitKpiCard(null);
+      return;
+    }
+
+    // 상단 4열 KPI 카드의 과최적화 신호등 + HIGH 경고 콜아웃 동기화
+    updateOverfitKpiCard(validation);
+
+    // 1) 체결/비용 메타 배지 렌더링
+    if (dom.overfitMetaPills) {
+      if (execCfg && typeof execCfg === 'object') {
+        const isNextOpen = execCfg.next_open_execution !== false;
+        const fBps = Number.isFinite(Number(execCfg.fee_bps)) ? Number(execCfg.fee_bps) : 10;
+        const sBps = Number.isFinite(Number(execCfg.slippage_bps)) ? Number(execCfg.slippage_bps) : 5;
+        dom.overfitMetaPills.innerHTML = `
+          <span class="cq-overfit-meta-pill ${isNextOpen ? 'exec-safe' : 'exec-warn'}">
+            <i class="fa-solid ${isNextOpen ? 'fa-shield-halved' : 'fa-triangle-exclamation'}"></i>
+            ${isNextOpen ? '익일 시가 체결 Open[t+1]' : '당일 종가 체결 Close[t]'}
+          </span>
+          <span class="cq-overfit-meta-pill">수수료 ${escapeHtml(fBps)} bps</span>
+          <span class="cq-overfit-meta-pill">슬리피지 ${escapeHtml(sBps)} bps</span>
+        `;
+      } else {
+        dom.overfitMetaPills.innerHTML = '';
+      }
+    }
+
+    // 2) 신호등 위험 배지 & 점수 게이지 (0~100점)
+    const rawLevel = String(validation.risk_level || 'MEDIUM').toUpperCase();
+    const level = (rawLevel === 'LOW' || rawLevel === 'HIGH') ? rawLevel : 'MEDIUM';
+    const rawScore = Number(validation.overfitting_score);
+    const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 0;
+
+    const levelMeta = {
+      LOW: { label: '안전 (LOW)', badgeCls: 'risk-low', valCls: 'score-low', fillCls: 'fill-low' },
+      MEDIUM: { label: '주의 (MEDIUM)', badgeCls: 'risk-medium', valCls: 'score-medium', fillCls: 'fill-medium' },
+      HIGH: { label: '위험 (HIGH)', badgeCls: 'risk-high', valCls: 'score-high', fillCls: 'fill-high' }
+    }[level];
+
     if (dom.overfitRiskBadge) {
-      dom.overfitRiskBadge.textContent = `위험 등급: ${grade}`;
-      dom.overfitRiskBadge.className = 'cq-overfit-badge ' + (
-        level === 'LOW' ? 'risk-low' : (level === 'HIGH' ? 'risk-high' : 'risk-medium')
-      );
+      dom.overfitRiskBadge.className = `cq-overfit-badge ${levelMeta.badgeCls}`;
+    }
+    if (dom.overfitRiskText) {
+      dom.overfitRiskText.textContent = levelMeta.label;
+    } else if (dom.overfitRiskBadge) {
+      dom.overfitRiskBadge.textContent = levelMeta.label;
     }
 
+    if (dom.overfitTrafficLights) {
+      dom.overfitTrafficLights.querySelectorAll('.cq-tl-bulb').forEach(bulb => {
+        bulb.classList.toggle('active', bulb.dataset.level === level);
+      });
+    }
+
+    if (dom.overfitScoreVal) {
+      dom.overfitScoreVal.textContent = `${score}`;
+      dom.overfitScoreVal.className = `cq-overfit-score-val ${levelMeta.valCls}`;
+    }
+    if (dom.overfitScoreMeter) {
+      dom.overfitScoreMeter.setAttribute('aria-valuenow', String(score));
+    }
+    if (dom.overfitScoreFill) {
+      dom.overfitScoreFill.style.width = `${score}%`;
+      dom.overfitScoreFill.className = `cq-score-meter-fill ${levelMeta.fillCls}`;
+    }
+
+    const splitDate = validation.is_oos_split_date || legacy?.split_date || '';
+    if (dom.overfitSplitDate) {
+      if (splitDate) {
+        dom.overfitSplitDate.textContent = `IS | OOS 분할일: ${splitDate}`;
+        dom.overfitSplitDate.style.display = 'inline-flex';
+      } else {
+        dom.overfitSplitDate.style.display = 'none';
+      }
+    }
+    if (dom.overfitSplitNote) {
+      dom.overfitSplitNote.textContent = splitDate ? `70:30 분할 · 기준일 ${splitDate}` : '70:30 자동 분할 검증';
+    }
+
+    // 요약 코멘트 (레거시 risk_comment 있을 때만 노출)
     if (dom.overfitSummary) {
-      dom.overfitSummary.textContent = overfit.risk_comment || '';
+      const comment = (legacy && legacy.risk_comment) ? String(legacy.risk_comment).trim() : '';
+      if (comment) {
+        dom.overfitSummary.textContent = comment;
+        dom.overfitSummary.style.display = 'block';
+      } else {
+        dom.overfitSummary.style.display = 'none';
+      }
     }
 
-    if (dom.overfitRetention) {
-      const ret = Number(overfit.retention_rate || 0).toFixed(1);
-      const cagrRet = Number(overfit.cagr_retention || 0).toFixed(1);
-      const sharpeRet = Number(overfit.sharpe_retention || 0).toFixed(1);
-      dom.overfitRetention.textContent = `${ret}% (CAGR ${cagrRet}% · Sharpe ${sharpeRet}%)`;
+    // 보조 검증 지표 (기존 overfitting_analysis에 retention/permutation이 있는 경우 표시)
+    if (dom.overfitAuxMetrics) {
+      const hasAux = !!(legacy && (legacy.retention_rate !== undefined || legacy.permutation));
+      if (hasAux) {
+        if (dom.overfitRetention) {
+          const ret = Number(legacy.retention_rate || 0).toFixed(1);
+          const cagrRet = Number(legacy.cagr_retention || 0).toFixed(1);
+          const sharpeRet = Number(legacy.sharpe_retention || 0).toFixed(1);
+          dom.overfitRetention.textContent = `${ret}% (CAGR ${cagrRet}% · Sharpe ${sharpeRet}%)`;
+        }
+        if (dom.overfitPermCI && legacy.permutation) {
+          const p = legacy.permutation;
+          dom.overfitPermCI.textContent = `실제 -${Math.abs(Number(p.actual_mdd || 0)).toFixed(2)}% (95% CI: -${Math.abs(Number(p.mdd_ci_low || 0)).toFixed(2)}% ~ -${Math.abs(Number(p.mdd_ci_high || 0)).toFixed(2)}%)`;
+        }
+        dom.overfitAuxMetrics.style.display = 'grid';
+      } else {
+        dom.overfitAuxMetrics.style.display = 'none';
+      }
     }
 
-    if (dom.overfitPermCI && overfit.permutation) {
-      const p = overfit.permutation;
-      dom.overfitPermCI.textContent = `실제 -${Number(p.actual_mdd || 0).toFixed(2)}% (95% CI: -${Number(p.mdd_ci_low || 0).toFixed(2)}% ~ -${Number(p.mdd_ci_high || 0).toFixed(2)}%)`;
-    }
+    // 3) IS vs OOS 사이드바이사이드 비교 카드 + 상세 비교표
+    {
+      const isSeg = validation.in_sample || {};
+      const oosSeg = validation.out_of_sample || {};
+      const fmtSignedPct = (v) => {
+        const n = Number(v);
+        if (!Number.isFinite(n)) return '-';
+        return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
+      };
+      const fmtMdd = (v) => {
+        const n = Math.abs(Number(v));
+        if (!Number.isFinite(n)) return '-';
+        return n === 0 ? '0.00%' : `-${n.toFixed(2)}%`;
+      };
+      const fmtNum2 = (v) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? n.toFixed(2) : '-';
+      };
+      const fmtWin = (v) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? `${n.toFixed(1)}%` : '-';
+      };
+      const fmtTrades = (v) => {
+        if (v === undefined || v === null || v === '') return '-';
+        const n = parseInt(v, 10);
+        return Number.isFinite(n) ? `${n.toLocaleString()}회` : '-';
+      };
 
-    if (dom.overfitTableBody) {
-      const isSeg = overfit.in_sample;
-      const oosSeg = overfit.out_of_sample;
-      const rows = [
-        { label: '전반기 (In-Sample 학습)', seg: isSeg },
-        { label: '후반기 (Out-of-Sample 검증)', seg: oosSeg }
-      ];
-      dom.overfitTableBody.innerHTML = rows.map(r => {
-        const s = r.seg;
-        const cagr = Number(s.cagr || 0);
-        const mdd = Math.abs(Number(s.mdd || 0));
-        const sharpe = Number(s.sharpe || 0);
-        const winRate = Number(s.win_rate || 0);
-        const period = s.start_date && s.end_date ? `${s.start_date} ~ ${s.end_date}` : '-';
-        return `
+      const isCagr = Number(isSeg.cagr || 0);
+      const oosCagr = Number(oosSeg.cagr || 0);
+      const isMdd = Math.abs(Number(isSeg.mdd || 0));
+      const oosMdd = Math.abs(Number(oosSeg.mdd || 0));
+      const isSharpe = Number(isSeg.sharpe || 0);
+      const oosSharpe = Number(oosSeg.sharpe || 0);
+      const isWin = Number(isSeg.win_rate || 0);
+      const oosWin = Number(oosSeg.win_rate || 0);
+      const hasTrades = (isSeg.trades !== undefined && isSeg.trades !== null) || (oosSeg.trades !== undefined && oosSeg.trades !== null);
+      const isTrades = hasTrades ? (parseInt(isSeg.trades, 10) || 0) : null;
+      const oosTrades = hasTrades ? (parseInt(oosSeg.trades, 10) || 0) : null;
+      const totalTrades = hasTrades ? (isTrades + oosTrades) : null;
+
+      const cagrDiff = oosCagr - isCagr;
+      const mddDiff = oosMdd - isMdd;
+      const sharpeDiff = oosSharpe - isSharpe;
+      const winDiff = oosWin - isWin;
+
+      // IS 대비 OOS 성과 저하 심각도 분류 (.is-drop-severe / .is-drop-warn / .is-improved / .is-stable)
+      const cagrSeverity = (cagrDiff <= -10 || (isCagr > 0 && oosCagr < 0))
+        ? 'is-drop-severe'
+        : (cagrDiff <= -5 ? 'is-drop-warn' : (cagrDiff >= 2 ? 'is-improved' : 'is-stable'));
+      const mddSeverity = (mddDiff >= 10)
+        ? 'is-drop-severe'
+        : (mddDiff >= 5 ? 'is-drop-warn' : (mddDiff <= -2 ? 'is-improved' : 'is-stable'));
+      const sharpeDropPct = isSharpe > 0.1 ? ((isSharpe - oosSharpe) / isSharpe) * 100 : 0;
+      const sharpeSeverity = (sharpeDropPct >= 50 || (isSharpe > 0 && oosSharpe < 0) || sharpeDiff <= -0.8)
+        ? 'is-drop-severe'
+        : ((sharpeDropPct >= 30 || sharpeDiff <= -0.35) ? 'is-drop-warn' : (sharpeDiff >= 0.15 ? 'is-improved' : 'is-stable'));
+      const winSeverity = (winDiff <= -15)
+        ? 'is-drop-severe'
+        : (winDiff <= -7 ? 'is-drop-warn' : (winDiff >= 3 ? 'is-improved' : 'is-stable'));
+
+      const severityTagText = {
+        'is-drop-severe': '급락 경고',
+        'is-drop-warn': '저하 주의',
+        'is-improved': '개선',
+        'is-stable': '유지'
+      };
+
+      const renderDeltaBadge = (sev, txt) => {
+        const iconHtml = sev === 'is-drop-severe'
+          ? '<i class="fa-solid fa-arrow-trend-down" aria-hidden="true"></i> '
+          : (sev === 'is-drop-warn' ? '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> ' : '');
+        return `<span class="cq-isoos-delta-pill ${sev}">${iconHtml}${escapeHtml(txt)}</span>`;
+      };
+
+      if (dom.isOosCompareGrid) {
+        const isPeriodText = splitDate ? `~ ${splitDate}` : '전체 앞 70%';
+        const oosPeriodText = splitDate ? `${splitDate} ~` : '전체 뒤 30%';
+
+        dom.isOosCompareGrid.innerHTML = `
+          <div class="cq-isoos-card card-is">
+            <div class="cq-isoos-card-header">
+              <div class="cq-isoos-card-heading">
+                <span class="cq-seg-tag seg-is">IS 70%</span>
+                <span class="cq-isoos-card-title">학습 구간 (In-Sample)</span>
+              </div>
+              <span class="cq-isoos-period-badge">${escapeHtml(isPeriodText)}</span>
+            </div>
+            <div class="cq-isoos-metrics-list">
+              <div class="cq-isoos-metric-row">
+                <span class="cq-isoos-metric-label">연복리 (CAGR)</span>
+                <div class="cq-isoos-metric-val-wrap">
+                  <strong class="cq-isoos-metric-val ${isCagr >= 0 ? 'text-positive' : 'text-negative'}">${fmtSignedPct(isCagr)}</strong>
+                </div>
+              </div>
+              <div class="cq-isoos-metric-row">
+                <span class="cq-isoos-metric-label">최대낙폭 (MDD)</span>
+                <div class="cq-isoos-metric-val-wrap">
+                  <strong class="cq-isoos-metric-val text-negative">${fmtMdd(isMdd)}</strong>
+                </div>
+              </div>
+              <div class="cq-isoos-metric-row">
+                <span class="cq-isoos-metric-label">샤프 비율 (Sharpe)</span>
+                <div class="cq-isoos-metric-val-wrap">
+                  <strong class="cq-isoos-metric-val">${fmtNum2(isSharpe)}</strong>
+                </div>
+              </div>
+              <div class="cq-isoos-metric-row">
+                <span class="cq-isoos-metric-label">승률 · 거래횟수</span>
+                <div class="cq-isoos-metric-val-wrap">
+                  <strong class="cq-isoos-metric-val">${fmtWin(isWin)} · ${fmtTrades(isTrades)}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="cq-isoos-card card-oos">
+            <div class="cq-isoos-card-header">
+              <div class="cq-isoos-card-heading">
+                <span class="cq-seg-tag seg-oos">OOS 30%</span>
+                <span class="cq-isoos-card-title">검증 구간 (Out-of-Sample)</span>
+              </div>
+              <span class="cq-isoos-period-badge">${escapeHtml(oosPeriodText)}</span>
+            </div>
+            <div class="cq-isoos-metrics-list">
+              <div class="cq-isoos-metric-row ${cagrSeverity}">
+                <span class="cq-isoos-metric-label">연복리 (CAGR)</span>
+                <div class="cq-isoos-metric-val-wrap">
+                  <strong class="cq-isoos-metric-val ${oosCagr >= 0 ? 'text-positive' : 'text-negative'}">${fmtSignedPct(oosCagr)}</strong>
+                  ${renderDeltaBadge(cagrSeverity, `${cagrDiff >= 0 ? '+' : ''}${cagrDiff.toFixed(1)}%p`)}
+                </div>
+              </div>
+              <div class="cq-isoos-metric-row ${mddSeverity}">
+                <span class="cq-isoos-metric-label">최대낙폭 (MDD)</span>
+                <div class="cq-isoos-metric-val-wrap">
+                  <strong class="cq-isoos-metric-val text-negative">${fmtMdd(oosMdd)}</strong>
+                  ${renderDeltaBadge(mddSeverity, `${mddDiff >= 0 ? '+' : ''}${mddDiff.toFixed(1)}%p`)}
+                </div>
+              </div>
+              <div class="cq-isoos-metric-row ${sharpeSeverity}">
+                <span class="cq-isoos-metric-label">샤프 비율 (Sharpe)</span>
+                <div class="cq-isoos-metric-val-wrap">
+                  <strong class="cq-isoos-metric-val">${fmtNum2(oosSharpe)}</strong>
+                  ${renderDeltaBadge(sharpeSeverity, `${sharpeDiff >= 0 ? '+' : ''}${sharpeDiff.toFixed(2)}`)}
+                </div>
+              </div>
+              <div class="cq-isoos-metric-row ${winSeverity}">
+                <span class="cq-isoos-metric-label">승률 · 거래횟수</span>
+                <div class="cq-isoos-metric-val-wrap">
+                  <strong class="cq-isoos-metric-val">${fmtWin(oosWin)} · ${fmtTrades(oosTrades)}</strong>
+                  ${renderDeltaBadge(winSeverity, `${winDiff >= 0 ? '+' : ''}${winDiff.toFixed(1)}%p`)}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (dom.isOosDeltaStrip) {
+        dom.isOosDeltaStrip.innerHTML = `
+          <div class="cq-delta-chip ${cagrSeverity}">
+            <span class="cq-delta-chip-label">CAGR Δ</span>
+            <strong class="cq-delta-chip-val">${cagrDiff >= 0 ? '+' : ''}${cagrDiff.toFixed(2)}%p</strong>
+            <span class="cq-delta-chip-tag">${severityTagText[cagrSeverity]}</span>
+          </div>
+          <div class="cq-delta-chip ${mddSeverity}">
+            <span class="cq-delta-chip-label">MDD Δ</span>
+            <strong class="cq-delta-chip-val">${mddDiff >= 0 ? '+' : ''}${mddDiff.toFixed(2)}%p</strong>
+            <span class="cq-delta-chip-tag">${severityTagText[mddSeverity]}</span>
+          </div>
+          <div class="cq-delta-chip ${sharpeSeverity}">
+            <span class="cq-delta-chip-label">Sharpe Δ</span>
+            <strong class="cq-delta-chip-val">${sharpeDiff >= 0 ? '+' : ''}${sharpeDiff.toFixed(2)}</strong>
+            <span class="cq-delta-chip-tag">${severityTagText[sharpeSeverity]}</span>
+          </div>
+          <div class="cq-delta-chip ${winSeverity}">
+            <span class="cq-delta-chip-label">승률 Δ</span>
+            <strong class="cq-delta-chip-val">${winDiff >= 0 ? '+' : ''}${winDiff.toFixed(1)}%p</strong>
+            <span class="cq-delta-chip-tag">${severityTagText[winSeverity]}</span>
+          </div>
+        `;
+      }
+
+      if (dom.overfitTableBody) {
+        dom.overfitTableBody.innerHTML = `
           <tr>
-            <td style="font-weight: 600;">${r.label}</td>
-            <td style="color: #94a3b8;">${period}</td>
-            <td class="${cagr >= 0 ? 'text-positive' : 'text-negative'}">${cagr >= 0 ? '+' : ''}${cagr.toFixed(2)}%</td>
-            <td class="text-negative">-${mdd.toFixed(2)}%</td>
-            <td>${sharpe.toFixed(2)}</td>
-            <td>${winRate.toFixed(1)}%</td>
+            <td style="font-weight: 600;">
+              <span class="cq-seg-tag seg-is">IS 70%</span>In-Sample (학습 구간)
+            </td>
+            <td class="${isCagr >= 0 ? 'text-positive' : 'text-negative'}">${fmtSignedPct(isCagr)}</td>
+            <td class="text-negative">${fmtMdd(isMdd)}</td>
+            <td>${fmtNum2(isSharpe)}</td>
+            <td>${fmtWin(isWin)}</td>
+            <td>${fmtTrades(isTrades)}</td>
+          </tr>
+          <tr>
+            <td style="font-weight: 600;">
+              <span class="cq-seg-tag seg-oos">OOS 30%</span>Out-of-Sample (검증 구간)
+            </td>
+            <td class="${oosCagr >= 0 ? 'text-positive' : 'text-negative'}">${fmtSignedPct(oosCagr)}</td>
+            <td class="text-negative">${fmtMdd(oosMdd)}</td>
+            <td>${fmtNum2(oosSharpe)}</td>
+            <td>${fmtWin(oosWin)}</td>
+            <td>${fmtTrades(oosTrades)}</td>
+          </tr>
+          <tr class="cq-delta-row">
+            <td>OOS − IS 변화 (Δ)</td>
+            <td class="${cagrDiff >= 0 ? 'text-positive' : 'text-negative'} ${cagrSeverity}">${cagrDiff >= 0 ? '+' : ''}${cagrDiff.toFixed(2)}%p</td>
+            <td class="${mddDiff <= 0 ? 'text-positive' : 'text-negative'} ${mddSeverity}">${mddDiff >= 0 ? '+' : ''}${mddDiff.toFixed(2)}%p</td>
+            <td class="${sharpeDiff >= 0 ? 'text-positive' : 'text-negative'} ${sharpeSeverity}">${sharpeDiff >= 0 ? '+' : ''}${sharpeDiff.toFixed(2)}</td>
+            <td class="${winDiff >= 0 ? 'text-positive' : 'text-negative'} ${winSeverity}">${winDiff >= 0 ? '+' : ''}${winDiff.toFixed(1)}%p</td>
+            <td class="${totalTrades !== null && totalTrades < 15 ? 'cq-trades-low' : ''}">${totalTrades !== null ? `합계 ${totalTrades.toLocaleString()}회` : '-'}</td>
           </tr>
         `;
-      }).join('');
+      }
+    }
+
+    // 4) 경고 리스트 (warnings)
+    const warnings = Array.isArray(validation.warnings)
+      ? validation.warnings.filter(w => w !== null && w !== undefined && String(w).trim() !== '')
+      : [];
+
+    if (dom.overfitWarnCount) {
+      dom.overfitWarnCount.textContent = warnings.length > 0 ? `${warnings.length}건 감지` : '경고 없음';
+      dom.overfitWarnCount.className = `cq-overfit-warn-count ${warnings.length > 0 ? 'has-warnings' : 'no-warnings'}`;
+    }
+
+    if (dom.overfitWarnings) {
+      if (warnings.length === 0) {
+        dom.overfitWarnings.innerHTML = `
+          <div class="cq-warning-empty">
+            <i class="fa-solid fa-circle-check"></i>
+            <span>주요 과최적화 경고 없음 — IS/OOS 성과 안정성과 표본·파라미터 기준을 양호하게 통과했습니다.</span>
+          </div>
+        `;
+      } else {
+        const isHighRisk = level === 'HIGH';
+        dom.overfitWarnings.innerHTML = warnings.map(msg => `
+          <div class="cq-warning-item ${isHighRisk ? 'severe' : ''}">
+            <i class="fa-solid ${isHighRisk ? 'fa-circle-exclamation' : 'fa-triangle-exclamation'}"></i>
+            <span>${escapeHtml(msg)}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    // 5) 파라미터 안정성 (param_stability) 미니 가로 바 차트 + 수치 테이블
+    const stability = Array.isArray(validation.param_stability) ? validation.param_stability : [];
+    if (dom.overfitStabilitySection) {
+      if (stability.length === 0) {
+        dom.overfitStabilitySection.style.display = 'none';
+      } else {
+        dom.overfitStabilitySection.style.display = 'flex';
+
+        const isBaselineItem = (item, idx) => {
+          const lbl = String(item?.label || '').toLowerCase();
+          if (lbl.includes('기준') || lbl.includes('base') || lbl.includes('0%') || lbl.includes('기본')) return true;
+          return stability.length === 3 && idx === 1;
+        };
+
+        const cagrVals = stability.map(item => Number(item?.cagr || 0));
+        const maxAbsCagr = Math.max(1, ...cagrVals.map(v => Math.abs(v)));
+        const baseIdx = stability.findIndex((item, idx) => isBaselineItem(item, idx));
+        const baseCagr = baseIdx >= 0 ? Number(stability[baseIdx]?.cagr || 0) : cagrVals[0];
+        const hasCliff = stability.some((item, idx) => {
+          const c = Number(item?.cagr || 0);
+          if (baseCagr > 0 && c < 0) return true;
+          if (idx !== baseIdx && baseCagr > 2 && c < baseCagr * 0.35) return true;
+          return false;
+        });
+
+        if (dom.overfitStabilityStatus) {
+          dom.overfitStabilityStatus.textContent = hasCliff ? '파라미터 절벽 (Cliff) 주의' : '안정적 평탄 구간 (Plateau)';
+          dom.overfitStabilityStatus.className = `cq-stability-status-badge ${hasCliff ? 'cliff' : 'plateau'}`;
+        }
+
+        if (dom.overfitStabilityBars) {
+          dom.overfitStabilityBars.innerHTML = stability.map((item, idx) => {
+            const rawLabel = String(item?.label || `변형 ${idx + 1}`);
+            const label = escapeHtml(rawLabel);
+            const cagr = Number(item?.cagr || 0);
+            const sharpe = Number(item?.sharpe || 0);
+            const isBase = isBaselineItem(item, idx);
+            const showBaseTag = isBase && !rawLabel.includes('기준');
+            const widthPct = Math.min(100, (Math.abs(cagr) / maxAbsCagr) * 100);
+            const isPos = cagr >= 0;
+            const cagrText = `${cagr >= 0 ? '+' : ''}${cagr.toFixed(2)}%`;
+
+            return `
+              <div class="cq-stab-row ${isBase ? 'is-baseline' : ''}">
+                <div class="cq-stab-label" title="${label}">
+                  <span>${label}</span>
+                  ${showBaseTag ? '<span class="cq-stab-base-pill">기준</span>' : ''}
+                </div>
+                <div class="cq-stab-bar-track" aria-label="${label} CAGR ${cagrText}">
+                  <div class="cq-stab-half cq-stab-half-neg">
+                    ${!isPos ? `<div class="cq-stab-bar neg" style="width: ${widthPct.toFixed(1)}%;"></div>` : ''}
+                  </div>
+                  <div class="cq-stab-zero-axis"></div>
+                  <div class="cq-stab-half cq-stab-half-pos">
+                    ${isPos ? `<div class="cq-stab-bar pos ${isBase ? 'baseline' : ''}" style="width: ${widthPct.toFixed(1)}%;"></div>` : ''}
+                  </div>
+                </div>
+                <div class="cq-stab-values">
+                  <span class="cq-stab-cagr ${isPos ? 'text-positive' : 'text-negative'}">${cagrText}</span>
+                  <span class="cq-stab-sharpe">SR ${sharpe.toFixed(2)}</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        if (dom.overfitStabilityTableBody) {
+          dom.overfitStabilityTableBody.innerHTML = stability.map((item, idx) => {
+            const label = escapeHtml(item?.label || `변형 ${idx + 1}`);
+            const cagr = Number(item?.cagr || 0);
+            const sharpe = Number(item?.sharpe || 0);
+            const isBase = isBaselineItem(item, idx);
+            const flippedNeg = !isBase && ((baseCagr > 0 && cagr < 0) || cagr < 0);
+            const sharpDrop = !isBase && !flippedNeg && baseCagr > 2 && cagr < baseCagr * 0.35;
+            const pillHtml = isBase
+              ? '<span class="cq-stab-pill base">기준 파라미터</span>'
+              : (flippedNeg
+                ? '<span class="cq-stab-pill warn">수익 음전환</span>'
+                : (sharpDrop
+                  ? '<span class="cq-stab-pill warn">급감 주의</span>'
+                  : '<span class="cq-stab-pill ok">안정 유지</span>'));
+
+            return `
+              <tr>
+                <td style="font-weight: ${isBase ? '700' : '500'};">${label}</td>
+                <td class="${cagr >= 0 ? 'text-positive' : 'text-negative'}">${cagr >= 0 ? '+' : ''}${cagr.toFixed(2)}%</td>
+                <td>${sharpe.toFixed(2)}</td>
+                <td>${pillHtml}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
     }
 
     dom.overfitCard.style.display = 'flex';
@@ -1312,6 +2121,24 @@
       dom.kpiMAR.textContent = Number(mar).toFixed(2);
     }
 
+    // 6) 적용 체결/비용 요약 & 4번째 과최적화 신호등 KPI 카드 갱신
+    if (dom.kpiExecSummary) {
+      const ec = res.execution_config || getExecutionCostOptions();
+      const totalBps = Number(ec.fee_bps ?? 10) + Number(ec.slippage_bps ?? 5);
+      const execLabel = ec.next_open_execution !== false ? 'Open[t+1]' : 'Close[t]';
+      dom.kpiExecSummary.textContent = `${totalBps} bps · ${execLabel}`;
+    }
+    if (res.validation) {
+      updateOverfitKpiCard(res.validation);
+    } else if (res.overfitting_analysis) {
+      const legacyLevel = String(res.overfitting_analysis.risk_level || 'MEDIUM').toUpperCase();
+      updateOverfitKpiCard({
+        risk_level: legacyLevel,
+        overfitting_score: legacyLevel === 'LOW' ? 18 : (legacyLevel === 'HIGH' ? 72 : 42),
+        warnings: res.overfitting_analysis.risk_comment ? [res.overfitting_analysis.risk_comment] : []
+      });
+    }
+
     if (typeof window.updateKpiGradeBadge === 'function') {
       window.updateKpiGradeBadge(dom.kpiCAGR, 'cagr', metrics.cagr || 0);
       window.updateKpiGradeBadge(dom.kpiMDD, 'mdd', metrics.mdd || 0);
@@ -1323,8 +2150,34 @@
     }
   }
 
+  function isLightThemeMode() {
+    const docEl = document.documentElement;
+    const body = document.body;
+    return !!(
+      (body && (body.classList.contains('light-mode') || body.getAttribute('data-theme') === 'light')) ||
+      (docEl && (docEl.classList.contains('light-mode') || docEl.getAttribute('data-theme') === 'light'))
+    );
+  }
+
+  function formatTooltipDatasetLabel(rawLabel, datasetIndex, isNarrow) {
+    if (isNarrow) {
+      return datasetIndex === 0 ? '전략' : '벤치마크';
+    }
+    let clean = String(rawLabel || '').replace(/\s*\(벤치마크\)\s*$/, '').trim();
+    if (clean.length > 28) {
+      const noParen = clean.replace(/\s*\([^)]*\)\s*$/, '').trim();
+      if (noParen.length >= 6 && noParen.length <= 28) {
+        clean = noParen;
+      } else {
+        const cut = clean.slice(0, 26).replace(/[\s(\-·]+[^\s(\-·]*$/, '').trim();
+        clean = (cut || clean.slice(0, 25).trim()) + '…';
+      }
+    }
+    return clean;
+  }
+
   function renderBacktestChart(res) {
-    if (!dom.chartCanvas || typeof Chart === 'undefined') return;
+    if (!res || typeof res !== 'object') return;
 
     // 차트 데이터 추출
     let dates = [];
@@ -1342,10 +2195,44 @@
       portfolioValues = res.cumulative_returns.map(pt => pt.portfolio);
       benchmarkValues = res.cumulative_returns.map(pt => pt.benchmark);
       isPercentMode = true;
-    } else {
+    }
+
+    const rawBmLabel = res.benchmark_label || res.parameters?.benchmark_label || (state.country === 'KR' ? '한국 KOSPI (^KS11)' : '미국 S&P 500 (SPY 100%)');
+
+    // 우측 차트 제목 동적 업데이트 (Chart.js 미로드/오프라인 환경에서도 선반영)
+    const chartTitleEl = dom.chartTitleText || document.getElementById('cqChartTitleText') || document.querySelector('.cq-chart-card .cq-chart-title span:last-child');
+    if (chartTitleEl) {
+      chartTitleEl.textContent = `포트폴리오 누적 자산 성장 추이 vs 벤치마크 (${rawBmLabel})`;
+    }
+
+    // IS / OOS 분할 지점 탐색 (validation.is_oos_split_date 우선, overfitting_analysis.split_date 폴백)
+    const splitDate = res.validation?.is_oos_split_date || res.overfitting_analysis?.split_date || null;
+    let splitIdx = -1;
+    if (splitDate && dates.length >= 2) {
+      splitIdx = dates.indexOf(splitDate);
+      if (splitIdx < 0) {
+        splitIdx = dates.findIndex(d => String(d) >= String(splitDate));
+      }
+      if (splitIdx <= 0 || splitIdx >= dates.length) {
+        splitIdx = -1;
+      }
+    }
+
+    if (dom.chartSplitBadge) {
+      if (splitDate && (splitIdx > 0 || dates.length === 0)) {
+        dom.chartSplitBadge.innerHTML = `<i class="fa-solid fa-scissors"></i> IS | OOS 분할: ${escapeHtml(splitDate)}`;
+        dom.chartSplitBadge.style.display = 'inline-flex';
+      } else {
+        dom.chartSplitBadge.style.display = 'none';
+      }
+    }
+
+    if (dates.length === 0) {
       console.warn('[Custom Quant] 백테스트 차트 시계열 데이터가 없습니다.');
       return;
     }
+
+    if (!dom.chartCanvas || typeof Chart === 'undefined') return;
 
     // 기존 인스턴스 파괴
     if (state.chartInstance) {
@@ -1354,56 +2241,189 @@
     }
 
     const ctx = dom.chartCanvas.getContext('2d');
+    const lightMode = isLightThemeMode();
 
     // 그라데이션 채우기 생성
     const gradient = ctx.createLinearGradient(0, 0, 0, 320);
-    gradient.addColorStop(0, 'rgba(99, 102, 241, 0.35)');
-    gradient.addColorStop(1, 'rgba(99, 102, 241, 0.0)');
-
-    const rawBmLabel = res.benchmark_label || res.parameters?.benchmark_label || (state.country === 'KR' ? '한국 KOSPI (^KS11)' : '미국 S&P 500 (SPY 100%)');
-
-    // 우측 차트 제목 동적 업데이트
-    const chartTitleEl = dom.chartTitleText || document.getElementById('cqChartTitleText') || document.querySelector('.cq-chart-card .cq-chart-title span:last-child');
-    if (chartTitleEl) {
-      chartTitleEl.textContent = `포트폴리오 누적 자산 성장 추이 vs 벤치마크 (${rawBmLabel})`;
-    }
+    gradient.addColorStop(0, lightMode ? 'rgba(79, 70, 229, 0.24)' : 'rgba(99, 102, 241, 0.35)');
+    gradient.addColorStop(1, lightMode ? 'rgba(79, 70, 229, 0.0)' : 'rgba(99, 102, 241, 0.0)');
 
     const benchmarkLegend = rawBmLabel.includes('벤치마크') ? rawBmLabel : `${rawBmLabel} (벤치마크)`;
 
+    function drawPillRect(c, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      c.beginPath();
+      c.moveTo(x + radius, y);
+      c.lineTo(x + w - radius, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + radius);
+      c.lineTo(x + w, y + h - radius);
+      c.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      c.lineTo(x + radius, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - radius);
+      c.lineTo(x, y + radius);
+      c.quadraticCurveTo(x, y, x + radius, y);
+      c.closePath();
+    }
+
+    // 커스텀 Chart.js 인라인 플러그인: IS/OOS 수직 점선 + OOS 검증 구간 음영 & 배지 (다크/라이트 테마 대응)
+    const isOosSplitPlugin = {
+      id: 'cqIsOosSplitOverlay',
+      beforeDatasetsDraw(chart) {
+        if (splitIdx <= 0) return;
+        const { ctx: c, chartArea, scales } = chart;
+        if (!chartArea || !scales?.x) return;
+
+        const rawX = scales.x.getPixelForValue(splitIdx);
+        if (!Number.isFinite(rawX)) return;
+        const splitX = Math.max(chartArea.left, Math.min(chartArea.right, rawX));
+        const oosWidth = chartArea.right - splitX;
+        if (oosWidth <= 1) return;
+
+        const isLight = isLightThemeMode();
+        c.save();
+        const oosGrad = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+        oosGrad.addColorStop(0, isLight ? 'rgba(217, 119, 6, 0.12)' : 'rgba(245, 158, 11, 0.13)');
+        oosGrad.addColorStop(1, isLight ? 'rgba(217, 119, 6, 0.03)' : 'rgba(245, 158, 11, 0.03)');
+        c.fillStyle = oosGrad;
+        c.fillRect(splitX, chartArea.top, oosWidth, chartArea.bottom - chartArea.top);
+        c.restore();
+      },
+      afterDatasetsDraw(chart) {
+        if (splitIdx <= 0) return;
+        const { ctx: c, chartArea, scales } = chart;
+        if (!chartArea || !scales?.x) return;
+
+        const rawX = scales.x.getPixelForValue(splitIdx);
+        if (!Number.isFinite(rawX)) return;
+        const splitX = Math.max(chartArea.left, Math.min(chartArea.right, rawX));
+        const oosWidth = chartArea.right - splitX;
+        const isLight = isLightThemeMode();
+
+        c.save();
+
+        // 1) 수직 점선 분할선
+        c.beginPath();
+        c.setLineDash([6, 4]);
+        c.lineWidth = 1.6;
+        c.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.85)' : 'rgba(251, 191, 36, 0.9)';
+        c.moveTo(splitX, chartArea.top);
+        c.lineTo(splitX, chartArea.bottom);
+        c.stroke();
+        c.setLineDash([]);
+
+        // 2) 분할선 라벨 ("IS | OOS 검증 시작")
+        const splitText = 'IS | OOS 검증 시작';
+        c.font = '600 11px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+        const padX = 8;
+        const pillH = 22;
+        const splitTextW = c.measureText(splitText).width;
+        const splitPillW = splitTextW + padX * 2;
+        const splitPillY = chartArea.top + 8;
+
+        // 가능하면 분할선 좌측에 배치하여 우측 OOS 배지와 겹치지 않도록 처리
+        let splitPillX = splitX - splitPillW - 6;
+        if (splitPillX < chartArea.left + 4) {
+          splitPillX = Math.min(chartArea.right - splitPillW - 4, splitX + 6);
+        }
+        splitPillX = Math.max(chartArea.left + 4, splitPillX);
+
+        drawPillRect(c, splitPillX, splitPillY, splitPillW, pillH, 6);
+        c.fillStyle = isLight ? 'rgba(255, 251, 235, 0.96)' : 'rgba(15, 23, 42, 0.92)';
+        c.fill();
+        c.lineWidth = 1;
+        c.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.65)' : 'rgba(251, 191, 36, 0.72)';
+        c.stroke();
+
+        c.fillStyle = isLight ? '#78350f' : '#fde68a';
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        c.fillText(splitText, splitPillX + padX, splitPillY + pillH / 2 + 0.5);
+
+        // 3) Out-of-Sample 구간 배지 ("Out-of-Sample (검증 구간)")
+        const fullOosLabel = 'Out-of-Sample (검증 구간)';
+        const shortOosLabel = 'OOS (검증)';
+        const fullOosW = c.measureText(fullOosLabel).width + padX * 2;
+        const shortOosW = c.measureText(shortOosLabel).width + padX * 2;
+
+        let oosLabel = fullOosLabel;
+        let oosPillW = fullOosW;
+        if (oosWidth < fullOosW + 12) {
+          oosLabel = shortOosLabel;
+          oosPillW = shortOosW;
+        }
+
+        if (oosWidth >= oosPillW + 6) {
+          let oosPillX = splitX + (oosWidth - oosPillW) / 2;
+          oosPillX = Math.max(splitX + 4, Math.min(chartArea.right - oosPillW - 4, oosPillX));
+          let oosPillY = chartArea.top + 8;
+
+          // 분할선 배지와 가로가 겹칠 경우 한 줄 아래로 안전 오프셋
+          if (oosPillX < splitPillX + splitPillW + 6 && splitPillX < oosPillX + oosPillW + 6) {
+            oosPillY = splitPillY + pillH + 6;
+          }
+
+          drawPillRect(c, oosPillX, oosPillY, oosPillW, pillH, 6);
+          c.fillStyle = isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.18)';
+          c.fill();
+          c.lineWidth = 1;
+          c.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.55)' : 'rgba(251, 191, 36, 0.45)';
+          c.stroke();
+
+          c.fillStyle = isLight ? '#92400e' : '#fef3c7';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(oosLabel, oosPillX + oosPillW / 2, oosPillY + pillH / 2 + 0.5);
+        }
+
+        c.restore();
+      }
+    };
+
+    const stratColor = lightMode ? '#4f46e5' : '#6366f1';
+    const bmColor = lightMode ? '#64748b' : '#94a3b8';
+    const legendColor = lightMode ? '#334155' : '#cbd5e1';
+    const tickColor = lightMode ? '#475569' : '#94a3b8';
+    const gridColorX = lightMode ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.05)';
+    const gridColorY = lightMode ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.06)';
+
     state.chartInstance = new Chart(ctx, {
       type: 'line',
+      plugins: [isOosSplitPlugin],
       data: {
         labels: dates,
         datasets: [
           {
             label: '마법공식 전략',
             data: portfolioValues,
-            borderColor: '#6366f1',
+            borderColor: stratColor,
             backgroundColor: gradient,
             borderWidth: 2.2,
             fill: true,
             tension: 0.15,
             pointRadius: 0,
             pointHoverRadius: 5,
-            pointHoverBackgroundColor: '#6366f1'
+            pointHoverBackgroundColor: stratColor
           },
           {
             label: benchmarkLegend,
             data: benchmarkValues,
-            borderColor: '#94a3b8',
+            borderColor: bmColor,
             borderWidth: 1.5,
             borderDash: [5, 5],
             fill: false,
             tension: 0.15,
             pointRadius: 0,
             pointHoverRadius: 4,
-            pointHoverBackgroundColor: '#94a3b8'
+            pointHoverBackgroundColor: bmColor
           }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        layout: {
+          padding: { top: 6, right: 8, bottom: 4, left: 4 }
+        },
         interaction: {
           mode: 'index',
           intersect: false
@@ -1413,22 +2433,39 @@
             display: true,
             position: 'top',
             labels: {
-              color: '#cbd5e1',
+              color: legendColor,
               font: { family: 'inherit', size: 12, weight: '600' },
-              boxWidth: 16,
-              padding: 15
+              boxWidth: 14,
+              padding: 12
             }
           },
           tooltip: {
-            backgroundColor: '#0f172a',
-            titleColor: '#f8fafc',
-            bodyColor: '#cbd5e1',
-            borderColor: '#334155',
+            enabled: true,
+            position: 'nearest',
+            backgroundColor: lightMode ? 'rgba(255, 255, 255, 0.98)' : 'rgba(15, 23, 42, 0.96)',
+            titleColor: lightMode ? '#0f172a' : '#f8fafc',
+            bodyColor: lightMode ? '#1e293b' : '#e2e8f0',
+            borderColor: lightMode ? 'rgba(79, 70, 229, 0.35)' : 'rgba(99, 102, 241, 0.45)',
             borderWidth: 1,
-            padding: 10,
+            cornerRadius: 8,
+            padding: { top: 9, right: 11, bottom: 9, left: 11 },
+            boxPadding: 5,
+            titleMarginBottom: 6,
+            bodySpacing: 4,
+            caretPadding: 8,
+            usePointStyle: true,
+            titleFont: { size: 12, weight: '700' },
+            bodyFont: { size: 11.5, family: "'JetBrains Mono', monospace" },
             callbacks: {
+              afterTitle: function (items) {
+                if (splitIdx <= 0 || !items || !items.length) return '';
+                const idx = items[0].dataIndex;
+                return idx >= splitIdx ? '[Out-of-Sample 검증 구간]' : '[In-Sample 학습 구간]';
+              },
               label: function (context) {
-                const label = context.dataset.label || '';
+                const rawLabel = context.dataset.label || '';
+                const isNarrow = context.chart && context.chart.width < 460;
+                const label = formatTooltipDatasetLabel(rawLabel, context.datasetIndex, isNarrow);
                 const val = context.parsed.y;
                 if (isPercentMode) {
                   return `${label}: ${(val >= 0 ? '+' : '')}${val.toFixed(1)}%`;
@@ -1445,22 +2482,22 @@
         scales: {
           x: {
             grid: {
-              color: 'rgba(255, 255, 255, 0.05)',
+              color: gridColorX,
               drawBorder: false
             },
             ticks: {
-              color: '#94a3b8',
+              color: tickColor,
               maxTicksLimit: 8,
               font: { size: 11 }
             }
           },
           y: {
             grid: {
-              color: 'rgba(255, 255, 255, 0.06)',
+              color: gridColorY,
               drawBorder: false
             },
             ticks: {
-              color: '#94a3b8',
+              color: tickColor,
               font: { size: 11 },
               callback: function (val) {
                 if (isPercentMode) return val + '%';
@@ -1582,7 +2619,12 @@
         initial_capital: dom.initCapital ? parseFloat(dom.initCapital.value) || 10000000 : 10000000,
         rebalance_period: dom.rebalance ? dom.rebalance.value : 'Q',
         top_n: dom.topN ? parseInt(dom.topN.value, 10) || 20 : 20,
-        cost_rate: dom.costRate ? parseFloat(dom.costRate.value) || 0.2 : 0.2
+        fee_bps: getExecutionCostOptions().fee_bps,
+        slippage_bps: getExecutionCostOptions().slippage_bps,
+        next_open_execution: getExecutionCostOptions().next_open_execution,
+        lookback_days: getAdvancedValidationOptions().lookback_days,
+        stop_loss_pct: getAdvancedValidationOptions().stop_loss_pct,
+        cost_rate: (getExecutionCostOptions().fee_bps + getExecutionCostOptions().slippage_bps) / 100.0
       }
     };
   }
@@ -1651,7 +2693,7 @@
 
       let firstSelectedCat = null;
       strategy.factors.forEach(f => {
-        const rawKey = (typeof f === 'string' ? f : (f && f.metric) || '').toUpperCase();
+        const rawKey = (typeof f === 'string' ? f : (f && (f.metric || f.name)) || '').toUpperCase();
         const fKey = factorAlias[rawKey] || rawKey;
         const tag = dom.factorPool.querySelector(`.cq-factor-tag[data-factor="${fKey}"]`);
         if (!tag) return;
@@ -1730,7 +2772,22 @@
     if (dom.endDate && tr.end_date) dom.endDate.value = tr.end_date;
     if (dom.initCapital && tr.initial_capital) dom.initCapital.value = tr.initial_capital;
     if (dom.rebalance && tr.rebalance_period) dom.rebalance.value = tr.rebalance_period;
+    if (dom.feeBps && tr.fee_bps !== undefined) {
+      dom.feeBps.value = tr.fee_bps;
+    } else if (dom.feeBps && tr.cost_rate !== undefined && tr.slippage_bps === undefined) {
+      // 구 프리셋(cost_rate %만 존재) 복원 시 fee_bps로 환산
+      dom.feeBps.value = Math.max(0, Math.round(Number(tr.cost_rate) * 100));
+    }
+    if (dom.slippageBps && tr.slippage_bps !== undefined) dom.slippageBps.value = tr.slippage_bps;
+    if (dom.nextOpenExecution && tr.next_open_execution !== undefined) dom.nextOpenExecution.checked = !!tr.next_open_execution;
+    if (dom.lookbackDays && tr.lookback_days !== undefined && tr.lookback_days !== null) {
+      dom.lookbackDays.value = tr.lookback_days;
+    }
+    if (dom.stopLossPct && tr.stop_loss_pct !== undefined) {
+      dom.stopLossPct.value = (tr.stop_loss_pct === null || tr.stop_loss_pct === '') ? '' : tr.stop_loss_pct;
+    }
     if (dom.costRate && tr.cost_rate !== undefined) dom.costRate.value = tr.cost_rate;
+    syncExecutionCostUI();
   }
 
   function clientFallbackKeywordParser(query) {
@@ -2465,7 +3522,13 @@
           if (state.lastBacktestResult && state.lastBacktestResult.metrics) {
             const m = state.lastBacktestResult.metrics;
             lines.push(`[백테스트 성과] CAGR: ${m.cagr}%, MDD: -${Math.abs(m.mdd || 0)}%, Sharpe: ${m.sharpe}, 총수익률: ${m.total_return}%`);
-            if (state.lastBacktestResult.overfitting_analysis) {
+            if (state.lastBacktestResult.validation) {
+              const v = state.lastBacktestResult.validation;
+              lines.push(`[과최적화 진단] 위험등급: ${v.risk_level}, 과최적화점수: ${v.overfitting_score}/100, IS/OOS분할일: ${v.is_oos_split_date || '-'}`);
+              if (Array.isArray(v.warnings) && v.warnings.length > 0) {
+                lines.push(`[과최적화 경고] ${v.warnings.join(' / ')}`);
+              }
+            } else if (state.lastBacktestResult.overfitting_analysis) {
               const oa = state.lastBacktestResult.overfitting_analysis;
               lines.push(`[과최적화 검증] 등급: ${oa.risk_grade}, 성과유지율: ${oa.retention_rate}%`);
             }
@@ -2495,96 +3558,502 @@
 
 
   // ─────────────────────────────────────────────────────────────
-  // 11-B. 원클릭 추천 전략 프리셋 & 스크리닝 결과 CSV 다운로드
+  // 11-B. 실험실 전용 원클릭 프리셋 6종 (카테고리 필터 · 완전 초기화 · 커스텀 감지)
   // ─────────────────────────────────────────────────────────────
-  function setupQuickStrategyPresets() {
-    const container = document.getElementById('cqQuickPresetsCard');
-    if (!container) return;
+  const DEFAULT_LAB_PRESETS = [
+    {
+      id: 'seasonality_trend',
+      name: '계절성 + 200일 추세',
+      category: 'seasonality',
+      category_label: '계절성·추세',
+      icon: 'fa-calendar-days',
+      summary: '고정 강세 월(11~4월)과 200일 추세 상회 구간만 익일 시가 진입',
+      weak_market_badge: '여름 랠리 소외',
+      default_symbols: ['SPY'],
+      params: { strong_months: [11, 12, 1, 2, 3, 4], sma_window: 200, start_date: '2023-12-20', end_date: '2026-12-18', rebalance_period: 'M', lookback_days: 200, stop_loss_pct: null },
+      sensitivity_keys: ['sma_window'],
+      execution_note: '',
+      fixed_defaults: { next_open_execution: true, fee_bps: 10, slippage_bps: 5 },
+      ui_defaults: { country: 'US', market: 'S&P500', industry: 'ALL', benchmark: 'SPY', top_n: 1, weight_mode: 'EQUAL' }
+    },
+    {
+      id: 'fear_pullback',
+      name: '공포·이격도 역발상',
+      category: 'technical',
+      category_label: '기술적 지표',
+      icon: 'fa-wave-square',
+      summary: 'RSI(14) 30 미만·20일 이격도 94% 이하 과매도 구간 반등 포착(-7% 손절)',
+      weak_market_badge: '하락 추세 물림',
+      default_symbols: ['AAPL'],
+      params: { rsi_period: 14, rsi_entry: 30.0, rsi_exit: 55.0, sma_window: 20, disparity_max: 0.94, stop_loss_pct: 7.0, start_date: '2023-12-20', end_date: '2026-12-18', rebalance_period: 'M', lookback_days: 20 },
+      sensitivity_keys: ['rsi_entry', 'sma_window', 'stop_loss_pct'],
+      execution_note: '',
+      fixed_defaults: { next_open_execution: true, fee_bps: 10, slippage_bps: 5 },
+      ui_defaults: { country: 'US', market: 'S&P500', industry: 'ALL', benchmark: 'SPY', top_n: 1, weight_mode: 'EQUAL' }
+    },
+    {
+      id: 'monthly_5sma_shield',
+      name: '월봉 5이평 방어형',
+      category: 'seasonality',
+      category_label: '계절성·추세',
+      icon: 'fa-shield-halved',
+      summary: '월말 종가가 월봉 5이평 상회 시 보유, 이탈 시 익월 첫 거래일 시가 현금 대피',
+      weak_market_badge: '잦은 횡보 휩소',
+      default_symbols: ['SPY'],
+      params: { monthly_sma: 5, start_date: '2023-12-20', end_date: '2026-12-18', rebalance_period: 'M', lookback_days: 105, stop_loss_pct: null },
+      sensitivity_keys: ['monthly_sma'],
+      execution_note: '',
+      fixed_defaults: { next_open_execution: true, fee_bps: 10, slippage_bps: 5 },
+      ui_defaults: { country: 'US', market: 'S&P500', industry: 'ALL', benchmark: 'SPY', top_n: 1, weight_mode: 'EQUAL' }
+    },
+    {
+      id: 'lw_vol_breakout',
+      name: '변동성 돌파 + 추세',
+      category: 'technical',
+      category_label: '기술적 지표',
+      icon: 'fa-bolt',
+      summary: '전일 20일선 상회 시 당일 시가+전일변동폭×0.5 돌파 진입, 익일 시가 청산',
+      weak_market_badge: '갭하락 장세',
+      default_symbols: ['NVDA'],
+      params: { k_value: 0.5, trend_sma: 20, start_date: '2023-12-20', end_date: '2026-12-18', rebalance_period: 'M', lookback_days: 20, stop_loss_pct: null },
+      sensitivity_keys: ['k_value', 'trend_sma'],
+      execution_note: '일봉 근사 백테스트 특성상 장중 체결 순서 불확실성이 존재합니다.',
+      fixed_defaults: { next_open_execution: true, fee_bps: 10, slippage_bps: 5 },
+      ui_defaults: { country: 'US', market: 'S&P500', industry: 'ALL', benchmark: 'SPY', top_n: 1, weight_mode: 'EQUAL' }
+    },
+    {
+      id: 'trend_template',
+      name: '정배열 추세 돌파',
+      category: 'technical',
+      category_label: '기술적 지표',
+      icon: 'fa-arrow-trend-up',
+      summary: '50·150·200일 정배열·200일선 상승·52주 고점 -15% 이내·거래량 1.5배 돌파(-8% 손절)',
+      weak_market_badge: '급반전·박스권',
+      default_symbols: ['NVDA'],
+      params: { sma_short: 50, sma_mid: 150, sma_long: 200, sma_slope_days: 20, high_window: 252, max_drawdown_from_high_pct: 15.0, vol_sma: 20, vol_mult: 1.5, stop_loss_pct: 8.0, start_date: '2023-12-20', end_date: '2026-12-18', rebalance_period: 'M', lookback_days: 200 },
+      sensitivity_keys: ['sma_short', 'max_drawdown_from_high_pct', 'stop_loss_pct'],
+      execution_note: '',
+      fixed_defaults: { next_open_execution: true, fee_bps: 10, slippage_bps: 5 },
+      ui_defaults: { country: 'US', market: 'S&P500', industry: 'ALL', benchmark: 'SPY', top_n: 1, weight_mode: 'EQUAL' }
+    },
+    {
+      id: 'dual_momentum_etf',
+      name: '듀얼 모멘텀 자산배분',
+      category: 'allocation',
+      category_label: '자산배분',
+      icon: 'fa-compass',
+      summary: '월말 12개월 수익률 기준 공격자산(SPY·EFA) 1위 vs 안전자산(SHY) 익월 시가 전환',
+      weak_market_badge: 'V자 급반등 지연',
+      default_symbols: ['SPY', 'EFA', 'SHY'],
+      params: { momentum_days: 252, safe_symbol: 'SHY', start_date: '2023-12-20', end_date: '2026-12-18', rebalance_period: 'M', lookback_days: 252, stop_loss_pct: null },
+      sensitivity_keys: ['momentum_days'],
+      execution_note: '',
+      fixed_defaults: { next_open_execution: true, fee_bps: 10, slippage_bps: 5 },
+      ui_defaults: { country: 'US', market: 'S&P500', industry: 'ALL', benchmark: 'SPY', top_n: 3, weight_mode: 'EQUAL' }
+    }
+  ];
 
-    const presets = {
-      value_quality: {
-        name: '🛡️ 저평가 우량주 (기본)',
+  const LEGACY_PRESET_ALIAS = {
+    golden_cross: 'seasonality_trend',
+    rsi_oversold: 'fear_pullback',
+    volatility_breakout: 'lw_vol_breakout',
+    dual_momentum: 'dual_momentum_etf'
+  };
+
+  function getLabPresetsList() {
+    return (Array.isArray(state.labPresets) && state.labPresets.length > 0)
+      ? state.labPresets
+      : DEFAULT_LAB_PRESETS;
+  }
+
+  function getLabPresetById(rawId) {
+    const resolvedId = LEGACY_PRESET_ALIAS[rawId] || rawId;
+    return getLabPresetsList().find(p => p.id === resolvedId) || null;
+  }
+
+  function escapePresetHtml(val) {
+    return String(val === null || val === undefined ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  /**
+   * 프리셋 전환 시 이전 프리셋의 숨겨진 조건(손절선 -7%/-8%, 커스텀 필터, 팩터 등)이
+   * 절대 잔존하지 않도록 Step 1~3 전체 폼 상태를 깨끗하게 초기화
+   */
+  function resetFormToCleanDefaults() {
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    // Step 1: 유니버스 & 필터 초기화
+    state.country = 'KR';
+    state.market = 'ALL';
+    if (dom.countryGroup) {
+      dom.countryGroup.querySelectorAll('.cq-pill-btn').forEach(btn => {
+        btn.classList.toggle('active', normalizeCountryCode(btn.dataset.country) === 'KR');
+      });
+    }
+    if (dom.marketGroup) {
+      dom.marketGroup.querySelectorAll('.cq-pill-btn').forEach(btn => {
+        const forCountry = btn.dataset.forCountry;
+        const mVal = btn.dataset.market || 'ALL';
+        btn.style.display = (mVal === 'ALL' || forCountry === 'KR') ? '' : 'none';
+        btn.classList.toggle('active', mVal === 'ALL');
+      });
+    }
+    if (dom.industrySelect) dom.industrySelect.value = 'ALL';
+
+    if (dom.filterNoFinance) dom.filterNoFinance.checked = true;
+    if (dom.filterNoHolding) dom.filterNoHolding.checked = true;
+    if (dom.filterNoManaged) dom.filterNoManaged.checked = true;
+    if (dom.filterNoDeficitQuarter) dom.filterNoDeficitQuarter.checked = true;
+    if (dom.filterNoDeficitAnnual) dom.filterNoDeficitAnnual.checked = false;
+    if (dom.filterNoChinese) dom.filterNoChinese.checked = true;
+    if (dom.filterSmallCapOnly) dom.filterSmallCapOnly.checked = false;
+    if (dom.filterProfit4Q) dom.filterProfit4Q.checked = false;
+    if (dom.filterMaxDebtRatio) dom.filterMaxDebtRatio.value = '';
+    if (dom.filterMinTradingValue) dom.filterMinTradingValue.value = '';
+
+    if (dom.filterList) {
+      dom.filterList.innerHTML = '';
+    }
+
+    // Step 2: 팩터 & 비중 초기화
+    if (dom.factorPool) {
+      dom.factorPool.querySelectorAll('.cq-factor-chip input[type="checkbox"]').forEach(chk => {
+        chk.checked = false;
+      });
+    }
+    state.weightMethod = 'EQUAL';
+    if (dom.weightGroup) {
+      dom.weightGroup.querySelectorAll('.cq-pill-btn').forEach(btn => {
+        btn.classList.toggle('active', (btn.dataset.weight || 'EQUAL') === 'EQUAL');
+      });
+    }
+    updateDynamicWeightUI();
+
+    // Step 3: 트레이딩 & 고급 검증 설정 완전 초기화 (손절선 포함!)
+    if (dom.topN) dom.topN.value = '10';
+    if (dom.benchmarkSelect) dom.benchmarkSelect.value = 'AUTO';
+    if (dom.startDate) dom.startDate.value = '2020-01-01';
+    if (dom.endDate) dom.endDate.value = todayStr;
+    if (dom.rebalance) dom.rebalance.value = 'M';
+    if (dom.feeBps) dom.feeBps.value = '10';
+    if (dom.slippageBps) dom.slippageBps.value = '5';
+    if (dom.nextOpenExecution) dom.nextOpenExecution.checked = true;
+    if (dom.lookbackDays) dom.lookbackDays.value = '60';
+    if (dom.stopLossPct) dom.stopLossPct.value = '';
+    syncExecutionCostUI();
+  }
+
+  function capturePresetFormSnapshot() {
+    return JSON.stringify({
+      country: state.country,
+      market: state.market,
+      industry: dom.industrySelect ? dom.industrySelect.value : 'ALL',
+      general_filters: collectGeneralFilters(),
+      custom_filters: collectCustomFilters(),
+      factors: collectSelectedFactors(),
+      weight_mode: state.weightMethod,
+      benchmark: dom.benchmarkSelect ? dom.benchmarkSelect.value : 'AUTO',
+      start_date: dom.startDate ? dom.startDate.value : '',
+      end_date: dom.endDate ? dom.endDate.value : '',
+      rebalance_period: dom.rebalance ? dom.rebalance.value : 'M',
+      top_n: dom.topN ? String(dom.topN.value) : '',
+      fee_bps: dom.feeBps ? String(dom.feeBps.value) : '10',
+      slippage_bps: dom.slippageBps ? String(dom.slippageBps.value) : '5',
+      next_open_execution: dom.nextOpenExecution ? !!dom.nextOpenExecution.checked : true,
+      lookback_days: dom.lookbackDays ? String(dom.lookbackDays.value) : '60',
+      stop_loss_pct: dom.stopLossPct ? String(dom.stopLossPct.value).trim() : ''
+    });
+  }
+
+  function syncPresetCustomBar() {
+    const bar = dom.presetCustomBar || document.getElementById('cqPresetCustomBar');
+    const activeLbl = dom.presetActiveLabel || document.getElementById('cqPresetActiveLabel');
+    const badge = dom.presetCustomBadge || document.getElementById('cqPresetCustomBadge');
+    const resetBtn = dom.presetResetBtn || document.getElementById('cqPresetResetBtn');
+    if (!bar) return;
+
+    if (!state.activePresetId) {
+      bar.style.display = 'none';
+      if (badge) badge.style.display = 'none';
+      if (resetBtn) resetBtn.style.display = 'none';
+      return;
+    }
+
+    const preset = getLabPresetById(state.activePresetId);
+    bar.style.display = 'flex';
+    if (activeLbl) {
+      activeLbl.textContent = preset ? `적용 중: ${preset.name}` : `적용 중: ${state.activePresetId}`;
+    }
+    if (badge) badge.style.display = state.presetModified ? 'inline-flex' : 'none';
+    if (resetBtn) resetBtn.style.display = state.presetModified ? 'inline-flex' : 'none';
+  }
+
+  function checkPresetModification() {
+    if (state.isApplyingPreset || !state.activePresetId || !state.activePresetSnapshot) return;
+    const currentSnap = capturePresetFormSnapshot();
+    const isChanged = currentSnap !== state.activePresetSnapshot;
+    if (isChanged !== state.presetModified) {
+      state.presetModified = isChanged;
+      syncPresetCustomBar();
+    }
+  }
+
+  function applyLabPresetToForm(presetId) {
+    const preset = getLabPresetById(presetId);
+    if (!preset) return null;
+
+    state.isApplyingPreset = true;
+    try {
+      // 1) 이전 프리셋 잔여 조건 완전 초기화
+      resetFormToCleanDefaults();
+
+      // 2) 새 프리셋 기본값 적용
+      const ui = preset.ui_defaults || {};
+      const params = preset.params || {};
+      const fixed = preset.fixed_defaults || { next_open_execution: true, fee_bps: 10, slippage_bps: 5 };
+
+      applyStrategyToUI({
+        country: ui.country || 'US',
+        market: ui.market || 'S&P500',
+        industry: ui.industry || 'ALL',
         general_filters: {
-          exclude_financials: true,
-          exclude_holding: true,
+          exclude_financials: false,
+          exclude_holding: false,
           exclude_administrative: true,
-          exclude_loss: true,
-          exclude_china: true
+          exclude_loss: false,
+          exclude_loss_annual: false,
+          exclude_china: false,
+          small_cap_bottom_20: false
         },
-        custom_filters: [
-          { metric: 'F_SCORE', operator: '>=', value: 7 }
-        ],
-        factors: [
-          { name: 'PER', direction: 'ASC' },
-          { name: 'ROE', direction: 'DESC' },
-          { name: 'F_SCORE', direction: 'DESC' }
-        ]
-      },
-      earnings_momentum: {
-        name: '🚀 실적 모멘텀 돌파',
-        general_filters: {
-          exclude_financials: true,
-          exclude_holding: true,
-          exclude_administrative: true,
-          exclude_loss: true,
-          exclude_china: true
-        },
-        custom_filters: [
-          { metric: 'MOM_12M', operator: '>=', value: 10 }
-        ],
-        factors: [
-          { name: 'MOM_12M', direction: 'DESC' },
-          { name: 'OP_GROWTH', direction: 'DESC' },
-          { name: 'EV_EBIT', direction: 'ASC' }
-        ]
-      },
-      dividend_defense: {
-        name: '💰 고배당 가치 방어',
-        general_filters: {
-          exclude_financials: true,
-          exclude_holding: true,
-          exclude_administrative: true,
-          exclude_loss: true,
-          exclude_china: true
-        },
-        custom_filters: [
-          { metric: 'DIV_YIELD', operator: '>=', value: 3 },
-          { metric: 'DEBT_RATIO', operator: '<=', value: 150 }
-        ],
-        factors: [
-          { name: 'DIV_YIELD', direction: 'DESC' },
-          { name: 'PBR', direction: 'ASC' },
-          { name: 'DEBT_RATIO', direction: 'ASC' }
-        ]
-      }
+        custom_filters: [],
+        factors: [],
+        weight_mode: ui.weight_mode || 'EQUAL',
+        trading: {
+          benchmark: ui.benchmark || 'SPY',
+          start_date: params.start_date || '2023-12-20',
+          end_date: params.end_date || '2026-12-18',
+          rebalance_period: params.rebalance_period || 'M',
+          top_n: ui.top_n || (Array.isArray(preset.default_symbols) ? preset.default_symbols.length : 1),
+          fee_bps: fixed.fee_bps !== undefined ? fixed.fee_bps : 10,
+          slippage_bps: fixed.slippage_bps !== undefined ? fixed.slippage_bps : 5,
+          next_open_execution: fixed.next_open_execution !== undefined ? !!fixed.next_open_execution : true,
+          lookback_days: params.lookback_days !== undefined ? params.lookback_days : 60,
+          stop_loss_pct: (params.stop_loss_pct !== undefined && params.stop_loss_pct !== null) ? params.stop_loss_pct : null
+        }
+      });
+
+      state.activePresetId = preset.id;
+      state.activePresetKey = preset.id;
+      state.presetTickers = Array.isArray(preset.default_symbols) ? preset.default_symbols.slice() : null;
+      state.presetModified = false;
+      state.activePresetSnapshot = capturePresetFormSnapshot();
+    } finally {
+      state.isApplyingPreset = false;
+    }
+
+    syncPresetCardStates(preset.id, false);
+    syncPresetCustomBar();
+    renderExecutionNoteBanner(preset.execution_note || '');
+    return preset;
+  }
+
+  function syncPresetCardStates(activeId, isRunning) {
+    const grid = dom.presetCardsGrid || document.getElementById('cqPresetCardsGrid');
+    if (!grid) return;
+    grid.querySelectorAll('.cq-lab-preset-card').forEach(card => {
+      const isMatch = card.dataset.presetId === activeId;
+      card.classList.toggle('active', isMatch);
+      card.classList.toggle('is-running', isMatch && !!isRunning);
+    });
+  }
+
+  function renderLabPresetCards() {
+    const grid = dom.presetCardsGrid || document.getElementById('cqPresetCardsGrid');
+    if (!grid) return;
+
+    const allPresets = getLabPresetsList();
+    const cat = state.activePresetCategory || 'all';
+    const filtered = cat === 'all' ? allPresets : allPresets.filter(p => p.category === cat);
+
+    const catClassMap = {
+      seasonality: 'cat-seasonality',
+      technical: 'cat-technical',
+      allocation: 'cat-allocation'
+    };
+    const catLabelMap = {
+      seasonality: '계절성·추세',
+      technical: '기술적 지표',
+      allocation: '자산배분'
     };
 
-    const buttons = container.querySelectorAll('.cq-quick-preset-btn');
-    buttons.forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const key = btn.dataset.preset;
-        const cfg = presets[key];
-        if (!cfg) return;
-
-        buttons.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-
-        const strategyPayload = {
-          country: state.country || 'KR',
-          market: state.market || 'ALL',
-          industry: dom.industrySelect ? dom.industrySelect.value : 'ALL',
-          general_filters: cfg.general_filters,
-          custom_filters: cfg.custom_filters,
-          factors: cfg.factors
-        };
-
-        applyStrategyToUI(strategyPayload);
-        showStatusBanner(`${cfg.name} 프리셋 조건을 적용하여 스크리닝 및 백테스트를 실행합니다.`, 'info');
-
-        await runScreening();
-        await runBacktest();
+    // 카테고리 카운트 동기화
+    const tabsWrap = dom.presetCategoryTabs || document.getElementById('cqPresetCategoryTabs');
+    if (tabsWrap) {
+      tabsWrap.querySelectorAll('.cq-preset-cat-tab').forEach(tab => {
+        const tCat = tab.dataset.presetCat || 'all';
+        const cntEl = tab.querySelector('.cq-cat-cnt');
+        if (cntEl) {
+          cntEl.textContent = String(tCat === 'all' ? allPresets.length : allPresets.filter(p => p.category === tCat).length);
+        }
       });
-    });
+    }
+
+    grid.innerHTML = filtered.map(preset => {
+      const catCls = catClassMap[preset.category] || 'cat-technical';
+      const catLbl = preset.category_label || catLabelMap[preset.category] || preset.category;
+      const iconCls = preset.icon || 'fa-bolt';
+      const isActive = state.activePresetId === preset.id;
+      const symbolsText = Array.isArray(preset.default_symbols) ? preset.default_symbols.join(' · ') : '';
+      const hasNote = Boolean(preset.execution_note && String(preset.execution_note).trim());
+
+      return `
+        <article class="cq-lab-preset-card cq-preset-card ${catCls}${isActive ? ' active' : ''}" data-preset-id="${escapePresetHtml(preset.id)}" data-preset-cat="${escapePresetHtml(preset.category)}">
+          <div class="cq-preset-card-top">
+            <div class="cq-preset-cat-group">
+              <span class="cq-preset-icon ${catCls}" aria-hidden="true"><i class="fa-solid ${escapePresetHtml(iconCls)}"></i></span>
+              <span class="cq-preset-tag ${catCls}">${escapePresetHtml(catLbl)}</span>
+            </div>
+            <span class="cq-preset-weak-badge" title="이 전략이 상대적으로 불리할 수 있는 취약 장세">
+              <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> 취약: ${escapePresetHtml(preset.weak_market_badge)}
+            </span>
+          </div>
+
+          <div class="cq-preset-card-body">
+            <h4 class="cq-qp-title">${escapePresetHtml(preset.name)}</h4>
+            <p class="cq-qp-desc">${escapePresetHtml(preset.summary)}</p>
+          </div>
+
+          <div class="cq-preset-card-meta-row">
+            <span class="cq-preset-symbols"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> ${escapePresetHtml(symbolsText)}</span>
+            ${hasNote ? '<span class="cq-preset-note-pill" title="체결 가정 주의 사항 포함"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> 체결 주의</span>' : ''}
+          </div>
+
+          <div class="cq-preset-card-actions">
+            <button type="button" class="cq-preset-action-btn cq-preset-run-btn" data-preset-action="run" data-preset-id="${escapePresetHtml(preset.id)}">
+              <i class="fa-solid fa-play" aria-hidden="true"></i> 바로 실행
+            </button>
+            <button type="button" class="cq-preset-action-btn cq-preset-load-btn" data-preset-action="load" data-preset-id="${escapePresetHtml(preset.id)}">
+              <i class="fa-solid fa-sliders" aria-hidden="true"></i> 설정만 불러오기
+            </button>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  async function runQuickPreset(presetId) {
+    if (state.isBacktestRunning) return;
+    const preset = applyLabPresetToForm(presetId);
+    if (!preset) return;
+
+    syncPresetCardStates(preset.id, true);
+    try {
+      await runBacktest({
+        presetId: preset.id,
+        presetName: preset.name,
+        tickers: preset.default_symbols,
+        lookback_days: preset.params ? preset.params.lookback_days : 60,
+        stop_loss_pct: preset.params ? preset.params.stop_loss_pct : null
+      });
+    } finally {
+      syncPresetCardStates(preset.id, false);
+    }
+  }
+
+  function loadQuickPresetOnly(presetId) {
+    const preset = applyLabPresetToForm(presetId);
+    if (!preset) return;
+    showStatusBanner(
+      `[${preset.name}] 설정을 불러왔습니다 (기본 종목: ${(preset.default_symbols || []).join(', ')}). 필요 시 세부 값을 조정한 뒤 [전략 백테스트 실행]을 누르세요.`,
+      'success'
+    );
+  }
+
+  async function fetchLabPresetsFromServer() {
+    try {
+      const resp = await fetch('/api/custom_quant/presets');
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (data && data.status === 'success' && Array.isArray(data.presets) && data.presets.length > 0) {
+        state.labPresets = data.presets;
+        renderLabPresetCards();
+        syncPresetCustomBar();
+      }
+    } catch (_) {
+      // 오프라인/초기 로드 실패 시 DEFAULT_LAB_PRESETS 유지
+    }
+  }
+
+  function setupQuickStrategyPresets() {
+    state.labPresets = DEFAULT_LAB_PRESETS.slice();
+    renderLabPresetCards();
+    fetchLabPresetsFromServer();
+
+    const tabsWrap = dom.presetCategoryTabs || document.getElementById('cqPresetCategoryTabs');
+    if (tabsWrap) {
+      tabsWrap.addEventListener('click', (e) => {
+        const btn = e.target.closest('.cq-preset-cat-tab');
+        if (!btn) return;
+        const cat = btn.dataset.presetCat || 'all';
+        state.activePresetCategory = cat;
+        tabsWrap.querySelectorAll('.cq-preset-cat-tab').forEach(t => {
+          const on = (t.dataset.presetCat || 'all') === cat;
+          t.classList.toggle('active', on);
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        renderLabPresetCards();
+      });
+    }
+
+    const grid = dom.presetCardsGrid || document.getElementById('cqPresetCardsGrid');
+    if (grid) {
+      grid.addEventListener('click', (e) => {
+        const actionBtn = e.target.closest('[data-preset-action]');
+        if (!actionBtn) return;
+        const action = actionBtn.dataset.presetAction;
+        const pid = actionBtn.dataset.presetId;
+        if (!pid) return;
+        if (action === 'run') {
+          runQuickPreset(pid);
+        } else if (action === 'load') {
+          loadQuickPresetOnly(pid);
+        }
+      });
+    }
+
+    const resetBtn = dom.presetResetBtn || document.getElementById('cqPresetResetBtn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        if (!state.activePresetId) return;
+        const restored = applyLabPresetToForm(state.activePresetId);
+        if (restored) {
+          showStatusBanner(`[${restored.name}] 파라미터가 기본값으로 초기화되었습니다.`, 'success');
+        }
+      });
+    }
+
+    // Step 1~3 입력 변경 감지 -> 프리셋 수정됨(Custom) 배지 자동 표시
+    const stepsContainer = document.querySelector('#paneCustomQuant .cq-steps-container');
+    if (stepsContainer) {
+      stepsContainer.addEventListener('input', () => checkPresetModification());
+      stepsContainer.addEventListener('change', () => checkPresetModification());
+      stepsContainer.addEventListener('click', (e) => {
+        if (e.target.closest('.cq-pill-btn, .cq-btn-icon-del, #cqBtnAddFilter, .cq-factor-chip')) {
+          setTimeout(() => checkPresetModification(), 0);
+        }
+      });
+    }
+
+    if (dom.highRiskJumpBtn && dom.overfitCard) {
+      dom.highRiskJumpBtn.addEventListener('click', () => {
+        dom.overfitCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
   }
 
   function exportScreeningTableToCSV() {
@@ -2636,6 +4105,7 @@
     setupCustomFilters();
     setupFactorSelection();
     setupDynamicWeight();
+    setupExecutionCostControls();
     setupNlBuilder();
     setupPresetBar();
     setupTableEnhancements();
@@ -2671,13 +4141,43 @@
       dom.statusBannerClose.addEventListener('click', hideStatusBanner);
     }
 
+    // 다크/라이트 테마 전환 시 활성 Chart.js 인스턴스 색상 자동 동기화
+    if (typeof MutationObserver !== 'undefined') {
+      let lastLightState = isLightThemeMode();
+      const syncChartOnThemeToggle = () => {
+        const curLightState = isLightThemeMode();
+        if (curLightState !== lastLightState) {
+          lastLightState = curLightState;
+          if (state.lastBacktestResult) {
+            renderBacktestChart(state.lastBacktestResult);
+          }
+        }
+      };
+      const themeObserver = new MutationObserver(syncChartOnThemeToggle);
+      if (document.body) {
+        themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme'] });
+      }
+      if (document.documentElement) {
+        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
+      }
+    }
+
     // 전역 export (필요시 외부 호출 가능)
     window.customQuant = {
       runScreening,
       runBacktest,
+      runQuickPreset,
+      loadQuickPresetOnly,
+      applyLabPresetToForm,
+      resetFormToCleanDefaults,
+      renderExecutionNoteBanner,
       runNlToStrategy,
       applyStrategyToUI,
       collectFullStrategyState,
+      getExecutionCostOptions,
+      getAdvancedValidationOptions,
+      renderOverfittingAnalysis,
+      renderBacktestChart,
       state
     };
   }

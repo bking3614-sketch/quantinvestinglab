@@ -11,7 +11,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js';document.head.appendChild(s);"></script>
   <link rel="stylesheet" href="style.css?v=20261210_sim_fix">
-  <link rel="stylesheet" href="custom_quant.css?v=20261205_fold_dart_fix">
+  <link rel="stylesheet" href="custom_quant.css?v=20261223_lab_presets">
   <link rel="stylesheet" href="chart_game.css?v=20261206_mobile_fix">
   <link rel="stylesheet" href="ai_chat.css?v=20261205_i18n_fast">
   <link rel="stylesheet" href="quant_edu.css?v=20261213_elem_split">
@@ -30,7 +30,7 @@
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js?v=20261219_deploy_clean").catch(() => {});
+        navigator.serviceWorker.register("/sw.js?v=20261223_lab_presets").catch(() => {});
       });
     }
   </script>
@@ -2039,6 +2039,40 @@
          5. 사용자 퀀트 (Quantus 스타일) 탭 패널
          ======================================================== -->
     <div class="tab-pane" id="paneCustomQuant" style="display: none;">
+      <!-- 원클릭 퀀트 전략 프리셋 6종 (카테고리 필터 + 바로 실행 / 설정만 불러오기 + 커스텀 가드레일) -->
+      <section class="cq-quick-presets-card cq-preset-hero" id="cqQuickPresetsCard" aria-label="원클릭 퀀트 전략 프리셋 6종">
+        <div class="cq-quick-presets-header">
+          <div class="cq-quick-presets-title">
+            <span class="cq-qp-eyebrow"><i class="fa-solid fa-bolt"></i> ONE-CLICK STRATEGY PRESETS · 6종</span>
+            <h3>실험실 전용 원클릭 퀀트 전략 프리셋</h3>
+          </div>
+          <span class="cq-quick-presets-sub">익일 시가 체결 · 수수료 10bps · 슬리피지 5bps 기본 적용 · IS/OOS 과최적화 자동 검증</span>
+        </div>
+
+        <!-- 카테고리 필터 탭 & 커스텀 수정 가드레일 바 -->
+        <div class="cq-preset-toolbar">
+          <div class="cq-preset-cat-tabs" id="cqPresetCategoryTabs" role="tablist" aria-label="프리셋 카테고리 필터">
+            <button type="button" class="cq-preset-cat-tab active" role="tab" aria-selected="true" data-preset-cat="all">전체 <span class="cq-cat-cnt">6</span></button>
+            <button type="button" class="cq-preset-cat-tab" role="tab" aria-selected="false" data-preset-cat="seasonality">계절성·추세 <span class="cq-cat-cnt">2</span></button>
+            <button type="button" class="cq-preset-cat-tab" role="tab" aria-selected="false" data-preset-cat="technical">기술적 지표 <span class="cq-cat-cnt">3</span></button>
+            <button type="button" class="cq-preset-cat-tab" role="tab" aria-selected="false" data-preset-cat="allocation">자산배분 <span class="cq-cat-cnt">1</span></button>
+          </div>
+
+          <div class="cq-preset-custom-bar" id="cqPresetCustomBar" style="display: none;" role="status" aria-live="polite">
+            <span class="cq-preset-active-name" id="cqPresetActiveLabel"></span>
+            <span class="cq-preset-custom-badge" id="cqPresetCustomBadge" style="display: none;">
+              <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> 프리셋 수정됨 (Custom)
+            </span>
+            <button type="button" class="cq-preset-reset-btn" id="cqPresetResetBtn" style="display: none;">
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> 기본값 초기화
+            </button>
+          </div>
+        </div>
+
+        <!-- 6종 프리셋 카드 컨테이너 (JS가 /api/custom_quant/presets와 동기화 렌더링) -->
+        <div class="cq-quick-presets-grid cq-lab-presets-grid" id="cqPresetCardsGrid"></div>
+      </section>
+
       <!-- AI 자연어 전략 빌더 -->
       <section class="cq-nl-builder-card" id="cqNlBuilderCard">
         <div class="cq-nl-header">
@@ -2129,27 +2163,6 @@
       <div class="custom-quant-layout">
         <!-- 좌측: 3단계 설정 패널 -->
         <aside class="cq-steps-container">
-          <!-- 원클릭 추천 전략 프리셋 바 -->
-          <div class="cq-quick-presets-card" id="cqQuickPresetsCard">
-            <div class="cq-quick-presets-header">
-              <span><i class="fa-solid fa-bolt text-warning"></i> 원클릭 추천 전략 프리셋</span>
-              <span class="cq-quick-presets-sub">클릭 시 자동 세팅 &amp; 즉시 실행</span>
-            </div>
-            <div class="cq-quick-presets-grid">
-              <button type="button" class="cq-quick-preset-btn" data-preset="value_quality">
-                <span class="cq-qp-title">🛡️ 저평가 우량주 (기본)</span>
-                <span class="cq-qp-desc">저PER + 고ROE + F-Score 7점↑</span>
-              </button>
-              <button type="button" class="cq-quick-preset-btn" data-preset="earnings_momentum">
-                <span class="cq-qp-title">🚀 실적 모멘텀 돌파</span>
-                <span class="cq-qp-desc">12M 모멘텀 + 영업이익 성장 + 저EV/EBIT</span>
-              </button>
-              <button type="button" class="cq-quick-preset-btn" data-preset="dividend_defense">
-                <span class="cq-qp-title">💰 고배당 가치 방어</span>
-                <span class="cq-qp-desc">배당수익률 상위 + 저PBR + 부채비율 안정</span>
-              </button>
-            </div>
-          </div>
           <!-- 1단계: 유니버스 설정 -->
           <div class="cq-step-card" id="cqStepUniverse">
             <div class="cq-step-header">
@@ -2660,18 +2673,78 @@
               </div>
 
               <details class="cq-advanced-accordion" id="cqSlippageAccordion">
-                <summary class="cq-accordion-summary">
-                  <span><i class="fa-solid fa-sliders"></i> 세부 슬리피지 / 거래비용 설정</span>
-                  <span class="cq-accordion-hint">기본 0.2%</span>
+                <summary class="cq-accordion-summary" id="cqAdvancedVerifySummary" aria-expanded="false">
+                  <span class="cq-accordion-title">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>고급 검증 설정</span>
+                  </span>
+                  <span class="cq-accordion-summary-right">
+                    <span class="cq-accordion-hint" id="cqCostSummaryHint">수수료 10bps · 슬리피지 5bps · 익일 시가</span>
+                    <i class="fa-solid fa-chevron-down cq-accordion-chevron" aria-hidden="true"></i>
+                  </span>
                 </summary>
-                <div class="cq-accordion-body">
-                  <div class="cq-form-group" style="margin-bottom: 0;">
-                    <label class="cq-label" for="cqCostRate">
-                      <span>편도 거래비용 · 슬리피지 (%)</span>
-                      <span class="cq-label-hint">매수·매도 회전 시 차감</span>
-                    </label>
-                    <input type="number" class="cq-input" id="cqCostRate" value="0.2" step="0.05" min="0">
+                <div class="cq-accordion-body cq-exec-cost-body">
+                  <div class="cq-grid-2col">
+                    <div class="cq-form-group">
+                      <label class="cq-label" for="cqFeeBps">
+                        <span>수수료 (bps)</span>
+                        <span class="cq-label-hint" id="cqFeeBpsHint">0.10%</span>
+                      </label>
+                      <input type="number" class="cq-input" id="cqFeeBps" name="fee_bps" value="10" step="1" min="0" max="500">
+                    </div>
+                    <div class="cq-form-group">
+                      <label class="cq-label" for="cqSlippageBps">
+                        <span>슬리피지 (bps)</span>
+                        <span class="cq-label-hint" id="cqSlippageBpsHint">0.05%</span>
+                      </label>
+                      <input type="number" class="cq-input" id="cqSlippageBps" name="slippage_bps" value="5" step="1" min="0" max="500">
+                    </div>
                   </div>
+                  <label class="cq-next-open-toggle" for="cqNextOpenExecution">
+                    <div class="cq-next-open-text">
+                      <span class="cq-next-open-title">
+                        <i class="fa-solid fa-shield-halved"></i> 익일 시가 체결 (<code>Open[t+1]</code>)
+                      </span>
+                      <span class="cq-next-open-desc">Look-ahead Bias 차단 · 시그널 다음 거래일 시가 체결</span>
+                    </div>
+                    <span class="cq-switch">
+                      <input type="checkbox" id="cqNextOpenExecution" name="next_open_execution" checked>
+                      <span class="cq-switch-slider" aria-hidden="true"></span>
+                    </span>
+                  </label>
+
+                  <!-- IS / OOS 70:30 검증 분할 & 룩백/손절 설정 -->
+                  <div class="cq-split-config-box" id="cqIsOosSplitInfo">
+                    <div class="cq-split-config-header">
+                      <span><i class="fa-solid fa-scissors"></i> IS / OOS 과최적화 분할 검증</span>
+                      <span class="cq-split-ratio-pill">70 : 30 자동 분할</span>
+                    </div>
+                    <div class="cq-split-bar-track" aria-label="In-Sample 70% 대 Out-of-Sample 30% 분할 비율">
+                      <div class="cq-split-bar-is" style="width: 70%;">IS 학습 70%</div>
+                      <div class="cq-split-bar-oos" style="width: 30%;">OOS 검증 30%</div>
+                    </div>
+                    <div class="cq-grid-2col cq-split-lookback-grid">
+                      <div class="cq-form-group">
+                        <label class="cq-label" for="cqLookbackDays">
+                          <span>모멘텀 룩백 (일)</span>
+                          <span class="cq-label-hint">±15% 안정성 검증</span>
+                        </label>
+                        <input type="number" class="cq-input" id="cqLookbackDays" name="lookback_days" value="60" min="5" max="252" step="5">
+                      </div>
+                      <div class="cq-form-group">
+                        <label class="cq-label" for="cqStopLossPct">
+                          <span>손절 기준 (%)</span>
+                          <span class="cq-label-hint">선택 사항</span>
+                        </label>
+                        <input type="number" class="cq-input" id="cqStopLossPct" name="stop_loss_pct" value="" placeholder="미적용" min="1" max="50" step="1">
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="cq-cost-footnote" id="cqCostFootnote">
+                    편도 합계 <strong>15 bps (0.15%)</strong> · 매수·매도 양방향 적용
+                  </div>
+                  <input type="hidden" id="cqCostRate" value="0.15">
                 </div>
               </details>
 
@@ -2728,33 +2801,105 @@
             <button type="button" id="cqStatusBannerClose" style="background: none; border: none; color: inherit; cursor: pointer; font-size: 1rem;" title="닫기"><i class="fa-solid fa-xmark"></i></button>
           </div>
 
-          <!-- KPI 성과 카드 5개 (최종자산, CAGR, MDD, 샤프, MAR) -->
-          <div class="kpi-diagnose-bar"><button type="button" class="btn-ai-diagnose" id="btnDiagnoseCustomQuant">🤖 AI에게 이 결과 진단받기</button></div>
-          <div class="cq-kpi-grid">
-            <div class="cq-kpi-card">
-              <span class="cq-kpi-title">최종 자산</span>
-              <span class="cq-kpi-value" id="cqKpiFinalWealth">₩ 0</span>
-              <span class="cq-kpi-sub" id="cqKpiTotalReturn">누적수익률 0.0%</span>
+          <!-- 단계별 실행 진행 배너 (데이터 로드 -> 전략 시뮬레이션 -> 과최적화 검증 중...) -->
+          <div class="cq-progress-banner" id="cqProgressBanner" style="display: none;" role="status" aria-live="polite">
+            <div class="cq-progress-header">
+              <div class="cq-progress-title-wrap">
+                <i class="fa-solid fa-spinner fa-spin cq-progress-spinner" aria-hidden="true"></i>
+                <span class="cq-progress-title" id="cqProgressTitle">백테스트 실행 중...</span>
+              </div>
+              <span class="cq-progress-badge" id="cqProgressPct">Step 1 / 3</span>
             </div>
-            <div class="cq-kpi-card">
-              <span class="cq-kpi-title">연평균 복리수익률 (CAGR) <span class="kpi-help" tabindex="0" data-tooltip="매년 복리로 평균 몇 %씩 자산이 불어났는지 보여주는 지표입니다. 보통 10% 이상이면 양호, 15% 이상이면 매우 우수합니다.">?</span></span>
+            <div class="cq-progress-stepper" id="cqProgressStepper">
+              <div class="cq-progress-step is-active" data-step="1">
+                <span class="cq-step-dot"><i class="fa-solid fa-database"></i></span>
+                <span class="cq-step-label">1. 데이터 로드</span>
+              </div>
+              <span class="cq-progress-connector" data-after-step="1" aria-hidden="true"></span>
+              <div class="cq-progress-step is-pending" data-step="2">
+                <span class="cq-step-dot"><i class="fa-solid fa-gears"></i></span>
+                <span class="cq-step-label">2. 전략 시뮬레이션</span>
+              </div>
+              <span class="cq-progress-connector" data-after-step="2" aria-hidden="true"></span>
+              <div class="cq-progress-step is-pending" data-step="3">
+                <span class="cq-step-dot"><i class="fa-solid fa-shield-halved"></i></span>
+                <span class="cq-step-label">3. 과최적화 검증 중...</span>
+              </div>
+            </div>
+            <div class="cq-progress-bar-track">
+              <div class="cq-progress-bar-fill" id="cqProgressBarFill" style="width: 24%;"></div>
+            </div>
+          </div>
+
+          <!-- 백테스트 실행 스켈레톤 로딩 오버레이 -->
+          <div class="cq-skeleton-overlay" id="cqSkeletonOverlay" style="display: none;" aria-hidden="true">
+            <div class="cq-skeleton-kpi-grid">
+              <div class="cq-skeleton-card cq-shimmer"></div>
+              <div class="cq-skeleton-card cq-shimmer"></div>
+              <div class="cq-skeleton-card cq-shimmer"></div>
+              <div class="cq-skeleton-card cq-shimmer"></div>
+            </div>
+            <div class="cq-skeleton-chart cq-shimmer"></div>
+            <div class="cq-skeleton-overfit cq-shimmer"></div>
+          </div>
+
+          <!-- 핵심 KPI 4열 카드 (CAGR, MDD, 샤프, 과최적화 위험도 신호등) -->
+          <div class="kpi-diagnose-bar"><button type="button" class="btn-ai-diagnose" id="btnDiagnoseCustomQuant">🤖 AI에게 이 결과 진단받기</button></div>
+          <div class="cq-kpi-grid cq-core-kpi-grid" id="cqKpiGrid">
+            <div class="cq-kpi-card cq-kpi-cagr">
+              <span class="cq-kpi-title">연복리 수익률 (CAGR) <span class="kpi-help" tabindex="0" data-tooltip="매년 복리로 평균 몇 %씩 자산이 불어났는지 보여주는 지표입니다. 보통 10% 이상이면 양호, 15% 이상이면 매우 우수합니다.">?</span></span>
               <span class="cq-kpi-value positive" id="cqKpiCAGR">0.0%</span>
               <span class="cq-kpi-sub">연율화 기하평균</span>
             </div>
-            <div class="cq-kpi-card">
+            <div class="cq-kpi-card cq-kpi-mdd">
               <span class="cq-kpi-title">최대 낙폭 (MDD) <span class="kpi-help" tabindex="0" data-tooltip="고점 대비 최대로 하락했던 폭입니다. 숫자가 작을수록 하락장에서 계좌 방어력이 좋습니다.">?</span></span>
               <span class="cq-kpi-value negative" id="cqKpiMDD">0.0%</span>
               <span class="cq-kpi-sub">전고점 대비 최대하락</span>
             </div>
-            <div class="cq-kpi-card">
-              <span class="cq-kpi-title">샤프 지수 (Sharpe) <span class="kpi-help" tabindex="0" data-tooltip="위험(변동성) 대비 얼마나 효율적으로 수익을 냈는지 보여주는 지표입니다. 보통 1.0 이상이면 우수, 1.5 이상이면 매우 뛰어납니다.">?</span></span>
+            <div class="cq-kpi-card cq-kpi-sharpe">
+              <span class="cq-kpi-title">샤프 비율 (Sharpe) <span class="kpi-help" tabindex="0" data-tooltip="위험(변동성) 대비 얼마나 효율적으로 수익을 냈는지 보여주는 지표입니다. 보통 1.0 이상이면 우수, 1.5 이상이면 매우 뛰어납니다.">?</span></span>
               <span class="cq-kpi-value" id="cqKpiSharpe">0.00</span>
               <span class="cq-kpi-sub">무위험 대비 초과수익</span>
             </div>
-            <div class="cq-kpi-card">
-              <span class="cq-kpi-title">MAR 비율 (CAGR/MDD) <span class="kpi-help" tabindex="0" data-tooltip="최대 낙폭 1%를 감수할 때마다 연평균 몇 %의 수익을 얻었는지 나타냅니다. 1.0 이상이면 위험 대비 효율이 뛰어납니다.">?</span></span>
-              <span class="cq-kpi-value" id="cqKpiMAR">0.00</span>
-              <span class="cq-kpi-sub">위험 대비 보상 비율</span>
+            <div class="cq-kpi-card cq-kpi-overfit-card risk-idle" id="cqKpiOverfitCard">
+              <span class="cq-kpi-title">과최적화 위험도 <span class="kpi-help" tabindex="0" data-tooltip="IS(70%) vs OOS(30%) 성과 하락, 거래 표본 수, 수익 편중도, ±15% 파라미터 안정성을 종합한 과최적화 신호등입니다.">?</span></span>
+              <div class="cq-kpi-risk-row">
+                <span class="cq-kpi-risk-badge risk-idle" id="cqKpiOverfitBadge">
+                  <i class="fa-solid fa-shield-halved" id="cqKpiOverfitIcon" aria-hidden="true"></i>
+                  <span id="cqKpiOverfitLevel">대기</span>
+                </span>
+                <span class="cq-kpi-risk-score" id="cqKpiOverfitScore">- / 100</span>
+              </div>
+              <span class="cq-kpi-sub" id="cqKpiOverfitSub">실행 시 70:30 자동 검증</span>
+            </div>
+          </div>
+
+          <!-- HIGH 위험 시 상단 강조 과최적화 경고 콜아웃 박스 -->
+          <div class="cq-high-risk-callout" id="cqHighRiskCallout" style="display: none;" role="alert">
+            <div class="cq-callout-icon" aria-hidden="true"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <div class="cq-callout-body">
+              <strong>과최적화 고위험(HIGH) 경고 — 실전 투입 전 전략 점검이 필요합니다</strong>
+              <p id="cqHighRiskCalloutText">검증 구간(OOS) 성과 저하 또는 표본 부족이 감지되었습니다.</p>
+            </div>
+            <button type="button" class="cq-callout-btn" id="cqHighRiskJumpBtn">진단 상세 보기</button>
+          </div>
+
+          <!-- 보조 핵심 지표 요약 스트립 (기존 최종자산 / 누적수익률 / MAR ID 보존) -->
+          <div class="cq-secondary-kpi-strip" id="cqSecondaryKpiStrip">
+            <div class="cq-sec-kpi-item">
+              <span class="cq-sec-kpi-label">최종 자산</span>
+              <strong class="cq-sec-kpi-val" id="cqKpiFinalWealth">₩ 0</strong>
+              <span class="cq-sec-kpi-sub" id="cqKpiTotalReturn">누적수익률 0.0%</span>
+            </div>
+            <div class="cq-sec-kpi-item">
+              <span class="cq-sec-kpi-label">MAR 비율 (CAGR/MDD)</span>
+              <strong class="cq-sec-kpi-val" id="cqKpiMAR">0.00</strong>
+              <span class="cq-sec-kpi-sub">위험 대비 보상 비율</span>
+            </div>
+            <div class="cq-sec-kpi-item">
+              <span class="cq-sec-kpi-label">적용 체결 · 거래비용</span>
+              <strong class="cq-sec-kpi-val" id="cqKpiExecSummary">15 bps · Open[t+1]</strong>
+              <span class="cq-sec-kpi-sub">IS/OOS 70:30 검증</span>
             </div>
           </div>
 
@@ -2765,49 +2910,131 @@
                 <i class="fa-solid fa-chart-line text-primary"></i>
                 <span id="cqChartTitleText">포트폴리오 누적 자산 성장 추이 vs 벤치마크 (KOSPI)</span>
               </div>
+              <span class="cq-chart-split-badge" id="cqChartSplitBadge" style="display: none;"></span>
+            </div>
+            <!-- 체결 가정 주의 배너 (execution_note 보유 프리셋 실행 시 노출, 닫기 불가) -->
+            <div class="cq-execution-note-banner" id="cqExecutionNoteBanner" role="note" style="display: none;">
+              <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+              <span id="cqExecutionNoteText"></span>
             </div>
             <div class="cq-chart-wrapper">
               <canvas id="customQuantChart"></canvas>
             </div>
           </div>
 
-          <!-- 과최적화(부풀림) 검증 리포트 카드 -->
+          <!-- 과최적화 진단 리포트 카드 (IS/OOS 70:30 · 신호등 · 경고 · 파라미터 안정성) -->
           <div class="cq-overfit-card" id="cqOverfitCard" style="display: none;">
             <div class="cq-overfit-header">
-              <div class="cq-chart-title">
-                <i class="fa-solid fa-shield-halved text-primary"></i>
-                <span>과최적화(부풀림) 검증 리포트</span>
+              <div class="cq-overfit-title-group">
+                <div class="cq-chart-title">
+                  <i class="fa-solid fa-shield-halved text-primary"></i>
+                  <span>과최적화 진단 리포트 (Overfitting Diagnosis)</span>
+                </div>
+                <div class="cq-overfit-meta-pills" id="cqOverfitMetaPills"></div>
               </div>
-              <span class="cq-overfit-badge" id="cqOverfitRiskBadge">양호</span>
+              <span class="cq-overfit-badge risk-low" id="cqOverfitRiskBadge">
+                <span class="cq-traffic-dot" aria-hidden="true"></span>
+                <span id="cqOverfitRiskText">안전 (LOW)</span>
+              </span>
             </div>
 
-            <p class="cq-overfit-summary" id="cqOverfitSummary"></p>
+            <!-- 신호등 + 과최적화 점수(0~100점) 게이지 -->
+            <div class="cq-overfit-score-panel">
+              <div class="cq-overfit-score-top">
+                <div class="cq-traffic-lights" id="cqOverfitTrafficLights" aria-label="과최적화 위험 신호등">
+                  <span class="cq-tl-bulb bulb-low" data-level="LOW" title="안전 (LOW)"></span>
+                  <span class="cq-tl-bulb bulb-medium" data-level="MEDIUM" title="주의 (MEDIUM)"></span>
+                  <span class="cq-tl-bulb bulb-high" data-level="HIGH" title="위험 (HIGH)"></span>
+                </div>
+                <div class="cq-overfit-score-info">
+                  <span class="cq-overfit-score-label">과최적화 위험 점수 (Overfitting Score)</span>
+                  <div class="cq-overfit-score-num-row">
+                    <strong class="cq-overfit-score-val" id="cqOverfitScoreVal">0</strong>
+                    <span class="cq-overfit-score-max">/ 100점</span>
+                    <span class="cq-overfit-split-pill" id="cqOverfitSplitDate" style="display: none;"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="cq-score-meter-wrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="cqOverfitScoreMeter">
+                <div class="cq-score-meter-track">
+                  <div class="cq-score-meter-fill fill-low" id="cqOverfitScoreFill" style="width: 0%;"></div>
+                </div>
+                <div class="cq-score-meter-scale">
+                  <span>0 안전 (LOW)</span>
+                  <span>30 주의 (MEDIUM)</span>
+                  <span>55+ 위험 (HIGH)</span>
+                </div>
+              </div>
+            </div>
 
-            <div class="cq-overfit-metrics">
+            <p class="cq-overfit-summary" id="cqOverfitSummary" style="display: none;"></p>
+
+            <!-- 보조 검증 지표 (기존 overfitting_analysis 제공 시 표시) -->
+            <div class="cq-overfit-metrics" id="cqOverfitAuxMetrics" style="display: none;">
               <div class="cq-overfit-metric-box">
                 <span class="cq-overfit-metric-label">성과 유지율 (OOS / IS)</span>
                 <strong class="cq-overfit-metric-val" id="cqOverfitRetention">-</strong>
               </div>
               <div class="cq-overfit-metric-box">
-                <span class="cq-overfit-metric-label">실제 MDD vs Permutation 95% 신뢰구간 (300회)</span>
+                <span class="cq-overfit-metric-label">실제 MDD vs Permutation 95% 신뢰구간</span>
                 <strong class="cq-overfit-metric-val" id="cqOverfitPermCI">-</strong>
               </div>
             </div>
 
-            <div class="cq-table-scroll">
-              <table class="cq-table cq-overfit-table">
-                <thead>
-                  <tr>
-                    <th>구간 (50:50 분할)</th>
-                    <th>기간</th>
-                    <th>CAGR</th>
-                    <th>MDD</th>
-                    <th>Sharpe</th>
-                    <th>승률</th>
-                  </tr>
-                </thead>
-                <tbody id="cqOverfitTableBody"></tbody>
-              </table>
+            <!-- IS vs OOS 나란히 비교 카드 + 상세 비교표 -->
+            <div class="cq-overfit-section">
+              <div class="cq-overfit-section-header">
+                <span><i class="fa-solid fa-table-columns"></i> In-Sample vs Out-of-Sample 성과 비교</span>
+                <span class="cq-overfit-section-sub" id="cqOverfitSplitNote">70:30 자동 분할 검증</span>
+              </div>
+              <div class="cq-isoos-compare-grid" id="cqIsOosCompareGrid"></div>
+              <div class="cq-isoos-delta-strip" id="cqIsOosDeltaStrip"></div>
+              <div class="cq-table-scroll">
+                <table class="cq-table cq-overfit-table">
+                  <thead>
+                    <tr>
+                      <th>구간</th>
+                      <th>CAGR</th>
+                      <th>MDD</th>
+                      <th>Sharpe</th>
+                      <th>승률</th>
+                      <th>거래횟수</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cqOverfitTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- 경고 리스트 -->
+            <div class="cq-overfit-section">
+              <div class="cq-overfit-section-header">
+                <span><i class="fa-solid fa-triangle-exclamation"></i> 과최적화 경고 진단</span>
+                <span class="cq-overfit-warn-count" id="cqOverfitWarnCount">0건</span>
+              </div>
+              <div class="cq-overfit-warnings" id="cqOverfitWarnings"></div>
+            </div>
+
+            <!-- 파라미터 안정성 (-15% / 기준 / +15%) -->
+            <div class="cq-overfit-section" id="cqOverfitStabilitySection" style="display: none;">
+              <div class="cq-overfit-section-header">
+                <span><i class="fa-solid fa-sliders"></i> 파라미터 안정성 분석 (-15% · 기준 · +15%)</span>
+                <span class="cq-stability-status-badge plateau" id="cqOverfitStabilityStatus">안정적</span>
+              </div>
+              <div class="cq-stability-visual" id="cqOverfitStabilityBars"></div>
+              <div class="cq-table-scroll">
+                <table class="cq-table cq-overfit-table cq-stability-table">
+                  <thead>
+                    <tr>
+                      <th>파라미터 변형</th>
+                      <th>CAGR</th>
+                      <th>Sharpe</th>
+                      <th>상태</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cqOverfitStabilityTableBody"></tbody>
+                </table>
+              </div>
             </div>
           </div>
 
@@ -5811,7 +6038,7 @@
   <script src="auth.js?v=20261220_fix"></script>
   <script src="ai_chat.js?v=20261205_settings_lang_close"></script>
   <script src="app.js?v=20261213_elem_split"></script>
-  <script src="custom_quant.js?v=20261205_fold_dart_fix"></script>
+  <script src="custom_quant.js?v=20261223_lab_presets"></script>
   <script src="chart_game.js?v=20261205_cg_mobile_views"></script>
   <script src="screener.js?v=20261206_restore"></script>
   <script src="seasonal_picks.js?v=20261210_ss_search_fix"></script>

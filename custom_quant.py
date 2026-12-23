@@ -223,6 +223,577 @@ def _calc_rsi(series: pd.Series, period: int = 14) -> Optional[float]:
     return round(float(rsi), 2)
 
 
+def _parse_bool(val: Any, default: bool = True) -> bool:
+    """안전한 불리언 파싱 (JSON bool / int / 문자열 지원)"""
+    if val is None:
+        return default
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, (int, float)):
+        return bool(val)
+    s = str(val).strip().lower()
+    if s in ("true", "1", "yes", "y", "on"):
+        return True
+    if s in ("false", "0", "no", "n", "off"):
+        return False
+    return default
+
+
+# ==============================================================================
+# 0-1. 로컬 quant_cache / .quant_cache OHLCV 로더 (오프라인/결정론적 백테스트 지원)
+# ==============================================================================
+
+_LOCAL_OHLCV_SERIES_CACHE: Dict[str, Optional[Tuple[pd.Series, pd.Series]]] = {}
+_LOCAL_CACHE_DIR_INDEX: Optional[Dict[str, str]] = None
+_YF_OFFLINE_UNTIL: float = 0.0
+
+
+def _is_yf_temporarily_offline() -> bool:
+    """최근 Yahoo Finance 전체 요청이 네트워크/정책 오류로 실패한 경우 짧은 쿨다운(30초) 동안 재시도 지연 방지"""
+    return datetime.now().timestamp() < _YF_OFFLINE_UNTIL
+
+
+def _mark_yf_offline(seconds: float = 30.0) -> None:
+    global _YF_OFFLINE_UNTIL
+    _YF_OFFLINE_UNTIL = datetime.now().timestamp() + float(seconds)
+
+
+def _build_local_cache_index() -> Dict[str, str]:
+    """quant_cache/ 및 .quant_cache/ 내 OHLCV JSON 파일 매핑 인덱스 구축"""
+    global _LOCAL_CACHE_DIR_INDEX
+    if _LOCAL_CACHE_DIR_INDEX is not None:
+        return _LOCAL_CACHE_DIR_INDEX
+
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    qc_dir = os.path.join(base_dir, "quant_cache")
+    dot_qc_dir = os.path.join(base_dir, ".quant_cache")
+
+    index: Dict[str, str] = {}
+    file_sizes: Dict[str, int] = {}
+
+    def _register(key: str, path: str, priority: int = 0):
+        k = key.upper().strip()
+        try:
+            sz = os.path.getsize(path)
+        except OSError:
+            sz = 0
+        rank_score = priority * 10_000_000 + sz
+        if k not in index or rank_score > file_sizes.get(k, -1):
+            index[k] = path
+            file_sizes[k] = rank_score
+
+    # 1) quant_cache/
+    if os.path.isdir(qc_dir):
+        try:
+            for fname in os.listdir(qc_dir):
+                if not fname.endswith(".json"):
+                    continue
+                fpath = os.path.join(qc_dir, fname)
+                # lw_unified_<TICKER>_3y_YYYY-MM-DD.json
+                m_us = re.match(r"^lw_unified_([A-Za-z0-9\.\-\^]+)_", fname)
+                if m_us:
+                    sym = m_us.group(1).upper()
+                    _register(sym, fpath, priority=3)
+                    continue
+                # <6DIGIT>_YYYY-MM-DD.json (예: 005930_2026-11-28.json)
+                m_kr = re.match(r"^(\d{6})_", fname)
+                if m_kr:
+                    code = m_kr.group(1)
+                    _register(code, fpath, priority=3)
+                    _register(f"{code}.KS", fpath, priority=3)
+                    _register(f"{code}.KQ", fpath, priority=2)
+        except Exception as e:
+            logger.debug(f"Failed indexing quant_cache: {e}")
+
+    # 2) .quant_cache/
+    if os.path.isdir(dot_qc_dir):
+        try:
+            for fname in os.listdir(dot_qc_dir):
+                if not fname.endswith(".json"):
+                    continue
+                fpath = os.path.join(dot_qc_dir, fname)
+                # LW_<6DIGIT>_<N>_YYYY-MM-DD.json
+                m_lw = re.match(r"^LW_(\d{6})_", fname)
+                if m_lw:
+                    code = m_lw.group(1)
+                    _register(code, fpath, priority=1)
+                    _register(f"{code}.KS", fpath, priority=1)
+                    _register(f"{code}.KQ", fpath, priority=1)
+        except Exception as e:
+            logger.debug(f"Failed indexing .quant_cache: {e}")
+
+    _LOCAL_CACHE_DIR_INDEX = index
+    return index
+
+
+def _load_single_ticker_local_ohlcv(ticker: str) -> Optional[Tuple[pd.Series, pd.Series]]:
+    """단일 티커의 로컬 캐시 JSON에서 (Open Series, Close Series) 로드"""
+    t_key = str(ticker or "").upper().strip()
+    if not t_key:
+        return None
+    if t_key in _LOCAL_OHLCV_SERIES_CACHE:
+        return _LOCAL_OHLCV_SERIES_CACHE[t_key]
+
+    index = _build_local_cache_index()
+    fpath = index.get(t_key)
+    if not fpath:
+        kr_code = re.sub(r"\.(KS|KQ)$", "", t_key)
+        if re.match(r"^\d{6}$", kr_code):
+            fpath = index.get(kr_code)
+
+    if not fpath or not os.path.exists(fpath):
+        _LOCAL_OHLCV_SERIES_CACHE[t_key] = None
+        return None
+
+    try:
+        with open(fpath, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+
+        dates_list: List[pd.Timestamp] = []
+        opens_list: List[float] = []
+        closes_list: List[float] = []
+
+        if isinstance(raw, dict) and isinstance(raw.get("records"), list):
+            for rec in raw["records"]:
+                dt_raw = rec.get("date") or rec.get("Date")
+                c_val = _safe_float(rec.get("Close") if rec.get("Close") is not None else rec.get("close"))
+                o_val = _safe_float(rec.get("Open") if rec.get("Open") is not None else rec.get("open"))
+                if not dt_raw or c_val is None or c_val <= 0:
+                    continue
+                if o_val is None or o_val <= 0:
+                    o_val = c_val
+                ts = pd.to_datetime(dt_raw, errors="coerce")
+                if pd.isna(ts):
+                    continue
+                dates_list.append(ts)
+                opens_list.append(float(o_val))
+                closes_list.append(float(c_val))
+        elif isinstance(raw, dict) and isinstance(raw.get("daily_chart"), list):
+            for rec in raw["daily_chart"]:
+                dt_raw = rec.get("날짜") or rec.get("date")
+                c_val = _safe_float(rec.get("종가") if rec.get("종가") is not None else rec.get("close"))
+                o_val = _safe_float(rec.get("시가") if rec.get("시가") is not None else rec.get("open"))
+                if not dt_raw or c_val is None or c_val <= 0:
+                    continue
+                if o_val is None or o_val <= 0:
+                    o_val = c_val
+                dt_str = str(dt_raw).strip()
+                ts = pd.to_datetime(dt_str, format="%Y%m%d", errors="coerce") if len(dt_str) == 8 and dt_str.isdigit() else pd.to_datetime(dt_str, errors="coerce")
+                if pd.isna(ts):
+                    continue
+                dates_list.append(ts)
+                opens_list.append(float(o_val))
+                closes_list.append(float(c_val))
+
+        if not dates_list:
+            _LOCAL_OHLCV_SERIES_CACHE[t_key] = None
+            return None
+
+        idx = pd.DatetimeIndex(dates_list)
+        open_s = pd.Series(opens_list, index=idx, dtype=float)
+        close_s = pd.Series(closes_list, index=idx, dtype=float)
+        open_s = open_s[~open_s.index.duplicated(keep="last")].sort_index()
+        close_s = close_s[~close_s.index.duplicated(keep="last")].sort_index()
+
+        result = (open_s, close_s)
+        _LOCAL_OHLCV_SERIES_CACHE[t_key] = result
+        return result
+    except Exception as e:
+        logger.debug(f"Failed reading local OHLCV cache {fpath} for {ticker}: {e}")
+        _LOCAL_OHLCV_SERIES_CACHE[t_key] = None
+        return None
+
+
+def _load_local_cached_ohlcv(
+    tickers: List[str],
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """로컬 quant_cache/ 및 .quant_cache/에서 요청 티커들의 (open_df, close_df) 로드"""
+    if not tickers:
+        return pd.DataFrame(), pd.DataFrame()
+
+    open_cols: Dict[str, pd.Series] = {}
+    close_cols: Dict[str, pd.Series] = {}
+
+    start_ts = pd.to_datetime(start_date, errors="coerce") if start_date else None
+    end_ts = pd.to_datetime(end_date, errors="coerce") if end_date else None
+
+    for t in tickers:
+        if t in close_cols:
+            continue
+        loaded = _load_single_ticker_local_ohlcv(t)
+        if loaded is None:
+            continue
+        o_s, c_s = loaded
+        if start_ts is not None and not pd.isna(start_ts):
+            o_s = o_s.loc[o_s.index >= start_ts]
+            c_s = c_s.loc[c_s.index >= start_ts]
+        if end_ts is not None and not pd.isna(end_ts):
+            o_s = o_s.loc[o_s.index <= end_ts]
+            c_s = c_s.loc[c_s.index <= end_ts]
+        if not c_s.empty:
+            open_cols[t] = o_s
+            close_cols[t] = c_s
+
+    if not close_cols:
+        return pd.DataFrame(), pd.DataFrame()
+
+    close_df = pd.DataFrame(close_cols).sort_index()
+    open_df = pd.DataFrame(open_cols).reindex(close_df.index).sort_index()
+
+    close_df = close_df.ffill().dropna(how="all")
+    open_df = open_df.reindex(close_df.index)
+    # Open 결측 또는 <=0 값은 동일 일자 Close로 안전 보정
+    open_df = open_df.where(open_df > 0).fillna(close_df)
+    return open_df, close_df
+
+
+_LOCAL_FULL_OHLCV_CACHE: Dict[str, Optional[pd.DataFrame]] = {}
+_DATA_CACHE_CSV_DF: Optional[pd.DataFrame] = None
+
+
+def _get_data_cache_csv_df() -> pd.DataFrame:
+    """프로젝트 루트 data_cache.csv를 메모리 캐시로 로드 (EFA/SHY/SPY 등 ETF 폴백용)"""
+    global _DATA_CACHE_CSV_DF
+    if _DATA_CACHE_CSV_DF is not None:
+        return _DATA_CACHE_CSV_DF
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    csv_path = os.path.join(base_dir, "data_cache.csv")
+    if not os.path.exists(csv_path):
+        _DATA_CACHE_CSV_DF = pd.DataFrame()
+        return _DATA_CACHE_CSV_DF
+    try:
+        df = pd.read_csv(csv_path, index_col=0)
+        df.index = pd.to_datetime(df.index, errors="coerce")
+        df = df[df.index.notna()]
+        df = df[~df.index.duplicated(keep="last")].sort_index()
+        _DATA_CACHE_CSV_DF = df
+    except Exception as e:
+        logger.debug(f"Failed loading data_cache.csv fallback: {e}")
+        _DATA_CACHE_CSV_DF = pd.DataFrame()
+    return _DATA_CACHE_CSV_DF
+
+
+def _normalize_single_ohlcv_df(df: pd.DataFrame) -> pd.DataFrame:
+    """단일 종목 DataFrame을 ['Open','High','Low','Close','Volume'] 표준으로 정제"""
+    if df is None or not isinstance(df, pd.DataFrame) or df.empty:
+        return pd.DataFrame(columns=["Open", "High", "Low", "Close", "Volume"])
+    out = df.copy()
+    if isinstance(out.columns, pd.MultiIndex):
+        out.columns = [str(c[0]).strip() if isinstance(c, tuple) else str(c).strip() for c in out.columns]
+    col_map: Dict[str, str] = {}
+    for c in out.columns:
+        cl = str(c).strip().lower()
+        if cl in ("open", "시가"):
+            col_map[c] = "Open"
+        elif cl in ("high", "고가"):
+            col_map[c] = "High"
+        elif cl in ("low", "저가"):
+            col_map[c] = "Low"
+        elif cl in ("close", "종가") or (cl == "adj close" and "Close" not in col_map.values()):
+            col_map[c] = "Close"
+        elif cl in ("volume", "거래량"):
+            col_map[c] = "Volume"
+    out = out.rename(columns=col_map)
+    out = out.loc[:, ~out.columns.duplicated()]
+    if "Close" not in out.columns:
+        return pd.DataFrame(columns=["Open", "High", "Low", "Close", "Volume"])
+    for col in ("Open", "High", "Low", "Close", "Volume"):
+        if col not in out.columns:
+            out[col] = 0.0 if col == "Volume" else out["Close"]
+        out[col] = pd.to_numeric(out[col], errors="coerce")
+    out = out.dropna(subset=["Close"])
+    out = out[out["Close"] > 0]
+    if out.empty:
+        return pd.DataFrame(columns=["Open", "High", "Low", "Close", "Volume"])
+    out["Open"] = out["Open"].where(out["Open"] > 0).fillna(out["Close"])
+    out["High"] = out["High"].where(out["High"] > 0).fillna(out[["Open", "Close"]].max(axis=1))
+    out["High"] = out[["High", "Open", "Close"]].max(axis=1)
+    out["Low"] = out["Low"].where(out["Low"] > 0).fillna(out[["Open", "Close"]].min(axis=1))
+    out["Low"] = out[["Low", "Open", "Close"]].min(axis=1)
+    out["Volume"] = out["Volume"].fillna(0.0).clip(lower=0.0)
+    idx = pd.to_datetime(out.index, errors="coerce")
+    valid_mask = ~pd.isna(idx)
+    out = out.loc[valid_mask].copy()
+    out.index = pd.DatetimeIndex(idx[valid_mask])
+    if out.index.tz is not None:
+        out.index = out.index.tz_localize(None)
+    out = out[~out.index.duplicated(keep="last")].sort_index()
+    return out[["Open", "High", "Low", "Close", "Volume"]]
+
+
+def _load_single_ticker_full_ohlcv(ticker: str) -> Optional[pd.DataFrame]:
+    """quant_cache / .quant_cache JSON -> data_cache.csv 순으로 단일 종목 전체 OHLCV 로드"""
+    t_key = str(ticker or "").upper().strip()
+    if not t_key:
+        return None
+    if t_key in _LOCAL_FULL_OHLCV_CACHE:
+        cached = _LOCAL_FULL_OHLCV_CACHE[t_key]
+        return cached.copy() if cached is not None else None
+
+    index = _build_local_cache_index()
+    fpath = index.get(t_key)
+    if not fpath:
+        kr_code = re.sub(r"\.(KS|KQ)$", "", t_key)
+        if re.match(r"^\d{6}$", kr_code):
+            fpath = index.get(kr_code)
+
+    df_out: Optional[pd.DataFrame] = None
+    if fpath and os.path.exists(fpath):
+        try:
+            with open(fpath, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            rows: List[Dict[str, Any]] = []
+            if isinstance(raw, dict) and isinstance(raw.get("records"), list):
+                for rec in raw["records"]:
+                    dt_raw = rec.get("date") or rec.get("Date")
+                    if not dt_raw:
+                        continue
+                    rows.append({
+                        "date": dt_raw,
+                        "Open": rec.get("Open", rec.get("open")),
+                        "High": rec.get("High", rec.get("high")),
+                        "Low": rec.get("Low", rec.get("low")),
+                        "Close": rec.get("Close", rec.get("close")),
+                        "Volume": rec.get("Volume", rec.get("volume", 0.0)),
+                    })
+            elif isinstance(raw, dict) and isinstance(raw.get("daily_chart"), list):
+                for rec in raw["daily_chart"]:
+                    dt_raw = rec.get("날짜") or rec.get("date")
+                    if not dt_raw:
+                        continue
+                    dt_str = str(dt_raw).strip()
+                    if len(dt_str) == 8 and dt_str.isdigit():
+                        dt_str = f"{dt_str[:4]}-{dt_str[4:6]}-{dt_str[6:8]}"
+                    rows.append({
+                        "date": dt_str,
+                        "Open": rec.get("시가", rec.get("open")),
+                        "High": rec.get("고가", rec.get("high")),
+                        "Low": rec.get("저가", rec.get("low")),
+                        "Close": rec.get("종가", rec.get("close")),
+                        "Volume": rec.get("거래량", rec.get("volume", 0.0)),
+                    })
+            if rows:
+                raw_df = pd.DataFrame(rows)
+                raw_df["date"] = pd.to_datetime(raw_df["date"], errors="coerce")
+                raw_df = raw_df.dropna(subset=["date"]).set_index("date")
+                norm_df = _normalize_single_ohlcv_df(raw_df)
+                if not norm_df.empty:
+                    df_out = norm_df
+        except Exception as e:
+            logger.debug(f"Failed reading full OHLCV cache {fpath} for {ticker}: {e}")
+
+    # 2차 폴백: data_cache.csv (SPY, EFA, SHY 등 ETF 종가 시계열)
+    if df_out is None or df_out.empty:
+        csv_df = _get_data_cache_csv_df()
+        if not csv_df.empty:
+            cand_cols = [t_key]
+            if re.match(r"^\d{6}$", t_key):
+                cand_cols.extend([f"{t_key}.KS", f"{t_key}.KQ"])
+            for col in cand_cols:
+                if col in csv_df.columns:
+                    s = pd.to_numeric(csv_df[col], errors="coerce").dropna()
+                    s = s[s > 0]
+                    if not s.empty:
+                        df_out = pd.DataFrame({
+                            "Open": s,
+                            "High": s,
+                            "Low": s,
+                            "Close": s,
+                            "Volume": 0.0,
+                        }, index=s.index)
+                        df_out = _normalize_single_ohlcv_df(df_out)
+                        break
+
+    _LOCAL_FULL_OHLCV_CACHE[t_key] = df_out
+    return df_out.copy() if df_out is not None else None
+
+
+def _load_preset_ohlcv_map(
+    tickers: List[str],
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    price_data_override: Optional[Any] = None,
+) -> Dict[str, pd.DataFrame]:
+    """프리셋 전략 실행용 티커별 전체 OHLCV(Open/High/Low/Close/Volume) 딕셔너리 로드"""
+    start_ts = pd.to_datetime(start_date, errors="coerce") if start_date else None
+    end_ts = pd.to_datetime(end_date, errors="coerce") if end_date else None
+
+    def _slice_df(df_in: pd.DataFrame) -> pd.DataFrame:
+        d = _normalize_single_ohlcv_df(df_in)
+        if d.empty:
+            return d
+        if start_ts is not None and not pd.isna(start_ts):
+            d = d.loc[d.index >= start_ts]
+        if end_ts is not None and not pd.isna(end_ts):
+            d = d.loc[d.index <= end_ts]
+        return d
+
+    result: Dict[str, pd.DataFrame] = {}
+
+    # 1) price_data_override 우선 처리
+    if price_data_override is not None:
+        if isinstance(price_data_override, pd.DataFrame):
+            if any(str(c).strip().lower() in ("close", "open", "종가") for c in price_data_override.columns):
+                sym = str(tickers[0]).upper().strip() if tickers else "ASSET"
+                d = _slice_df(price_data_override)
+                if not d.empty:
+                    result[sym] = d
+            else:
+                for col in price_data_override.columns:
+                    s = pd.to_numeric(price_data_override[col], errors="coerce").dropna()
+                    if not s.empty:
+                        d = _slice_df(pd.DataFrame({"Open": s, "High": s, "Low": s, "Close": s, "Volume": 0.0}, index=s.index))
+                        if not d.empty:
+                            result[str(col).upper().strip()] = d
+        elif isinstance(price_data_override, dict):
+            lower_keys = {str(k).lower(): k for k in price_data_override.keys()}
+            if "close" in lower_keys and isinstance(price_data_override[lower_keys["close"]], pd.DataFrame):
+                c_df = price_data_override[lower_keys["close"]]
+                o_df = price_data_override.get(lower_keys.get("open", ""), c_df)
+                h_df = price_data_override.get(lower_keys.get("high", ""), c_df)
+                l_df = price_data_override.get(lower_keys.get("low", ""), c_df)
+                v_df = price_data_override.get(lower_keys.get("volume", ""))
+                for col in c_df.columns:
+                    sym = str(col).upper().strip()
+                    tmp = pd.DataFrame({
+                        "Open": o_df[col] if (isinstance(o_df, pd.DataFrame) and col in o_df.columns) else c_df[col],
+                        "High": h_df[col] if (isinstance(h_df, pd.DataFrame) and col in h_df.columns) else c_df[col],
+                        "Low": l_df[col] if (isinstance(l_df, pd.DataFrame) and col in l_df.columns) else c_df[col],
+                        "Close": c_df[col],
+                        "Volume": v_df[col] if (isinstance(v_df, pd.DataFrame) and col in v_df.columns) else 0.0,
+                    }, index=c_df.index)
+                    d = _slice_df(tmp)
+                    if not d.empty:
+                        result[sym] = d
+            else:
+                for k, v in price_data_override.items():
+                    if isinstance(v, pd.DataFrame):
+                        d = _slice_df(v)
+                        if not d.empty:
+                            result[str(k).upper().strip()] = d
+        return result
+
+    # 2) 로컬 캐시 + 온라인 yfinance 폴백
+    for raw_t in tickers:
+        sym = str(raw_t or "").upper().strip()
+        if not sym or sym in result:
+            continue
+        local_df = _load_single_ticker_full_ohlcv(sym)
+        if local_df is not None and not local_df.empty:
+            sliced = _slice_df(local_df)
+            if not sliced.empty:
+                result[sym] = sliced
+                continue
+
+        if not _is_yf_temporarily_offline():
+            try:
+                hist = yf.Ticker(sym).history(
+                    start=start_date or "2020-01-01",
+                    end=end_date,
+                    interval="1d",
+                    auto_adjust=True,
+                )
+                d = _slice_df(hist)
+                if not d.empty:
+                    result[sym] = d
+                    continue
+            except Exception:
+                _mark_yf_offline()
+
+    return result
+
+
+def _normalize_price_data_override(
+    price_data_override: Any,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    테스트/오프라인 주입용 price_data_override를 표준 (open_df, close_df)로 정규화.
+    지원 형태:
+      1) {"open": open_df, "close": close_df} (대소문자 무관)
+      2) {ticker: ohlcv_df} (각 DataFrame에 Open/Close 컬럼 존재)
+      3) 단일 DataFrame (MultiIndex 또는 Close 단일 표)
+    """
+    open_df = pd.DataFrame()
+    close_df = pd.DataFrame()
+
+    if price_data_override is None:
+        return open_df, close_df
+
+    if isinstance(price_data_override, pd.DataFrame):
+        df = price_data_override.copy()
+        if isinstance(df.columns, pd.MultiIndex):
+            lvl0 = df.columns.get_level_values(0)
+            if "Close" in lvl0:
+                close_df = df["Close"].copy()
+            elif "Adj Close" in lvl0:
+                close_df = df["Adj Close"].copy()
+            if "Open" in lvl0:
+                open_df = df["Open"].copy()
+            else:
+                open_df = close_df.copy()
+        else:
+            close_df = df.copy()
+            open_df = df.copy()
+    elif isinstance(price_data_override, dict):
+        lower_keys = {str(k).lower(): k for k in price_data_override.keys()}
+        if "close" in lower_keys:
+            c_raw = price_data_override[lower_keys["close"]]
+            o_raw = price_data_override[lower_keys["open"]] if "open" in lower_keys else c_raw
+            if isinstance(c_raw, pd.DataFrame):
+                close_df = c_raw.copy()
+            if isinstance(o_raw, pd.DataFrame):
+                open_df = o_raw.copy()
+        else:
+            o_cols: Dict[str, pd.Series] = {}
+            c_cols: Dict[str, pd.Series] = {}
+            for t, sub in price_data_override.items():
+                if isinstance(sub, pd.DataFrame) and not sub.empty:
+                    col_map = {str(c).lower(): c for c in sub.columns}
+                    c_col = col_map.get("adj close") or col_map.get("close")
+                    o_col = col_map.get("open") or c_col
+                    if c_col is not None:
+                        c_s = pd.to_numeric(sub[c_col], errors="coerce")
+                        o_s = pd.to_numeric(sub[o_col], errors="coerce") if o_col is not None else c_s
+                        c_cols[str(t)] = c_s
+                        o_cols[str(t)] = o_s
+                elif isinstance(sub, pd.Series) and not sub.empty:
+                    s = pd.to_numeric(sub, errors="coerce")
+                    c_cols[str(t)] = s
+                    o_cols[str(t)] = s
+            if c_cols:
+                close_df = pd.DataFrame(c_cols)
+                open_df = pd.DataFrame(o_cols)
+
+    if close_df.empty:
+        return pd.DataFrame(), pd.DataFrame()
+
+    close_df.index = pd.to_datetime(close_df.index)
+    open_df.index = pd.to_datetime(open_df.index)
+    close_df = close_df.sort_index().loc[:, ~close_df.columns.duplicated()]
+    open_df = open_df.sort_index().loc[:, ~open_df.columns.duplicated()]
+
+    # 날짜 필터 적용 (필터 후 데이터가 남아 있는 경우에만 슬라이싱)
+    if start_date or end_date:
+        s_ts = pd.to_datetime(start_date, errors="coerce") if start_date else None
+        e_ts = pd.to_datetime(end_date, errors="coerce") if end_date else None
+        mask = pd.Series(True, index=close_df.index)
+        if s_ts is not None and not pd.isna(s_ts):
+            mask &= (close_df.index >= s_ts)
+        if e_ts is not None and not pd.isna(e_ts):
+            mask &= (close_df.index <= e_ts)
+        if mask.any():
+            close_df = close_df.loc[mask]
+
+    close_df = close_df.ffill().dropna(how="all")
+    open_df = open_df.reindex(close_df.index)
+    open_df = open_df.where(open_df > 0).fillna(close_df)
+    return open_df, close_df
+
+
 # ==============================================================================
 # 1. 확장형 데이터 어댑터 아키텍처 (Adapter Architecture)
 # ==============================================================================
@@ -266,6 +837,7 @@ class YFinanceAdapter(BaseDataAdapter):
         except Exception as e:
             logger.debug(f"Failed to create cache dir: {e}")
         self._price_memory_cache: Dict[str, pd.DataFrame] = {}
+        self._ohlcv_memory_cache: Dict[str, Tuple[pd.DataFrame, pd.DataFrame]] = {}
         self._metrics_memory_cache: Dict[str, Dict[str, Any]] = {}
 
         # 대표 유니버스 기본 프리셋
@@ -464,76 +1036,155 @@ class YFinanceAdapter(BaseDataAdapter):
             return all_list
         return c_markets.get(market, [])
 
+    def get_ohlcv_history(
+        self,
+        tickers: List[str],
+        start_date: str,
+        end_date: str
+    ) -> Tuple[pd.DataFrame, pd.DataFrame]:
+        """
+        종목들의 수정 시가(Open) 및 수정 종가(Close) 히스토리를 동일 분할/배당 스케일로 반환.
+        - 1순위: yfinance (auto_adjust=True로 Open/Close 동일 스케일 정합)
+        - 2순위(누락/오프라인): 로컬 quant_cache/ 및 .quant_cache/ JSON 캐시 자동 로드
+        반환값: (open_df, close_df)
+        """
+        if not tickers:
+            return pd.DataFrame(), pd.DataFrame()
+
+        dedup_tickers = list(dict.fromkeys(tickers))
+        cache_key = f"{'_'.join(sorted(dedup_tickers)[:4])}_{len(dedup_tickers)}_{start_date}_{end_date}"
+        if cache_key in self._ohlcv_memory_cache:
+            return self._ohlcv_memory_cache[cache_key]
+
+        opens = pd.DataFrame()
+        closes = pd.DataFrame()
+
+        if not _is_yf_temporarily_offline():
+            try:
+                df = yf.download(
+                    tickers=dedup_tickers,
+                    start=start_date,
+                    end=end_date,
+                    progress=False,
+                    auto_adjust=True,
+                    group_by="ticker"
+                )
+
+                if df is not None and not df.empty:
+                    if len(dedup_tickers) == 1:
+                        t = dedup_tickers[0]
+                        if isinstance(df.columns, pd.MultiIndex):
+                            lvl0 = df.columns.get_level_values(0)
+                            if "Close" in lvl0:
+                                closes[t] = df["Close"].iloc[:, 0]
+                            elif "Adj Close" in lvl0:
+                                closes[t] = df["Adj Close"].iloc[:, 0]
+                            elif t in lvl0:
+                                sub = df[t]
+                                if "Close" in sub.columns:
+                                    closes[t] = sub["Close"]
+                                elif "Adj Close" in sub.columns:
+                                    closes[t] = sub["Adj Close"]
+                                if "Open" in sub.columns:
+                                    opens[t] = sub["Open"]
+                            if t not in opens.columns:
+                                if "Open" in lvl0:
+                                    opens[t] = df["Open"].iloc[:, 0]
+                        else:
+                            if "Close" in df.columns:
+                                closes[t] = df["Close"]
+                            elif "Adj Close" in df.columns:
+                                closes[t] = df["Adj Close"]
+                            if "Open" in df.columns:
+                                opens[t] = df["Open"]
+                    else:
+                        if isinstance(df.columns, pd.MultiIndex):
+                            level0 = df.columns.get_level_values(0)
+                            if "Close" in level0 or "Adj Close" in level0:
+                                sub_c = df["Close"] if "Close" in level0 else df["Adj Close"]
+                                sub_o = df["Open"] if "Open" in level0 else None
+                                for t in dedup_tickers:
+                                    if t in sub_c.columns:
+                                        closes[t] = sub_c[t]
+                                    if sub_o is not None and t in sub_o.columns:
+                                        opens[t] = sub_o[t]
+                            else:
+                                for t in dedup_tickers:
+                                    if t in level0:
+                                        sub = df[t]
+                                        if "Close" in sub.columns:
+                                            closes[t] = sub["Close"]
+                                        elif "Adj Close" in sub.columns:
+                                            closes[t] = sub["Adj Close"]
+                                        if "Open" in sub.columns:
+                                            opens[t] = sub["Open"]
+                        else:
+                            for t in dedup_tickers:
+                                if t in df.columns:
+                                    closes[t] = df[t]
+                                    opens[t] = df[t]
+                else:
+                    if len(dedup_tickers) >= 2 or any(t in {"SPY", "^KS11", "^KQ11", "^N225", "^HSI", "KRW=X"} for t in dedup_tickers):
+                        _mark_yf_offline(30.0)
+            except Exception as e:
+                logger.warning(f"Error downloading OHLCV via yfinance (falling back to local cache): {e}")
+                if len(dedup_tickers) >= 2 or any(t in {"SPY", "^KS11", "^KQ11", "^N225", "^HSI", "KRW=X"} for t in dedup_tickers):
+                    _mark_yf_offline(30.0)
+
+        # 누락된 티커 또는 오프라인 실패 시 로컬 quant_cache/ 폴백 병합
+        valid_loaded = {
+            t for t in dedup_tickers
+            if t in closes.columns and not closes[t].dropna().empty
+        }
+        missing_tickers = [t for t in dedup_tickers if t not in valid_loaded]
+
+        if missing_tickers:
+            local_o, local_c = _load_local_cached_ohlcv(missing_tickers, start_date, end_date)
+            if not local_c.empty:
+                if closes.empty:
+                    closes = local_c
+                    opens = local_o
+                else:
+                    for t in local_c.columns:
+                        if t not in valid_loaded:
+                            closes = closes.join(local_c[[t]], how="outer")
+                            opens = opens.join(local_o[[t]], how="outer")
+
+        if closes.empty:
+            return pd.DataFrame(), pd.DataFrame()
+
+        closes.index = pd.to_datetime(closes.index)
+        if getattr(closes.index, "tz", None) is not None:
+            closes.index = closes.index.tz_localize(None)
+        closes = closes.sort_index().loc[:, ~closes.columns.duplicated()]
+        closes = closes.ffill().dropna(how="all")
+
+        if opens.empty:
+            opens = closes.copy()
+        else:
+            opens.index = pd.to_datetime(opens.index)
+            if getattr(opens.index, "tz", None) is not None:
+                opens.index = opens.index.tz_localize(None)
+            opens = opens.sort_index().loc[:, ~opens.columns.duplicated()]
+            opens = opens.reindex(index=closes.index, columns=closes.columns)
+            opens = opens.where(opens > 0).fillna(closes)
+
+        result = (opens, closes)
+        self._ohlcv_memory_cache[cache_key] = result
+        self._price_memory_cache[cache_key] = closes
+        return result
+
     def get_price_history(self, tickers: List[str], start_date: str, end_date: str) -> pd.DataFrame:
         if not tickers:
             return pd.DataFrame()
 
-        cache_key = f"{'_'.join(sorted(tickers)[:4])}_{len(tickers)}_{start_date}_{end_date}"
+        dedup_tickers = list(dict.fromkeys(tickers))
+        cache_key = f"{'_'.join(sorted(dedup_tickers)[:4])}_{len(dedup_tickers)}_{start_date}_{end_date}"
         if cache_key in self._price_memory_cache:
             return self._price_memory_cache[cache_key]
 
-        try:
-            df = yf.download(
-                tickers=tickers,
-                start=start_date,
-                end=end_date,
-                progress=False,
-                auto_adjust=False,
-                group_by='ticker'
-            )
-            adj_closes = pd.DataFrame()
-
-            if df is None or df.empty:
-                return pd.DataFrame()
-
-            if len(tickers) == 1:
-                t = tickers[0]
-                if isinstance(df.columns, pd.MultiIndex):
-                    # MultiIndex인 경우
-                    if 'Adj Close' in df.columns.get_level_values(0):
-                        adj_closes[t] = df['Adj Close'].iloc[:, 0]
-                    elif 'Close' in df.columns.get_level_values(0):
-                        adj_closes[t] = df['Close'].iloc[:, 0]
-                else:
-                    if 'Adj Close' in df.columns:
-                        adj_closes[t] = df['Adj Close']
-                    elif 'Close' in df.columns:
-                        adj_closes[t] = df['Close']
-            else:
-                if isinstance(df.columns, pd.MultiIndex):
-                    level0 = df.columns.get_level_values(0)
-                    # 케이스 A: level 0 이 'Adj Close' 또는 'Close'인 경우 (df['Adj Close'][ticker])
-                    if 'Adj Close' in level0:
-                        sub = df['Adj Close']
-                        for t in tickers:
-                            if t in sub.columns:
-                                adj_closes[t] = sub[t]
-                    elif 'Close' in level0:
-                        sub = df['Close']
-                        for t in tickers:
-                            if t in sub.columns:
-                                adj_closes[t] = sub[t]
-                    # 케이스 B: level 0 이 티커인 경우 (df[ticker]['Adj Close'])
-                    else:
-                        for t in tickers:
-                            if t in df.columns:
-                                sub = df[t]
-                                if 'Adj Close' in sub.columns:
-                                    adj_closes[t] = sub['Adj Close']
-                                elif 'Close' in sub.columns:
-                                    adj_closes[t] = sub['Close']
-                else:
-                    for t in tickers:
-                        if t in df.columns:
-                            adj_closes[t] = df[t]
-
-            adj_closes = adj_closes.ffill().dropna(how='all')
-            adj_closes = adj_closes.loc[:, ~adj_closes.columns.duplicated()]
-            self._price_memory_cache[cache_key] = adj_closes
-            return adj_closes
-        except Exception as e:
-            logger.error(f"Error downloading price history via yfinance: {e}")
-            return pd.DataFrame()
+        _, closes = self.get_ohlcv_history(dedup_tickers, start_date, end_date)
+        return closes
 
     def get_fundamental_and_metrics(self, ticker: str, benchmark_series: Optional[pd.Series] = None) -> Dict[str, Any]:
         """
@@ -612,10 +1263,11 @@ class YFinanceAdapter(BaseDataAdapter):
         try:
             t = yf.Ticker(ticker)
             info = {}
-            try:
-                info = t.info or {}
-            except Exception as ie:
-                logger.debug(f"t.info failed for {ticker}: {ie}")
+            if not _is_yf_temporarily_offline():
+                try:
+                    info = t.info or {}
+                except Exception as ie:
+                    logger.debug(f"t.info failed for {ticker}: {ie}")
 
             # 기본 재무정보 추출
             mc = _safe_float(info.get("marketCap")) or 0.0
@@ -650,6 +1302,8 @@ class YFinanceAdapter(BaseDataAdapter):
 
             # ── 재무제표 (Financials, Balance Sheet, Cashflow) 상세 파싱 ────────
             try:
+                if _is_yf_temporarily_offline():
+                    raise ConnectionError("yfinance temporarily offline")
                 # yfinance v0.2+ 및 레거시 속성 모두 호환
                 fin = getattr(t, "income_stmt", None)
                 if fin is None or fin.empty:
@@ -894,62 +1548,67 @@ class YFinanceAdapter(BaseDataAdapter):
 
             # ── 주가 히스토리 기반 기술적/모멘텀/리스크 지표 계산 (NaN/None 방어) ───
             try:
-                hist = t.history(period="1y")
-                if not hist.empty and "Close" in hist.columns:
+                hist = None if _is_yf_temporarily_offline() else t.history(period="1y")
+                closes = pd.Series(dtype=float)
+                if hist is not None and not hist.empty and "Close" in hist.columns:
                     closes = hist["Close"].dropna()
-                    if len(closes) >= 20:
-                        latest_p = _safe_float(closes.iloc[-1])
-                        if latest_p and latest_p > 0:
-                            n = len(closes)
-                            # 1M(21일), 3M(63일), 6M(126일), 12M(200일+) 모멘텀
-                            p_22 = _safe_float(closes.iloc[-22]) if n >= 22 else None
-                            if p_22 and p_22 > 0:
-                                m["momentum_1m"] = round(float((latest_p / p_22 - 1.0) * 100), 2)
-                            p_64 = _safe_float(closes.iloc[-64]) if n >= 64 else None
-                            if p_64 and p_64 > 0:
-                                m["momentum_3m"] = round(float((latest_p / p_64 - 1.0) * 100), 2)
-                            p_127 = _safe_float(closes.iloc[-127]) if n >= 127 else None
-                            if p_127 and p_127 > 0:
-                                m["momentum_6m"] = round(float((latest_p / p_127 - 1.0) * 100), 2)
-                            p_0 = _safe_float(closes.iloc[0]) if n >= 200 else None
-                            if p_0 and p_0 > 0:
-                                m["momentum_12m"] = round(float((latest_p / p_0 - 1.0) * 100), 2)
+                else:
+                    local_pair = _load_single_ticker_local_ohlcv(ticker)
+                    if local_pair is not None:
+                        closes = local_pair[1].dropna().tail(260)
+                if len(closes) >= 20:
+                    latest_p = _safe_float(closes.iloc[-1])
+                    if latest_p and latest_p > 0:
+                        n = len(closes)
+                        # 1M(21일), 3M(63일), 6M(126일), 12M(200일+) 모멘텀
+                        p_22 = _safe_float(closes.iloc[-22]) if n >= 22 else None
+                        if p_22 and p_22 > 0:
+                            m["momentum_1m"] = round(float((latest_p / p_22 - 1.0) * 100), 2)
+                        p_64 = _safe_float(closes.iloc[-64]) if n >= 64 else None
+                        if p_64 and p_64 > 0:
+                            m["momentum_3m"] = round(float((latest_p / p_64 - 1.0) * 100), 2)
+                        p_127 = _safe_float(closes.iloc[-127]) if n >= 127 else None
+                        if p_127 and p_127 > 0:
+                            m["momentum_6m"] = round(float((latest_p / p_127 - 1.0) * 100), 2)
+                        p_0 = _safe_float(closes.iloc[0]) if n >= 200 else None
+                        if p_0 and p_0 > 0:
+                            m["momentum_12m"] = round(float((latest_p / p_0 - 1.0) * 100), 2)
 
-                            # 52주 신고가 대비 괴리율
-                            max_52w = _safe_float(closes.max())
-                            if max_52w and max_52w > 0:
-                                m["high_52w_ratio"] = round(float((latest_p / max_52w - 1.0) * 100), 2)
+                        # 52주 신고가 대비 괴리율
+                        max_52w = _safe_float(closes.max())
+                        if max_52w and max_52w > 0:
+                            m["high_52w_ratio"] = round(float((latest_p / max_52w - 1.0) * 100), 2)
 
-                            # RSI (14일)
-                            m["rsi_14"] = _calc_rsi(closes, period=14)
+                        # RSI (14일)
+                        m["rsi_14"] = _calc_rsi(closes, period=14)
 
-                            # 일별 수익률 기반 연율화 변동성, 샤프, 소르티노
-                            daily_rets = closes.pct_change().dropna()
-                            if len(daily_rets) > 30:
-                                vol = _safe_float(daily_rets.std())
-                                if vol and vol > 1e-6:
-                                    ann_vol = vol * np.sqrt(252)
-                                    m["volatility"] = round(float(ann_vol * 100), 2)
-                                    ann_ret = float(daily_rets.mean()) * 252
-                                    rf = 0.03
-                                    m["sharpe"] = round(float((ann_ret - rf) / ann_vol), 2)
+                        # 일별 수익률 기반 연율화 변동성, 샤프, 소르티노
+                        daily_rets = closes.pct_change().dropna()
+                        if len(daily_rets) > 30:
+                            vol = _safe_float(daily_rets.std())
+                            if vol and vol > 1e-6:
+                                ann_vol = vol * np.sqrt(252)
+                                m["volatility"] = round(float(ann_vol * 100), 2)
+                                ann_ret = float(daily_rets.mean()) * 252
+                                rf = 0.03
+                                m["sharpe"] = round(float((ann_ret - rf) / ann_vol), 2)
 
-                                    downside = daily_rets[daily_rets < 0]
-                                    if not downside.empty:
-                                        d_std = _safe_float(downside.std())
-                                        if d_std and d_std > 1e-6:
-                                            downside_vol = d_std * np.sqrt(252)
-                                            m["sortino"] = round(float((ann_ret - rf) / downside_vol), 2)
+                                downside = daily_rets[daily_rets < 0]
+                                if not downside.empty:
+                                    d_std = _safe_float(downside.std())
+                                    if d_std and d_std > 1e-6:
+                                        downside_vol = d_std * np.sqrt(252)
+                                        m["sortino"] = round(float((ann_ret - rf) / downside_vol), 2)
 
-                                # 벤치마크 대비 Beta 직접 계산
-                                if m["beta"] is None and benchmark_series is not None and not benchmark_series.empty:
-                                    bm_rets = benchmark_series.pct_change().dropna()
-                                    aligned = pd.concat([daily_rets, bm_rets], axis=1, join="inner").dropna()
-                                    if len(aligned) > 30:
-                                        cov = np.cov(aligned.iloc[:, 0], aligned.iloc[:, 1])[0, 1]
-                                        var_bm = np.var(aligned.iloc[:, 1])
-                                        if var_bm > 1e-7:
-                                            m["beta"] = round(float(cov / var_bm), 2)
+                            # 벤치마크 대비 Beta 직접 계산
+                            if m["beta"] is None and benchmark_series is not None and not benchmark_series.empty:
+                                bm_rets = benchmark_series.pct_change().dropna()
+                                aligned = pd.concat([daily_rets, bm_rets], axis=1, join="inner").dropna()
+                                if len(aligned) > 30:
+                                    cov = np.cov(aligned.iloc[:, 0], aligned.iloc[:, 1])[0, 1]
+                                    var_bm = np.var(aligned.iloc[:, 1])
+                                    if var_bm > 1e-7:
+                                        m["beta"] = round(float(cov / var_bm), 2)
             except Exception as pe:
                 logger.debug(f"Price history metrics error for {ticker}: {pe}")
 
@@ -1371,6 +2030,9 @@ class QuantDataManager:
 
     def get_price_history(self, tickers: List[str], start_date: str, end_date: str) -> pd.DataFrame:
         return self.primary_adapter.get_price_history(tickers, start_date, end_date)
+
+    def get_ohlcv_history(self, tickers: List[str], start_date: str, end_date: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
+        return self.primary_adapter.get_ohlcv_history(tickers, start_date, end_date)
 
     def get_metrics_for_tickers(self, tickers: List[str], benchmark_series: Optional[pd.Series] = None) -> List[Dict[str, Any]]:
         """
@@ -2532,8 +3194,15 @@ def execute_screener(
 # ==============================================================================
 
 
+_USDKRW_CACHE: Dict[str, Any] = {"rate": None, "ts": 0.0}
+
+
 def _fetch_live_usdkrw_rate() -> float:
-    """실시간 원/달러(USD/KRW) 환율 조회 (yfinance KRW=X -> 네이버 금융 -> 폴백 1400.0)"""
+    """실시간 원/달러(USD/KRW) 환율 조회 (10분 메모리 캐시 -> yfinance KRW=X -> 네이버 금융 -> 폴백 1400.0)"""
+    now_ts = datetime.now().timestamp()
+    if _USDKRW_CACHE["rate"] is not None and (now_ts - float(_USDKRW_CACHE["ts"])) < 600.0:
+        return float(_USDKRW_CACHE["rate"])
+
     try:
         tk = yf.Ticker("KRW=X")
         hist = tk.history(period="5d")
@@ -2542,7 +3211,10 @@ def _fetch_live_usdkrw_rate() -> float:
             if not closes.empty:
                 rate = float(closes.iloc[-1])
                 if math.isfinite(rate) and 800.0 < rate < 2500.0:
-                    return round(rate, 2)
+                    val = round(rate, 2)
+                    _USDKRW_CACHE["rate"] = val
+                    _USDKRW_CACHE["ts"] = now_ts
+                    return val
     except Exception:
         pass
 
@@ -2550,7 +3222,7 @@ def _fetch_live_usdkrw_rate() -> float:
         res = requests.get(
             "https://m.stock.naver.com/front-api/marketIndex/productDetail?category=exchange&reutersCode=FX_USDKRW",
             headers={"User-Agent": "Mozilla/5.0"},
-            timeout=5,
+            timeout=2,
         )
         if res.status_code == 200:
             jd = res.json()
@@ -2558,11 +3230,612 @@ def _fetch_live_usdkrw_rate() -> float:
             if raw_p:
                 rate = float(raw_p)
                 if math.isfinite(rate) and 800.0 < rate < 2500.0:
-                    return round(rate, 2)
+                    val = round(rate, 2)
+                    _USDKRW_CACHE["rate"] = val
+                    _USDKRW_CACHE["ts"] = now_ts
+                    return val
     except Exception:
         pass
 
+    _USDKRW_CACHE["rate"] = 1400.0
+    _USDKRW_CACHE["ts"] = now_ts
     return 1400.0
+
+
+_REBALANCE_BASE_TRADING_DAYS = {
+    "1W": 5, "W": 5,
+    "1M": 21, "M": 21,
+    "3M": 63, "Q": 63,
+    "6M": 126, "SA": 126,
+    "1Y": 252, "Y": 252,
+}
+
+
+def _build_rebalance_dates(
+    dates: pd.DatetimeIndex,
+    rebalance_period: str = "1M",
+    interval_days: Optional[int] = None
+) -> List[pd.Timestamp]:
+    """
+    리밸런싱 시그널 발생 거래일 목록 생성 (항상 실제 거래일 Index 반환).
+    - interval_days 지정 시: 거래일 기준 매 interval_days 마다 시그널 생성 (파라미터 안정성 ±15% 테스트용)
+    - 마지막 거래일(dates[-1])에는 익일 체결 여지가 없으므로 불필요한 말일 신규 시그널 제외 (len > 1)
+    """
+    if len(dates) == 0:
+        return []
+    if len(dates) == 1:
+        return [dates[0]]
+
+    last_signal_cutoff = dates[-2]
+
+    if interval_days is not None and interval_days > 0:
+        step = max(1, int(interval_days))
+        rebal = [dates[idx] for idx in range(0, len(dates) - 1, step)]
+        return rebal if rebal else [dates[0]]
+
+    rp_clean = str(rebalance_period or "Q").upper().strip()
+    m_days = re.match(r"^(\d+)D$", rp_clean)
+    if m_days:
+        step = max(1, int(m_days.group(1)))
+        rebal = [dates[idx] for idx in range(0, len(dates) - 1, step)]
+        return rebal if rebal else [dates[0]]
+
+    rule_map = {
+        "1W": "W-FRI", "W": "W-FRI",
+        "1M": "ME", "M": "ME",
+        "3M": "QE", "Q": "QE",
+        "6M": "2QE", "SA": "2QE",
+        "1Y": "YE", "Y": "YE",
+    }
+    resample_rule = rule_map.get(rp_clean, "QE")
+    idx_series = pd.Series(dates, index=dates)
+    rebal = idx_series.resample(resample_rule).last().dropna().tolist()
+    if not rebal or rebal[0] > dates[0]:
+        rebal = [dates[0]] + rebal
+
+    # 중복 제거 및 마지막 거래일 제외 (익일 시가 체결 정합)
+    dedup: List[pd.Timestamp] = []
+    seen = set()
+    for dt in rebal:
+        if dt <= last_signal_cutoff and dt not in seen:
+            seen.add(dt)
+            dedup.append(dt)
+    if not dedup:
+        dedup = [dates[0]]
+    return dedup
+
+
+def _simulate_portfolio(
+    open_df: pd.DataFrame,
+    close_df: pd.DataFrame,
+    valid_candidate_tickers: List[str],
+    df_candidates: pd.DataFrame,
+    initial_capital: float,
+    rebalance_period: str = "1M",
+    top_n: int = 10,
+    fee_bps: float = 10.0,
+    slippage_bps: float = 5.0,
+    next_open_execution: bool = True,
+    lookback_days: int = 60,
+    stop_loss_pct: Optional[float] = None,
+    rebalance_interval_days: Optional[int] = None,
+    factors: Optional[List[Any]] = None,
+    weight_mode: str = "equal",
+    dynamic_weight_config: Optional[Dict[str, Any]] = None,
+    optimize_weight_config: Optional[Dict[str, Any]] = None,
+    alias_map: Optional[Dict[str, str]] = None,
+    backtest_currency: str = "KRW",
+    compute_factor_weights: bool = True,
+) -> Dict[str, Any]:
+    """
+    현실적 체결/비용 모델 기반 일별 포트폴리오 시뮬레이션 엔진.
+    - Look-ahead Bias 차단 (`next_open_execution=True`):
+      t일 종가 기준 시그널(리밸런싱/손절) 확정 -> t+1일 시가(`Open[t+1]`)에 체결.
+      (`next_open_execution=False` 시 비교 테스트용으로 t일 종가(`Close[t]`) 체결)
+    - 현실적 거래비용 모델 (`fee_bps`, `slippage_bps`):
+      매수 체결가 = raw_price * (1 + r), 매도 체결가 = raw_price * (1 - r), r = (fee_bps + slippage_bps) / 10000.
+      자기조달(self-financing) 회전율 방정식으로 매수/매도 양방향 비용을 정확히 차감.
+    """
+    dates = close_df.index
+    n_dates = len(dates)
+    portfolio_values = pd.Series(index=dates, dtype=float)
+    if n_dates == 0:
+        return {
+            "portfolio_values": portfolio_values,
+            "rebalance_history": [],
+            "trade_events": [],
+            "applied_weights_history": {},
+            "latest_factor_weights": {},
+            "latest_opt_diagnostics": {},
+            "total_cost_paid": 0.0,
+        }
+
+    one_way_rate = max(0.0, min(0.5, (float(fee_bps) + float(slippage_bps)) / 10000.0))
+    eff_lookback = max(5, int(lookback_days or 60))
+    eff_top_n = max(1, int(top_n or 1))
+    rebalance_dates = _build_rebalance_dates(dates, rebalance_period, interval_days=rebalance_interval_days)
+
+    cash = float(initial_capital)
+    current_shares: Dict[str, float] = {}
+    entry_prices: Dict[str, float] = {}
+    last_known_price: Dict[str, float] = {}
+    pending_rebalance: Optional[Dict[str, Any]] = None
+    pending_stop_exits: List[Tuple[pd.Timestamp, str]] = []
+
+    rebalance_history: List[Dict[str, Any]] = []
+    trade_events: List[Dict[str, Any]] = []
+    applied_weights_history: Dict[str, Dict[str, float]] = {}
+    latest_factor_weights: Dict[str, float] = {}
+    latest_opt_diagnostics: Dict[str, Any] = {}
+    prev_raw_weights: Optional[Dict[str, float]] = None
+    total_cost_paid = 0.0
+
+    w_mode_lower = (weight_mode or "equal").lower()
+    alias_map = alias_map or {}
+    dec_places = 2 if backtest_currency == "USD" else 0
+    candidate_order_rank = {t: idx for idx, t in enumerate(valid_candidate_tickers)}
+
+    def _get_raw_price(dt: pd.Timestamp, ticker: str, use_open: bool) -> Optional[float]:
+        df_src = open_df if use_open else close_df
+        p = _safe_float(df_src.loc[dt, ticker]) if (ticker in df_src.columns and dt in df_src.index) else None
+        if p is not None and p > 0:
+            return p
+        if use_open:
+            p_c = _safe_float(close_df.loc[dt, ticker]) if (ticker in close_df.columns and dt in close_df.index) else None
+            if p_c is not None and p_c > 0:
+                return p_c
+        return last_known_price.get(ticker)
+
+    def _execute_rebalance(
+        exec_dt: pd.Timestamp,
+        signal_dt: pd.Timestamp,
+        chosen_tickers: List[str],
+        pct_weights: Dict[str, float],
+        use_open: bool
+    ) -> None:
+        nonlocal cash, current_shares, entry_prices, total_cost_paid
+
+        all_involved = list(dict.fromkeys(list(current_shares.keys()) + list(chosen_tickers)))
+        raw_prices: Dict[str, float] = {}
+        for t in all_involved:
+            rp = _get_raw_price(exec_dt, t, use_open=use_open)
+            if rp is not None and rp > 0:
+                raw_prices[t] = rp
+
+        chosen_valid = [t for t in chosen_tickers if t in raw_prices]
+        v_old: Dict[str, float] = {
+            t: current_shares[t] * raw_prices[t]
+            for t in current_shares
+            if t in raw_prices and current_shares[t] > 0
+        }
+        pre_equity = cash + sum(v_old.values())
+        if pre_equity <= 0:
+            return
+
+        r = one_way_rate
+
+        if not chosen_valid:
+            # 전량 매도 후 현금 보유
+            sell_notional = sum(v_old.values())
+            proceeds = sell_notional * (1.0 - r)
+            cost_paid = sell_notional * r
+            cash = cash + proceeds
+            current_shares = {}
+            entry_prices = {}
+            total_cost_paid += cost_paid
+            ev = {
+                "date": exec_dt.strftime("%Y-%m-%d"),
+                "signal_date": signal_dt.strftime("%Y-%m-%d"),
+                "execution_date": exec_dt.strftime("%Y-%m-%d"),
+                "execution_price_type": "next_open" if use_open else "same_close",
+                "event_type": "rebalance",
+                "tickers": [],
+                "execution_prices": {t: round(raw_prices[t], 4) for t in v_old},
+                "effective_fill_prices": {t: round(raw_prices[t] * (1.0 - r), 4) for t in v_old},
+                "turnover": round(sell_notional / max(pre_equity, 1e-9), 4),
+                "cost_amount": round(cost_paid, 4),
+                "capital": round(cash, dec_places),
+                "factor_weights": pct_weights,
+            }
+            rebalance_history.append(ev)
+            trade_events.append({
+                "signal_date": ev["signal_date"],
+                "execution_date": ev["execution_date"],
+                "event_type": "rebalance",
+                "pre_equity": pre_equity,
+                "post_equity": cash,
+                "cost_amount": cost_paid,
+            })
+            return
+
+        w_each = 1.0 / len(chosen_valid)
+        w_target: Dict[str, float] = {t: (w_each if t in chosen_valid else 0.0) for t in all_involved if t in raw_prices}
+
+        # 자기조달(Self-Financing) 리밸런싱 후 순자산 E_post 정확 해 산출
+        e_post = pre_equity
+        active_tickers = list(w_target.keys())
+        for _ in range(5):
+            num = cash
+            den = 0.0
+            for t in active_tickers:
+                vo = v_old.get(t, 0.0)
+                wt = w_target[t]
+                if vo > wt * e_post + 1e-12:      # 매도(축소/청산) 레그: raw * (1 - r)
+                    num += vo * (1.0 - r)
+                    den += wt * (1.0 - r)
+                elif vo < wt * e_post - 1e-12:    # 매수(편입/증액) 레그: raw * (1 + r)
+                    num += vo * (1.0 + r)
+                    den += wt * (1.0 + r)
+                else:
+                    num += vo
+                    den += wt
+            new_e = (num / den) if den > 1e-12 else pre_equity
+            if abs(new_e - e_post) <= 1e-9 * max(1.0, e_post):
+                e_post = new_e
+                break
+            e_post = new_e
+
+        e_post = max(0.0, e_post)
+        sell_notional = 0.0
+        buy_notional = 0.0
+        eff_fill_prices: Dict[str, float] = {}
+        new_shares: Dict[str, float] = {}
+        new_entry_prices: Dict[str, float] = {}
+
+        for t in active_tickers:
+            vo = v_old.get(t, 0.0)
+            vt = w_target[t] * e_post
+            rp = raw_prices[t]
+            if vo > vt + 1e-12:
+                sell_notional += (vo - vt)
+                eff_fill_prices[t] = round(rp * (1.0 - r), 4)
+            elif vt > vo + 1e-12:
+                buy_notional += (vt - vo)
+                eff_fill_prices[t] = round(rp * (1.0 + r), 4)
+            else:
+                eff_fill_prices[t] = round(rp, 4)
+
+            if t in chosen_valid and vt > 0:
+                new_shares[t] = vt / rp
+                if t not in entry_prices or vt > vo + 1e-12:
+                    new_entry_prices[t] = rp * (1.0 + r)
+                else:
+                    new_entry_prices[t] = entry_prices[t]
+
+        cost_paid = max(0.0, pre_equity - e_post)
+        turnover = (sell_notional + buy_notional) / (2.0 * pre_equity) if pre_equity > 0 else 0.0
+        cash = 0.0
+        current_shares = new_shares
+        entry_prices = new_entry_prices
+        total_cost_paid += cost_paid
+
+        ev = {
+            "date": exec_dt.strftime("%Y-%m-%d"),
+            "signal_date": signal_dt.strftime("%Y-%m-%d"),
+            "execution_date": exec_dt.strftime("%Y-%m-%d"),
+            "execution_price_type": "next_open" if use_open else "same_close",
+            "event_type": "rebalance",
+            "tickers": chosen_valid,
+            "execution_prices": {t: round(raw_prices[t], 4) for t in active_tickers},
+            "effective_fill_prices": eff_fill_prices,
+            "turnover": round(turnover, 4),
+            "cost_amount": round(cost_paid, 4),
+            "capital": round(e_post, dec_places),
+            "factor_weights": pct_weights,
+        }
+        rebalance_history.append(ev)
+        trade_events.append({
+            "signal_date": ev["signal_date"],
+            "execution_date": ev["execution_date"],
+            "event_type": "rebalance",
+            "pre_equity": pre_equity,
+            "post_equity": e_post,
+            "cost_amount": cost_paid,
+        })
+
+    def _execute_stop_exit(
+        exec_dt: pd.Timestamp,
+        signal_dt: pd.Timestamp,
+        ticker: str,
+        use_open: bool
+    ) -> None:
+        nonlocal cash, current_shares, entry_prices, total_cost_paid
+        shares = current_shares.get(ticker, 0.0)
+        if shares <= 0:
+            return
+        rp = _get_raw_price(exec_dt, ticker, use_open=use_open)
+        if rp is None or rp <= 0:
+            return
+
+        # 매도 전 전체 평가액 계산
+        pre_equity = cash
+        for t_held, sh_held in current_shares.items():
+            p_h = _get_raw_price(exec_dt, t_held, use_open=use_open) or 0.0
+            pre_equity += sh_held * p_h
+
+        r = one_way_rate
+        sell_notional = shares * rp
+        proceeds = sell_notional * (1.0 - r)
+        cost_paid = sell_notional * r
+        cash += proceeds
+        del current_shares[ticker]
+        entry_prices.pop(ticker, None)
+        total_cost_paid += cost_paid
+        post_equity = max(0.0, pre_equity - cost_paid)
+
+        ev = {
+            "date": exec_dt.strftime("%Y-%m-%d"),
+            "signal_date": signal_dt.strftime("%Y-%m-%d"),
+            "execution_date": exec_dt.strftime("%Y-%m-%d"),
+            "execution_price_type": "next_open" if use_open else "same_close",
+            "event_type": "stop_loss",
+            "tickers": list(current_shares.keys()),
+            "exited_ticker": ticker,
+            "execution_prices": {ticker: round(rp, 4)},
+            "effective_fill_prices": {ticker: round(rp * (1.0 - r), 4)},
+            "turnover": round(sell_notional / max(pre_equity, 1e-9), 4),
+            "cost_amount": round(cost_paid, 4),
+            "capital": round(post_equity, dec_places),
+            "factor_weights": latest_factor_weights,
+        }
+        rebalance_history.append(ev)
+        trade_events.append({
+            "signal_date": ev["signal_date"],
+            "execution_date": ev["execution_date"],
+            "event_type": "stop_loss",
+            "pre_equity": pre_equity,
+            "post_equity": post_equity,
+            "cost_amount": cost_paid,
+        })
+
+    current_rebalance_idx = 0
+
+    for i in range(n_dates):
+        curr_dt = dates[i]
+
+        # 1) 당일 시가(Open) 유효가격 갱신
+        for t in valid_candidate_tickers:
+            if t in open_df.columns:
+                po = _safe_float(open_df.iloc[i][t])
+                if po is not None and po > 0:
+                    last_known_price[t] = po
+
+        # 2) OPEN 체결 단계 (next_open_execution=True 시 전일 종가 시그널을 금일 시가에 체결)
+        if next_open_execution:
+            if pending_stop_exits:
+                for sig_dt, stop_t in pending_stop_exits:
+                    _execute_stop_exit(curr_dt, sig_dt, stop_t, use_open=True)
+                pending_stop_exits = []
+
+            if pending_rebalance is not None:
+                _execute_rebalance(
+                    exec_dt=curr_dt,
+                    signal_dt=pending_rebalance["signal_date"],
+                    chosen_tickers=pending_rebalance["tickers"],
+                    pct_weights=pending_rebalance["factor_weights"],
+                    use_open=True,
+                )
+                pending_rebalance = None
+
+        # 3) 당일 종가(Close) 유효가격 갱신
+        for t in valid_candidate_tickers:
+            if t in close_df.columns:
+                pc = _safe_float(close_df.iloc[i][t])
+                if pc is not None and pc > 0:
+                    last_known_price[t] = pc
+
+        # 4) SIGNAL 평가 단계 (반드시 당일 종가까지 close_df.iloc[:i+1]만 사용 -> Look-ahead 완전 차단)
+        is_rebal_signal = (
+            current_rebalance_idx < len(rebalance_dates)
+            and curr_dt >= rebalance_dates[current_rebalance_idx]
+        )
+
+        if is_rebal_signal:
+            pct_weights: Dict[str, float] = {}
+            if compute_factor_weights:
+                if w_mode_lower == "optimize":
+                    curr_factor_weights, curr_diag = calculate_optimized_factor_weights(
+                        factors=factors or [],
+                        price_df=close_df.iloc[:i + 1],
+                        current_dt=curr_dt,
+                        df_stocks=df_candidates,
+                        weight_mode="optimize",
+                        optimize_cfg=optimize_weight_config,
+                        alias_map=alias_map,
+                        prev_weights=prev_raw_weights,
+                    )
+                    prev_raw_weights = curr_factor_weights
+                    latest_opt_diagnostics = curr_diag
+                else:
+                    curr_factor_weights = calculate_dynamic_factor_weights(
+                        factors=factors or [],
+                        price_df=close_df.iloc[:i + 1],
+                        current_dt=curr_dt,
+                        df_stocks=df_candidates,
+                        weight_mode=weight_mode,
+                        dynamic_cfg=dynamic_weight_config,
+                        alias_map=alias_map,
+                    )
+                pct_weights = {k: round(v * 100.0, 1) for k, v in curr_factor_weights.items()}
+                applied_weights_history[curr_dt.strftime("%Y-%m-%d")] = pct_weights
+                latest_factor_weights = pct_weights
+
+            sub_prices = close_df.iloc[:i + 1][valid_candidate_tickers]
+            min_bars = min(20, eff_lookback)
+            scores: Dict[str, Tuple[float, int]] = {}
+            for t in valid_candidate_tickers:
+                series = sub_prices[t].dropna()
+                if len(series) >= min_bars:
+                    p_last = _safe_float(series.iloc[-1])
+                    p_past = _safe_float(series.iloc[max(-eff_lookback, -len(series))])
+                    if p_last and p_past and p_past > 0:
+                        mom = (p_last / p_past) - 1.0
+                        scores[t] = (mom, -candidate_order_rank[t])
+                    else:
+                        scores[t] = (-999.0, -candidate_order_rank[t])
+                else:
+                    # 초기 구간(이력 부족)은 스크리너 랭킹 순서 보존
+                    scores[t] = (-999.0, -candidate_order_rank[t])
+
+            sorted_tickers = sorted(scores.keys(), key=lambda x: scores[x], reverse=True)
+            chosen_tickers = sorted_tickers[:min(eff_top_n, len(sorted_tickers))]
+            current_rebalance_idx += 1
+
+            if next_open_execution:
+                if i < n_dates - 1:
+                    pending_rebalance = {
+                        "signal_date": curr_dt,
+                        "tickers": chosen_tickers,
+                        "factor_weights": pct_weights,
+                    }
+            else:
+                _execute_rebalance(
+                    exec_dt=curr_dt,
+                    signal_dt=curr_dt,
+                    chosen_tickers=chosen_tickers,
+                    pct_weights=pct_weights,
+                    use_open=False,
+                )
+        elif stop_loss_pct is not None and stop_loss_pct > 0 and current_shares:
+            stop_ratio = 1.0 - (float(stop_loss_pct) / 100.0)
+            triggered_tickers = []
+            for t_held in list(current_shares.keys()):
+                ep = entry_prices.get(t_held)
+                pc = _safe_float(close_df.iloc[i][t_held]) if t_held in close_df.columns else None
+                if ep and ep > 0 and pc and pc > 0 and pc <= ep * stop_ratio:
+                    triggered_tickers.append(t_held)
+            if triggered_tickers:
+                if next_open_execution:
+                    if i < n_dates - 1:
+                        for st in triggered_tickers:
+                            pending_stop_exits.append((curr_dt, st))
+                else:
+                    for st in triggered_tickers:
+                        _execute_stop_exit(curr_dt, curr_dt, st, use_open=False)
+
+        # 5) 당일 종가 기준 시가평가 (Mark-to-Market)
+        day_val = cash
+        for t_held, shares in current_shares.items():
+            pc = _safe_float(close_df.iloc[i][t_held]) if t_held in close_df.columns else None
+            px = pc if (pc is not None and pc > 0) else last_known_price.get(t_held, 0.0)
+            day_val += shares * px
+        portfolio_values.iloc[i] = day_val
+
+    portfolio_values = portfolio_values.ffill().fillna(initial_capital)
+    return {
+        "portfolio_values": portfolio_values,
+        "rebalance_history": rebalance_history,
+        "trade_events": trade_events,
+        "applied_weights_history": applied_weights_history,
+        "latest_factor_weights": latest_factor_weights,
+        "latest_opt_diagnostics": latest_opt_diagnostics,
+        "total_cost_paid": total_cost_paid,
+    }
+
+
+def _calc_curve_summary(
+    portfolio_values: pd.Series,
+    dates: pd.DatetimeIndex,
+    initial_capital: float
+) -> Tuple[float, float]:
+    """수익률 곡선의 전체 (CAGR %, Sharpe) 빠른 산출"""
+    if portfolio_values is None or len(portfolio_values) < 2 or initial_capital <= 0:
+        return 0.0, 0.0
+    end_val = float(portfolio_values.iloc[-1])
+    total_ret = (end_val / initial_capital) - 1.0
+    days = max(1, (dates[-1] - dates[0]).days)
+    years = days / 365.25
+    if years > 0.1 and end_val > 0:
+        cagr = ((end_val / initial_capital) ** (1.0 / years) - 1.0) * 100.0
+    else:
+        cagr = total_ret * 100.0
+
+    daily_rets = portfolio_values.pct_change().dropna()
+    vol = float(daily_rets.std() * np.sqrt(252)) if len(daily_rets) > 1 else 0.0
+    sharpe = float((daily_rets.mean() * 252 - 0.03) / vol) if vol > 1e-6 else 0.0
+    return round(float(cagr), 2), round(float(sharpe), 2)
+
+
+def _compute_param_stability(
+    open_df: pd.DataFrame,
+    close_df: pd.DataFrame,
+    valid_candidate_tickers: List[str],
+    df_candidates: pd.DataFrame,
+    initial_capital: float,
+    rebalance_period: str,
+    top_n: int,
+    fee_bps: float,
+    slippage_bps: float,
+    next_open_execution: bool,
+    lookback_days: int,
+    stop_loss_pct: Optional[float],
+    base_cagr: float,
+    base_sharpe: float,
+    backtest_currency: str = "KRW",
+) -> List[Dict[str, Any]]:
+    """
+    핵심 파라미터(리밸런싱 주기, 모멘텀 룩백, 선택적 손절 기준)를 ±15% 변동시켜
+    파라미터 안정성(평원 vs 절벽) 프로파일 산출.
+    """
+    dates = close_df.index
+    if len(dates) < 4 or not valid_candidate_tickers:
+        return [{"label": "기준 (0%)", "cagr": round(float(base_cagr), 2), "sharpe": round(float(base_sharpe), 2)}]
+
+    rp_clean = str(rebalance_period or "Q").upper().strip()
+    m_days = re.match(r"^(\d+)D$", rp_clean)
+    base_rebal_days = int(m_days.group(1)) if m_days else _REBALANCE_BASE_TRADING_DAYS.get(rp_clean, 63)
+
+    rebal_minus = max(3, int(round(base_rebal_days * 0.85)))
+    rebal_plus = max(base_rebal_days + 1, int(round(base_rebal_days * 1.15)))
+    lb_base = max(5, int(lookback_days or 60))
+    lb_minus = max(5, int(round(lb_base * 0.85)))
+    lb_plus = max(lb_base + 1, int(round(lb_base * 1.15)))
+
+    def _run_variant(lb_val: int, rebal_int: Optional[int], sl_val: Optional[float]) -> Tuple[float, float]:
+        sim = _simulate_portfolio(
+            open_df=open_df,
+            close_df=close_df,
+            valid_candidate_tickers=valid_candidate_tickers,
+            df_candidates=df_candidates,
+            initial_capital=initial_capital,
+            rebalance_period=rebalance_period,
+            top_n=top_n,
+            fee_bps=fee_bps,
+            slippage_bps=slippage_bps,
+            next_open_execution=next_open_execution,
+            lookback_days=lb_val,
+            stop_loss_pct=sl_val,
+            rebalance_interval_days=rebal_int,
+            weight_mode="equal",
+            backtest_currency=backtest_currency,
+            compute_factor_weights=False,
+        )
+        return _calc_curve_summary(sim["portfolio_values"], dates, initial_capital)
+
+    stability: List[Dict[str, Any]] = []
+
+    c_rm, s_rm = _run_variant(lb_base, rebal_minus, stop_loss_pct)
+    stability.append({"label": "리밸런싱 -15%", "cagr": c_rm, "sharpe": s_rm})
+
+    c_lm, s_lm = _run_variant(lb_minus, None, stop_loss_pct)
+    stability.append({"label": "룩백 -15%", "cagr": c_lm, "sharpe": s_lm})
+
+    stability.append({"label": "기준 (0%)", "cagr": round(float(base_cagr), 2), "sharpe": round(float(base_sharpe), 2)})
+
+    c_lp, s_lp = _run_variant(lb_plus, None, stop_loss_pct)
+    stability.append({"label": "룩백 +15%", "cagr": c_lp, "sharpe": s_lp})
+
+    c_rp, s_rp = _run_variant(lb_base, rebal_plus, stop_loss_pct)
+    stability.append({"label": "리밸런싱 +15%", "cagr": c_rp, "sharpe": s_rp})
+
+    if stop_loss_pct is not None and stop_loss_pct > 0:
+        c_slm, s_slm = _run_variant(lb_base, None, round(float(stop_loss_pct) * 0.85, 2))
+        c_slp, s_slp = _run_variant(lb_base, None, round(float(stop_loss_pct) * 1.15, 2))
+        stability.append({"label": "손절 -15%", "cagr": c_slm, "sharpe": s_slm})
+        stability.append({"label": "손절 +15%", "cagr": c_slp, "sharpe": s_slp})
+
+    return stability
+
 
 def execute_backtest(
     country: str = "KR",
@@ -2576,18 +3849,49 @@ def execute_backtest(
     initial_capital: float = 10000000.0,
     rebalance_period: str = "1M",
     top_n: int = 10,
-    transaction_cost: float = 0.002,
+    transaction_cost: Optional[float] = None,
     weight_mode: str = "equal",
     dynamic_weight_config: Optional[Dict[str, Any]] = None,
     optimize_weight_config: Optional[Dict[str, Any]] = None,
-    benchmark: str = "AUTO"
+    benchmark: str = "AUTO",
+    next_open_execution: bool = True,
+    fee_bps: float = 10.0,
+    slippage_bps: float = 5.0,
+    lookback_days: int = 60,
+    stop_loss_pct: Optional[float] = None,
+    tickers: Optional[List[str]] = None,
+    price_data_override: Optional[Any] = None,
+    preset_id: Optional[str] = None,
+    preset_params: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
-    스크리닝 조건과 기간을 기반으로 리밸런싱 백테스트 수행
+    스크리닝 조건과 기간을 기반으로 리밸런싱 백테스트 및 과최적화 검증 수행.
+    - preset_id 지정 시 전용 원클릭 프리셋 6종 전략 엔진으로 분기하여 동일한 validation 계약 반환
+    - Look-ahead Bias 차단: next_open_execution=True (기본) 시 t일 시그널을 t+1일 시가(Open[t+1]) 체결
+    - 현실적 거래비용 모델: fee_bps(기본 10bps) + slippage_bps(기본 5bps) 매수/매도 양방향 적용
+    - In-Sample(70%) / Out-of-Sample(30%) 자동 분할 및 과최적화 점수(0~100)/위험등급/파라미터 안정성 반환
     """
+    if preset_id and str(preset_id).strip():
+        return execute_preset_backtest(
+            preset_id=str(preset_id).strip(),
+            tickers=tickers,
+            start_date=start_date,
+            end_date=end_date,
+            initial_capital=initial_capital,
+            country=country,
+            benchmark=benchmark,
+            next_open_execution=next_open_execution,
+            fee_bps=fee_bps,
+            slippage_bps=slippage_bps,
+            lookback_days=lookback_days,
+            stop_loss_pct=stop_loss_pct,
+            preset_params=preset_params,
+            price_data_override=price_data_override,
+        )
+
     norm_country = normalize_country(country)
     initial_capital_krw = float(initial_capital)
-    if norm_country != "KR":
+    if norm_country != "KR" and price_data_override is None:
         fx_rate = _fetch_live_usdkrw_rate()
         backtest_currency = "USD"
         initial_capital = initial_capital_krw / fx_rate
@@ -2597,6 +3901,25 @@ def execute_backtest(
 
     if not end_date:
         end_date = datetime.now().strftime("%Y-%m-%d")
+
+    eff_next_open = _parse_bool(next_open_execution, default=True)
+    fee_bps_val = max(0.0, float(_safe_float(fee_bps, 10.0) if fee_bps is not None else 10.0))
+    slippage_bps_val = max(0.0, float(_safe_float(slippage_bps, 5.0) if slippage_bps is not None else 5.0))
+    total_one_way_bps = round(fee_bps_val + slippage_bps_val, 4)
+    effective_tx_cost = round(total_one_way_bps / 10000.0, 6)
+    eff_lookback = max(5, int(_safe_float(lookback_days, 60) or 60))
+    eff_stop_loss = _safe_float(stop_loss_pct)
+    if eff_stop_loss is not None and eff_stop_loss <= 0:
+        eff_stop_loss = None
+
+    execution_config = {
+        "next_open_execution": eff_next_open,
+        "fee_bps": round(fee_bps_val, 4),
+        "slippage_bps": round(slippage_bps_val, 4),
+        "total_one_way_bps": total_one_way_bps,
+        "lookback_days": eff_lookback,
+        "stop_loss_pct": round(eff_stop_loss, 2) if eff_stop_loss is not None else None,
+    }
 
     alias_map = {
         "per": "per", "pbr": "pbr", "psr": "psr", "por": "por", "pcr": "pcr",
@@ -2623,33 +3946,86 @@ def execute_backtest(
     bm_tickers, benchmark_label, bm_type = resolve_benchmark(bm_choice, norm_country)
     main_benchmark_ticker = bm_tickers[0]
 
-    # 2. 현재 스크리닝을 통해 후보 종목 풀(Top Universe) 선정 및 진단 정보 추적
-    screener_res = execute_screener(
-        country=country,
-        market=market,
-        industry_filter=industry_filter,
-        general_filters=general_filters,
-        custom_filters=custom_filters,
-        factors=factors,
-        top_n=max(top_n * 2, 20),
-        return_diagnostics=True,
-        weight_mode=weight_mode,
-        dynamic_weight_config=dynamic_weight_config,
-        optimize_weight_config=optimize_weight_config
-    )
-    screened_candidates, diag_info = screener_res
+    # 2. 주가 데이터 확보 경로 분기 (price_data_override / tickers 지정 / 일반 스크리닝)
+    diag_info: Dict[str, Any] = {
+        "raw_country": country,
+        "norm_country": norm_country,
+        "initial_count": 0,
+        "after_general_count": 0,
+        "after_custom_count": 0,
+        "valid_price_count": 0,
+        "message": "",
+    }
+    screened_candidates: List[Dict[str, Any]] = []
+    open_df = pd.DataFrame()
+    close_df = pd.DataFrame()
 
-    if not screened_candidates:
-        diag_msg = f"[{norm_country}] 선택한 조건에 부합하는 종목이 없습니다. {diag_info.get('message', '')} 필터(금융주/지주사/중국기업 제외 등)를 완화해 보세요."
-        return {"status": "error", "message": diag_msg, "diagnostic": diag_info}
+    if price_data_override is not None:
+        open_df, close_df = _normalize_price_data_override(price_data_override, start_date, end_date)
+        if close_df.empty:
+            return {"status": "error", "message": "주입된 price_data_override에 유효한 시세 데이터가 없습니다."}
+        if tickers:
+            cand_list = [str(t) for t in tickers if str(t) in close_df.columns]
+        else:
+            non_bm = [c for c in close_df.columns if c not in bm_tickers]
+            cand_list = non_bm if non_bm else list(close_df.columns)
+        screened_candidates = [
+            {"rank": idx + 1, "ticker": t, "name": t, "sector": "CUSTOM", "source": "Override"}
+            for idx, t in enumerate(cand_list)
+        ]
+        diag_info["initial_count"] = len(screened_candidates)
+        diag_info["after_general_count"] = len(screened_candidates)
+        diag_info["after_custom_count"] = len(screened_candidates)
+    elif tickers and len(tickers) > 0:
+        clean_tickers = [str(t).strip() for t in tickers if str(t).strip()]
+        screened_candidates = [
+            {"rank": idx + 1, "ticker": t, "name": t, "sector": "CUSTOM", "source": "Direct/Cache"}
+            for idx, t in enumerate(clean_tickers)
+        ]
+        diag_info["initial_count"] = len(screened_candidates)
+        diag_info["after_general_count"] = len(screened_candidates)
+        diag_info["after_custom_count"] = len(screened_candidates)
+        all_tickers = list(dict.fromkeys(clean_tickers + bm_tickers))
+        open_df, close_df = data_manager.get_ohlcv_history(all_tickers, start_date, end_date)
+    else:
+        screener_res = execute_screener(
+            country=country,
+            market=market,
+            industry_filter=industry_filter,
+            general_filters=general_filters,
+            custom_filters=custom_filters,
+            factors=factors,
+            top_n=max(top_n * 2, 20),
+            return_diagnostics=True,
+            weight_mode=weight_mode,
+            dynamic_weight_config=dynamic_weight_config,
+            optimize_weight_config=optimize_weight_config
+        )
+        screened_candidates, diag_info = screener_res
 
-    candidate_tickers = [c["ticker"] for c in screened_candidates]
-    all_tickers = list(set(candidate_tickers + bm_tickers))
+        if not screened_candidates:
+            diag_msg = f"[{norm_country}] 선택한 조건에 부합하는 종목이 없습니다. {diag_info.get('message', '')} 필터(금융주/지주사/중국기업 제외 등)를 완화해 보세요."
+            return {"status": "error", "message": diag_msg, "diagnostic": diag_info}
 
-    # 3. 주가 히스토리 다운로드
-    price_df = data_manager.get_price_history(all_tickers, start_date, end_date)
-    if price_df.empty:
-        fb_res = _fallback_simulation(initial_capital, start_date, end_date, screened_candidates, main_benchmark_ticker, benchmark_label)
+        candidate_tickers_raw = [c["ticker"] for c in screened_candidates]
+        all_tickers = list(dict.fromkeys(candidate_tickers_raw + bm_tickers))
+        open_df, close_df = data_manager.get_ohlcv_history(all_tickers, start_date, end_date)
+
+    # 3. 시계열 부재 시 안전 폴백
+    if close_df.empty:
+        fb_res = _fallback_simulation(
+            initial_capital=initial_capital,
+            start_date=start_date,
+            end_date=end_date,
+            candidate_stocks=screened_candidates,
+            benchmark_ticker=main_benchmark_ticker,
+            benchmark_label=benchmark_label,
+            next_open_execution=eff_next_open,
+            fee_bps=fee_bps_val,
+            slippage_bps=slippage_bps_val,
+            lookback_days=eff_lookback,
+            stop_loss_pct=eff_stop_loss,
+        )
         fb_res["currency"] = backtest_currency
         fb_res["fx_rate"] = fx_rate
         fb_res["initial_capital_krw"] = round(initial_capital_krw, 0)
@@ -2660,9 +4036,12 @@ def execute_backtest(
             fb_res["parameters"]["initial_capital"] = round(float(initial_capital), 2 if backtest_currency == "USD" else 0)
         return fb_res
 
-    price_df = price_df.loc[:, ~price_df.columns.duplicated()]
+    close_df = close_df.loc[:, ~close_df.columns.duplicated()]
+    open_df = open_df.reindex(index=close_df.index, columns=close_df.columns)
+    open_df = open_df.where(open_df > 0).fillna(close_df)
 
-    valid_candidate_tickers = [t for t in candidate_tickers if t in price_df.columns and not price_df[t].dropna().empty]
+    candidate_tickers = [c["ticker"] for c in screened_candidates]
+    valid_candidate_tickers = [t for t in candidate_tickers if t in close_df.columns and not close_df[t].dropna().empty]
     valid_price_count = len(valid_candidate_tickers)
     diag_info["valid_price_count"] = valid_price_count
     diag_info["message"] = f"[진단] 입력국가={country}(정규화:{norm_country}), 초기종목={diag_info['initial_count']}개, 일반필터후={diag_info['after_general_count']}개, 커스텀필터후={diag_info['after_custom_count']}개, 시세유효={valid_price_count}개"
@@ -2671,24 +4050,14 @@ def execute_backtest(
         diag_msg = f"[{norm_country}] 선택한 조건에 부합하는 종목이 없습니다. {diag_info['message']} 시세 데이터 유효 종목이 부족합니다."
         return {"status": "error", "message": diag_msg, "diagnostic": diag_info}
 
-    # 4. 리밸런싱 주기 생성
-    rule_map = {"1M": "ME", "3M": "QE", "6M": "2QE", "1Y": "YE", "M": "ME", "Q": "QE", "SA": "2QE", "Y": "YE"}
-    resample_rule = rule_map.get(rebalance_period, "QE")
-
-    rebalance_dates = price_df.resample(resample_rule).last().index.tolist()
-    if not rebalance_dates or rebalance_dates[0] > price_df.index[0]:
-        rebalance_dates = [price_df.index[0]] + rebalance_dates
-
-    # 5. 벤치마크 기준 자산 곡선 (benchmark_norm) 생성
-    dates = price_df.index
-    portfolio_values = pd.Series(index=dates, dtype=float)
-
+    # 4. 벤치마크 기준 자산 곡선 (benchmark_norm) 생성
+    dates = close_df.index
     if bm_type == "6040":
-        spy_in = "SPY" in price_df.columns and not price_df["SPY"].dropna().empty
-        ief_in = "IEF" in price_df.columns and not price_df["IEF"].dropna().empty
+        spy_in = "SPY" in close_df.columns and not close_df["SPY"].dropna().empty
+        ief_in = "IEF" in close_df.columns and not close_df["IEF"].dropna().empty
         if spy_in and ief_in:
-            spy_s = price_df["SPY"].ffill().bfill()
-            ief_s = price_df["IEF"].ffill().bfill()
+            spy_s = close_df["SPY"].ffill().bfill()
+            ief_s = close_df["IEF"].ffill().bfill()
             spy_ret = spy_s.pct_change().fillna(0.0)
             ief_ret = ief_s.pct_change().fillna(0.0)
             bm_daily_ret = 0.6 * spy_ret + 0.4 * ief_ret
@@ -2696,151 +4065,109 @@ def execute_backtest(
                 bm_daily_ret.iloc[0] = 0.0
             benchmark_norm = initial_capital * (1.0 + bm_daily_ret).cumprod()
         elif spy_in:
-            spy_s = price_df["SPY"].ffill().bfill()
+            spy_s = close_df["SPY"].ffill().bfill()
             b_first = _safe_float(spy_s.iloc[0]) or 1.0
             benchmark_norm = (spy_s / b_first) * initial_capital
         else:
-            synth = price_df[valid_candidate_tickers].mean(axis=1).ffill().bfill()
+            synth = close_df[valid_candidate_tickers].mean(axis=1).ffill().bfill()
             b_first = _safe_float(synth.iloc[0]) or 1.0
             benchmark_norm = (synth / b_first) * initial_capital
     else:
-        if main_benchmark_ticker in price_df.columns and not price_df[main_benchmark_ticker].dropna().empty:
-            bm_series = price_df[main_benchmark_ticker].ffill().bfill()
+        if main_benchmark_ticker in close_df.columns and not close_df[main_benchmark_ticker].dropna().empty:
+            bm_series = close_df[main_benchmark_ticker].ffill().bfill()
             b_first = _safe_float(bm_series.iloc[0]) or 1.0
             benchmark_norm = (bm_series / b_first) * initial_capital
         else:
-            synth = price_df[valid_candidate_tickers].mean(axis=1).ffill().bfill()
+            synth = close_df[valid_candidate_tickers].mean(axis=1).ffill().bfill()
             b_first = _safe_float(synth.iloc[0]) or 1.0
             benchmark_norm = (synth / b_first) * initial_capital
 
-    current_capital = initial_capital
-    portfolio_values.iloc[0] = current_capital
-
-    rebalance_history = []
-    applied_weights_history = {}
-    latest_factor_weights = {}
-    latest_opt_diagnostics = {}
-    prev_raw_weights = None
-    current_shares: Dict[str, float] = {}
-    current_rebalance_idx = 0
+    # 5. 메인 백테스트 시뮬레이션 실행
     df_candidates = pd.DataFrame(screened_candidates)
+    sim_res = _simulate_portfolio(
+        open_df=open_df,
+        close_df=close_df,
+        valid_candidate_tickers=valid_candidate_tickers,
+        df_candidates=df_candidates,
+        initial_capital=initial_capital,
+        rebalance_period=rebalance_period,
+        top_n=top_n,
+        fee_bps=fee_bps_val,
+        slippage_bps=slippage_bps_val,
+        next_open_execution=eff_next_open,
+        lookback_days=eff_lookback,
+        stop_loss_pct=eff_stop_loss,
+        factors=factors,
+        weight_mode=weight_mode,
+        dynamic_weight_config=dynamic_weight_config,
+        optimize_weight_config=optimize_weight_config,
+        alias_map=alias_map,
+        backtest_currency=backtest_currency,
+        compute_factor_weights=True,
+    )
 
-    w_mode_lower = (weight_mode or "").lower()
+    portfolio_values = sim_res["portfolio_values"]
+    rebalance_history = sim_res["rebalance_history"]
+    trade_events = sim_res["trade_events"]
+    applied_weights_history = sim_res["applied_weights_history"]
+    latest_factor_weights = sim_res["latest_factor_weights"]
+    latest_opt_diagnostics = sim_res["latest_opt_diagnostics"]
+    total_cost_paid = sim_res["total_cost_paid"]
 
-    for i in range(len(dates)):
-        curr_dt = dates[i]
-
-        if current_rebalance_idx < len(rebalance_dates) and curr_dt >= rebalance_dates[current_rebalance_idx]:
-            # 가변 또는 최적화 비중 산출
-            if w_mode_lower == "optimize":
-                curr_factor_weights, curr_diag = calculate_optimized_factor_weights(
-                    factors=factors or [],
-                    price_df=price_df,
-                    current_dt=curr_dt,
-                    df_stocks=df_candidates,
-                    weight_mode="optimize",
-                    optimize_cfg=optimize_weight_config,
-                    alias_map=alias_map,
-                    prev_weights=prev_raw_weights
-                )
-                prev_raw_weights = curr_factor_weights
-                latest_opt_diagnostics = curr_diag
-            else:
-                curr_factor_weights = calculate_dynamic_factor_weights(
-                    factors=factors or [],
-                    price_df=price_df,
-                    current_dt=curr_dt,
-                    df_stocks=df_candidates,
-                    weight_mode=weight_mode,
-                    dynamic_cfg=dynamic_weight_config,
-                    alias_map=alias_map
-                )
-            pct_weights = {k: round(v * 100.0, 1) for k, v in curr_factor_weights.items()}
-            applied_weights_history[curr_dt.strftime("%Y-%m-%d")] = pct_weights
-            latest_factor_weights = pct_weights
-
-            sub_prices = price_df.loc[:curr_dt, valid_candidate_tickers]
-            scores = {}
-            for t in valid_candidate_tickers:
-                series = sub_prices[t].dropna()
-                if len(series) >= 20:
-                    p_last = _safe_float(series.iloc[-1])
-                    p_past = _safe_float(series.iloc[max(-60, -len(series))])
-                    if p_last and p_past and p_past > 0:
-                        mom = (p_last / p_past) - 1.0
-                        scores[t] = mom
-                    else:
-                        scores[t] = -999.0
-                else:
-                    scores[t] = -999.0
-
-            sorted_tickers = sorted(scores.keys(), key=lambda x: scores[x], reverse=True)
-            chosen_tickers = sorted_tickers[:top_n]
-
-            if current_shares:
-                liquidation_val = 0.0
-                for t in current_shares:
-                    p = _safe_float(price_df.loc[curr_dt, t]) if t in price_df.columns else None
-                    if p is not None:
-                        liquidation_val += current_shares[t] * p
-                current_capital = liquidation_val * (1.0 - transaction_cost)
-            else:
-                current_capital = current_capital * (1.0 - transaction_cost)
-
-            weight_per_stock = 1.0 / len(chosen_tickers) if chosen_tickers else 0
-            current_shares = {}
-            for t in chosen_tickers:
-                p = _safe_float(price_df.loc[curr_dt, t]) if t in price_df.columns else None
-                if p is not None and p > 0:
-                    stock_capital = current_capital * weight_per_stock
-                    current_shares[t] = stock_capital / p
-
-            rebalance_history.append({
-                "date": curr_dt.strftime("%Y-%m-%d"),
-                "tickers": chosen_tickers,
-                "capital": round(current_capital, 0),
-                "factor_weights": pct_weights
-            })
-
-            current_rebalance_idx += 1
-
-        if current_shares:
-            day_val = 0.0
-            for t, shares in current_shares.items():
-                p = _safe_float(price_df.loc[curr_dt, t]) if t in price_df.columns else None
-                day_val += shares * (p if p is not None else 0)
-            portfolio_values.iloc[i] = day_val
-        else:
-            portfolio_values.iloc[i] = current_capital
-
-    portfolio_values = portfolio_values.ffill().fillna(initial_capital)
-
-    # 6. 통계 지표 산출
+    # 6. 통계 지표 산출 (initial_capital 기준 계산으로 초기 진입 비용 반영 보장)
     daily_returns = portfolio_values.pct_change().dropna()
-    total_return = (portfolio_values.iloc[-1] / portfolio_values.iloc[0]) - 1.0
-    bm_total_return = (benchmark_norm.iloc[-1] / benchmark_norm.iloc[0]) - 1.0
+    end_equity = float(portfolio_values.iloc[-1])
+    total_return = (end_equity / initial_capital) - 1.0 if initial_capital > 0 else 0.0
+    bm_total_return = (float(benchmark_norm.iloc[-1]) / float(benchmark_norm.iloc[0])) - 1.0 if benchmark_norm.iloc[0] > 0 else 0.0
 
     days = max(1, (dates[-1] - dates[0]).days)
     years = days / 365.25
-    cagr = ((portfolio_values.iloc[-1] / portfolio_values.iloc[0]) ** (1.0 / years) - 1.0) * 100 if years > 0.1 else total_return * 100
-    bm_cagr = ((benchmark_norm.iloc[-1] / benchmark_norm.iloc[0]) ** (1.0 / years) - 1.0) * 100 if years > 0.1 else bm_total_return * 100
+    cagr = ((end_equity / initial_capital) ** (1.0 / years) - 1.0) * 100.0 if (years > 0.1 and initial_capital > 0 and end_equity > 0) else total_return * 100.0
+    bm_cagr = ((float(benchmark_norm.iloc[-1]) / float(benchmark_norm.iloc[0])) ** (1.0 / years) - 1.0) * 100.0 if (years > 0.1 and benchmark_norm.iloc[0] > 0 and benchmark_norm.iloc[-1] > 0) else bm_total_return * 100.0
 
     cummax = portfolio_values.cummax()
     drawdowns = (portfolio_values - cummax) / cummax
-    mdd = abs(float(drawdowns.min())) * 100
+    mdd = abs(float(drawdowns.min())) * 100.0
 
-    vol = daily_returns.std() * np.sqrt(252)
+    vol = float(daily_returns.std() * np.sqrt(252)) if len(daily_returns) > 1 else 0.0
     sharpe = float((daily_returns.mean() * 252 - 0.03) / vol) if vol > 1e-6 else 0.0
 
-    downside_std = daily_returns[daily_returns < 0].std() * np.sqrt(252)
+    downside = daily_returns[daily_returns < 0]
+    downside_std = float(downside.std() * np.sqrt(252)) if len(downside) > 1 else 0.0
     sortino = float((daily_returns.mean() * 252 - 0.03) / downside_std) if downside_std > 1e-6 else 0.0
 
     mar = round(cagr / mdd, 2) if mdd > 0.01 else 0.0
 
-    # 부풀림(과최적화) 검증: In-Sample(전반기) vs Out-of-Sample(후반기) & 300회 Permutation 시뮬레이션
-    overfitting_analysis = _compute_overfitting_analysis(portfolio_values, dates, n_permutations=300)
+    # 7. 파라미터 안정성(±15%) 및 과최적화 검증 리포트(70:30 IS/OOS + 0~100 위험점수)
+    param_stability = _compute_param_stability(
+        open_df=open_df,
+        close_df=close_df,
+        valid_candidate_tickers=valid_candidate_tickers,
+        df_candidates=df_candidates,
+        initial_capital=initial_capital,
+        rebalance_period=rebalance_period,
+        top_n=top_n,
+        fee_bps=fee_bps_val,
+        slippage_bps=slippage_bps_val,
+        next_open_execution=eff_next_open,
+        lookback_days=eff_lookback,
+        stop_loss_pct=eff_stop_loss,
+        base_cagr=cagr,
+        base_sharpe=sharpe,
+        backtest_currency=backtest_currency,
+    )
 
-    # 연도별 수익률
+    validation, overfitting_analysis = _compute_validation_report(
+        portfolio_values=portfolio_values,
+        dates=dates,
+        initial_capital=initial_capital,
+        trade_events=trade_events,
+        param_stability=param_stability,
+        base_cagr=cagr,
+        n_permutations=300,
+    )
+
+    # 8. 연도별 수익률
     annual_df = pd.DataFrame({"portfolio": portfolio_values, "benchmark": benchmark_norm})
     annual_res = annual_df.resample("YE").last()
     annual_returns = []
@@ -2848,8 +4175,8 @@ def execute_backtest(
     prev_p = initial_capital
     prev_b = initial_capital
     for y_dt, y_row in annual_res.iterrows():
-        p_ret = ((y_row["portfolio"] / prev_p) - 1.0) * 100
-        b_ret = ((y_row["benchmark"] / prev_b) - 1.0) * 100
+        p_ret = ((y_row["portfolio"] / prev_p) - 1.0) * 100.0 if prev_p > 0 else 0.0
+        b_ret = ((y_row["benchmark"] / prev_b) - 1.0) * 100.0 if prev_b > 0 else 0.0
         annual_returns.append({
             "year": y_dt.year,
             "portfolio": round(float(p_ret), 2),
@@ -2859,53 +4186,68 @@ def execute_backtest(
         prev_p = y_row["portfolio"]
         prev_b = y_row["benchmark"]
 
-    # 다운샘플링 수익률 곡선
+    # 9. 다운샘플링 수익률 곡선 (IS/OOS 분할일 포함 보장)
     step = max(1, len(dates) // 250)
-    sampled_indices = list(range(0, len(dates), step))
-    if (len(dates) - 1) not in sampled_indices:
-        sampled_indices.append(len(dates) - 1)
+    sampled_set = set(range(0, len(dates), step))
+    sampled_set.add(len(dates) - 1)
+    split_date_str = validation.get("is_oos_split_date", "")
+    if split_date_str:
+        split_ts = pd.to_datetime(split_date_str, errors="coerce")
+        if not pd.isna(split_ts):
+            pos = int(dates.searchsorted(split_ts))
+            if 0 <= pos < len(dates):
+                sampled_set.add(pos)
+    sampled_indices = sorted(sampled_set)
 
     cumulative_returns = []
     portfolio_curve = []
-    p_base = portfolio_values.iloc[0]
-    b_base = benchmark_norm.iloc[0]
+    p_base = initial_capital
+    b_base = float(benchmark_norm.iloc[0]) if benchmark_norm.iloc[0] > 0 else initial_capital
+    dec_places = 2 if backtest_currency == "USD" else 0
 
     for idx in sampled_indices:
         dt_str = dates[idx].strftime("%Y-%m-%d")
-        p_val = portfolio_values.iloc[idx]
-        b_val = benchmark_norm.iloc[idx]
+        p_val = float(portfolio_values.iloc[idx])
+        b_val = float(benchmark_norm.iloc[idx])
 
-        dec_places = 2 if backtest_currency == "USD" else 0
         portfolio_curve.append({
             "date": dt_str,
-            "value": round(float(p_val), dec_places),
-            "benchmark_value": round(float(b_val), dec_places)
+            "value": round(p_val, dec_places),
+            "benchmark_value": round(b_val, dec_places)
         })
         cumulative_returns.append({
             "date": dt_str,
-            "portfolio": round(float((p_val / p_base - 1.0) * 100), 2),
-            "benchmark": round(float((b_val / b_base - 1.0) * 100), 2)
+            "portfolio": round(float((p_val / p_base - 1.0) * 100.0), 2),
+            "benchmark": round(float((b_val / b_base - 1.0) * 100.0), 2)
         })
 
     latest_picks = screened_candidates[:top_n]
+    actual_start_str = dates[0].strftime("%Y-%m-%d")
+    actual_end_str = dates[-1].strftime("%Y-%m-%d")
 
     return {
         "status": "success",
         "currency": backtest_currency,
         "fx_rate": fx_rate,
         "initial_capital_krw": round(initial_capital_krw, 0),
+        "execution_config": execution_config,
         "parameters": {
             "country": norm_country,
             "market": market,
-            "start_date": start_date,
-            "end_date": end_date,
+            "start_date": actual_start_str,
+            "end_date": actual_end_str,
             "currency": backtest_currency,
             "fx_rate": fx_rate,
             "initial_capital_krw": round(initial_capital_krw, 0),
             "initial_capital": round(float(initial_capital), 2 if backtest_currency == "USD" else 0),
             "rebalance_period": rebalance_period,
             "top_n": top_n,
-            "transaction_cost": transaction_cost,
+            "transaction_cost": effective_tx_cost,
+            "fee_bps": round(fee_bps_val, 4),
+            "slippage_bps": round(slippage_bps_val, 4),
+            "next_open_execution": eff_next_open,
+            "lookback_days": eff_lookback,
+            "stop_loss_pct": execution_config["stop_loss_pct"],
             "benchmark": bm_choice,
             "benchmark_ticker": main_benchmark_ticker,
             "benchmark_label": benchmark_label
@@ -2914,15 +4256,18 @@ def execute_backtest(
         "benchmark_label": benchmark_label,
         "metrics": {
             "cagr": round(float(cagr), 2),
-            "total_return": round(float(total_return * 100), 2),
+            "total_return": round(float(total_return * 100.0), 2),
             "mdd": round(float(mdd), 2),
             "sharpe": round(float(sharpe), 2),
             "sortino": round(float(sortino), 2),
             "mar": round(float(mar), 2) if mar is not None else 0.0,
-            "volatility": round(float(vol * 100), 2),
+            "volatility": round(float(vol * 100.0), 2),
             "benchmark_cagr": round(float(bm_cagr), 2),
-            "benchmark_total_return": round(float(bm_total_return * 100), 2),
-            "win_rate": round(float((daily_returns > 0).mean() * 100), 2)
+            "benchmark_total_return": round(float(bm_total_return * 100.0), 2),
+            "win_rate": round(float((daily_returns > 0).mean() * 100.0), 2) if len(daily_returns) > 0 else 0.0,
+            "total_trades": len(trade_events),
+            "total_transaction_cost": round(float(total_cost_paid), dec_places),
+            "final_equity": round(end_equity, dec_places),
         },
         "cumulative_returns": cumulative_returns,
         "portfolio_curve": portfolio_curve,
@@ -2933,27 +4278,35 @@ def execute_backtest(
         "factor_weights_history": applied_weights_history,
         "latest_factor_weights": latest_factor_weights,
         "optimization_diagnostics": latest_opt_diagnostics,
-        "overfitting_analysis": overfitting_analysis
+        "overfitting_analysis": overfitting_analysis,
+        "validation": validation,
     }
 
 
-def _calc_segment_stats(seg_vals: pd.Series, seg_dates: pd.DatetimeIndex) -> Dict[str, Any]:
+def _calc_segment_stats(
+    seg_vals: pd.Series,
+    seg_dates: pd.DatetimeIndex,
+    base_capital: Optional[float] = None
+) -> Dict[str, Any]:
     """수익률 곡선 특정 구간의 CAGR, MDD, Sharpe, 승률 산출"""
     if seg_vals is None or len(seg_vals) < 2:
         return {
-            "start_date": "",
-            "end_date": "",
+            "start_date": seg_dates[0].strftime("%Y-%m-%d") if seg_dates is not None and len(seg_dates) > 0 else "",
+            "end_date": seg_dates[-1].strftime("%Y-%m-%d") if seg_dates is not None and len(seg_dates) > 0 else "",
             "cagr": 0.0,
             "mdd": 0.0,
             "sharpe": 0.0,
             "win_rate": 0.0
         }
 
+    start_ref = float(base_capital) if (base_capital is not None and base_capital > 0) else float(seg_vals.iloc[0])
+    end_val = float(seg_vals.iloc[-1])
+
     seg_rets = seg_vals.pct_change().dropna()
-    total_ret = (seg_vals.iloc[-1] / seg_vals.iloc[0]) - 1.0 if seg_vals.iloc[0] > 0 else 0.0
+    total_ret = (end_val / start_ref) - 1.0 if start_ref > 0 else 0.0
     days = max(1, (seg_dates[-1] - seg_dates[0]).days)
     years = days / 365.25
-    cagr = ((seg_vals.iloc[-1] / seg_vals.iloc[0]) ** (1.0 / years) - 1.0) * 100.0 if (years > 0.1 and seg_vals.iloc[0] > 0) else total_ret * 100.0
+    cagr = ((end_val / start_ref) ** (1.0 / years) - 1.0) * 100.0 if (years > 0.1 and start_ref > 0 and end_val > 0) else total_ret * 100.0
 
     cummax = seg_vals.cummax()
     drawdowns = (seg_vals - cummax) / cummax
@@ -2973,23 +4326,70 @@ def _calc_segment_stats(seg_vals: pd.Series, seg_dates: pd.DatetimeIndex) -> Dic
     }
 
 
-def _compute_overfitting_analysis(
+def _compute_validation_report(
     portfolio_values: pd.Series,
     dates: pd.DatetimeIndex,
+    initial_capital: float,
+    trade_events: Optional[List[Dict[str, Any]]] = None,
+    param_stability: Optional[List[Dict[str, Any]]] = None,
+    base_cagr: Optional[float] = None,
     n_permutations: int = 300
-) -> Dict[str, Any]:
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """
-    과최적화(부풀림) 검증:
-    1) 전반기(In-Sample 50%) vs 후반기(Out-of-Sample 50%) 성과 비교 및 성과 유지율
-    2) 일간 수익률 무작위 300회 Permutation 시뮬레이션 기반 MDD 95% 신뢰구간 및 위험 등급 산출
+    70:30 In-Sample / Out-of-Sample 자동 분할 + 과최적화 위험 점수(0~100) + 위험 등급 산출.
+    가중 점수 기준 (합산 후 0~100 캡):
+      - OOS Sharpe가 IS Sharpe 대비 50% 이상 급락 (is_sharpe > 0 and oos_sharpe <= is_sharpe * 0.5): +35점
+      - 총 거래(리밸런싱/손절) 횟수 < 15회: +25점 (단, <= 5회 극단적 표본 부족 시 +60점 및 HIGH 강제 판정)
+      - 상위 1~2개 거래 구간 수익이 전체 순수익의 60% 이상 차지: +20점
+      - 핵심 파라미터 ±15% 변동 시 CAGR이 음수로 전환: +20점
+    위험 등급 기준:
+      - overfitting_score < 30  -> "LOW" ("양호")
+      - 30 <= score < 55        -> "MEDIUM" ("주의")
+      - overfitting_score >= 55 -> "HIGH" ("위험")
+    반환값: (validation, overfitting_analysis)
     """
+    trade_events = list(trade_events or [])
+    param_stability = list(param_stability or [])
     n = len(portfolio_values)
-    mid = max(2, n // 2)
+
     if n < 4:
-        empty_seg = _calc_segment_stats(portfolio_values, dates)
-        return {
-            "in_sample": empty_seg,
-            "out_of_sample": empty_seg,
+        split_idx = max(0, n // 2)
+        split_date_str = dates[split_idx].strftime("%Y-%m-%d") if n > 0 else ""
+        empty_seg = _calc_segment_stats(portfolio_values, dates, base_capital=initial_capital)
+        total_trades = len(trade_events)
+        warnings = [
+            f"데이터 기간이 너무 짧아({n}거래일) 70:30 과최적화 검증 신뢰도가 제한적입니다."
+        ]
+        score = 60 if total_trades <= 5 else 35
+        if total_trades <= 5:
+            warnings.append(f"총 거래(리밸런싱) 횟수가 {total_trades}회로 극도로 부족합니다(5회 이하). 과최적화 위험이 높습니다(HIGH).")
+        risk_level = "HIGH" if score >= 55 else "MEDIUM"
+        risk_grade = "위험" if risk_level == "HIGH" else "주의"
+        validation = {
+            "is_oos_split_date": split_date_str,
+            "in_sample": {
+                "cagr": empty_seg["cagr"],
+                "mdd": empty_seg["mdd"],
+                "sharpe": empty_seg["sharpe"],
+                "win_rate": empty_seg["win_rate"],
+                "trades": int(total_trades),
+            },
+            "out_of_sample": {
+                "cagr": empty_seg["cagr"],
+                "mdd": empty_seg["mdd"],
+                "sharpe": empty_seg["sharpe"],
+                "win_rate": empty_seg["win_rate"],
+                "trades": 0,
+            },
+            "overfitting_score": int(score),
+            "risk_level": risk_level,
+            "warnings": warnings,
+            "param_stability": param_stability or [{"label": "기준 (0%)", "cagr": empty_seg["cagr"], "sharpe": empty_seg["sharpe"]}],
+        }
+        overfit = {
+            "split_date": split_date_str,
+            "in_sample": {**empty_seg, "trades": int(total_trades)},
+            "out_of_sample": {**empty_seg, "trades": 0},
             "retention_rate": 0.0,
             "cagr_retention": 0.0,
             "sharpe_retention": 0.0,
@@ -2998,17 +4398,122 @@ def _compute_overfitting_analysis(
                 "actual_mdd": empty_seg["mdd"],
                 "mdd_ci_low": empty_seg["mdd"],
                 "mdd_ci_high": empty_seg["mdd"],
-                "mdd_median": empty_seg["mdd"]
+                "mdd_median": empty_seg["mdd"],
             },
-            "risk_grade": "주의",
-            "risk_level": "MEDIUM",
-            "risk_comment": "데이터 기간이 짧아 과최적화 검증 신뢰도가 제한적입니다."
+            "overfitting_score": int(score),
+            "risk_grade": risk_grade,
+            "risk_level": risk_level,
+            "risk_comment": warnings[0],
+            "warnings": warnings,
+            "param_stability": validation["param_stability"],
         }
+        return validation, overfit
 
-    is_stats = _calc_segment_stats(portfolio_values.iloc[:mid], dates[:mid])
-    oos_stats = _calc_segment_stats(portfolio_values.iloc[mid:], dates[mid:])
+    # 1) 70:30 In-Sample / Out-of-Sample 자동 분할
+    split_idx = max(2, min(n - 2, int(n * 0.7)))
+    is_oos_split_date = dates[split_idx].strftime("%Y-%m-%d")
 
-    # 성과 유지율 계산 (전반기 대비 후반기 유지 비율 %)
+    is_stats = _calc_segment_stats(portfolio_values.iloc[:split_idx], dates[:split_idx], base_capital=initial_capital)
+    oos_stats = _calc_segment_stats(portfolio_values.iloc[split_idx:], dates[split_idx:])
+
+    is_trades = sum(1 for e in trade_events if str(e.get("execution_date", "")) < is_oos_split_date)
+    oos_trades = sum(1 for e in trade_events if str(e.get("execution_date", "")) >= is_oos_split_date)
+    total_trades = is_trades + oos_trades
+
+    # 2) 가중 과최적화 위험 점수 (0~100) 및 한국어 경고 생성
+    score = 0
+    warnings: List[str] = []
+
+    # (a) OOS Sharpe 급락 (>= 50% 하락) -> +35점
+    is_sharpe = float(is_stats["sharpe"])
+    oos_sharpe = float(oos_stats["sharpe"])
+    if is_sharpe > 0.0 and oos_sharpe <= is_sharpe * 0.5:
+        score += 35
+        drop_pct = ((is_sharpe - oos_sharpe) / is_sharpe) * 100.0
+        warnings.append(
+            f"Out-of-Sample 샤프 비율이 In-Sample 대비 {drop_pct:.1f}% 하락했습니다 "
+            f"(IS {is_sharpe:.2f} → OOS {oos_sharpe:.2f}, 기준: 50% 이상 하락)."
+        )
+
+    # (b) 거래 횟수 부족: <= 5회 극단적 표본 부족(+60점 & HIGH 강제), 6~14회 표본 부족(+25점)
+    if total_trades <= 5:
+        score += 60
+        warnings.append(
+            f"총 거래(리밸런싱) 횟수가 {total_trades}회로 극도로 부족합니다(5회 이하). "
+            f"통계적 표본 부족으로 과최적화 위험이 매우 높습니다(HIGH)."
+        )
+    elif total_trades < 15:
+        score += 25
+        warnings.append(
+            f"총 거래(리밸런싱) 횟수가 {total_trades}회로 최소 권장 기준(15회) 미만입니다. "
+            f"표본 부족으로 성과 신뢰도가 낮을 수 있습니다."
+        )
+
+    # (c) 수익 편중: 상위 1~2개 거래 구간 수익 >= 전체 순수익의 60% -> +20점
+    final_equity = float(portfolio_values.iloc[-1])
+    total_net_profit = final_equity - float(initial_capital)
+    cycle_pnls: List[float] = []
+    if trade_events:
+        for idx_e in range(len(trade_events)):
+            eq_start = float(trade_events[idx_e].get("pre_equity", initial_capital))
+            eq_end = (
+                float(trade_events[idx_e + 1].get("pre_equity", final_equity))
+                if idx_e + 1 < len(trade_events)
+                else final_equity
+            )
+            cycle_pnls.append(eq_end - eq_start)
+
+    if total_net_profit > 1e-6 and cycle_pnls:
+        pos_pnls = sorted([p for p in cycle_pnls if p > 0], reverse=True)
+        if pos_pnls:
+            top_k = min(2, len(pos_pnls))
+            top_profit = sum(pos_pnls[:top_k])
+            top_share = top_profit / total_net_profit
+            if top_share >= 0.60:
+                score += 20
+                warnings.append(
+                    f"상위 {top_k}개 거래 구간이 전체 순수익의 {top_share * 100.0:.1f}%를 차지합니다(60% 이상 집중). "
+                    f"소수 구간 운에 의존한 성과일 가능성이 높습니다."
+                )
+
+    # (d) 핵심 파라미터 ±15% 변동 시 수익률(CAGR) 음수 전환 -> +20점
+    if base_cagr is None:
+        base_cagr_val, base_sharpe_val = _calc_curve_summary(portfolio_values, dates, initial_capital)
+    else:
+        base_cagr_val = float(base_cagr)
+        _, base_sharpe_val = _calc_curve_summary(portfolio_values, dates, initial_capital)
+
+    if not param_stability:
+        param_stability = [{"label": "기준 (0%)", "cagr": round(base_cagr_val, 2), "sharpe": round(base_sharpe_val, 2)}]
+
+    perturbed_points = [p for p in param_stability if "기준" not in str(p.get("label", ""))]
+    if perturbed_points:
+        min_pert = min(perturbed_points, key=lambda x: float(x.get("cagr", 0.0)))
+        if base_cagr_val >= 0.0 and float(min_pert.get("cagr", 0.0)) < 0.0:
+            score += 20
+            warnings.append(
+                f"핵심 파라미터 ±15% 변동({min_pert['label']}) 시 연환산 수익률(CAGR)이 음수({float(min_pert['cagr']):.2f}%)로 전환되었습니다. "
+                f"특정 파라미터에 과적합된 '파라미터 절벽' 위험이 있습니다."
+            )
+
+    overfitting_score = int(min(100, max(0, round(score))))
+    if total_trades <= 5:
+        overfitting_score = max(overfitting_score, 60)
+
+    if overfitting_score >= 55:
+        risk_level = "HIGH"
+        risk_grade = "위험"
+        risk_comment = "과최적화 위험 점수가 높습니다(HIGH). 표본 수 확대, 파라미터 단순화 및 OOS 검증 재점검을 권장합니다."
+    elif overfitting_score >= 30:
+        risk_level = "MEDIUM"
+        risk_grade = "주의"
+        risk_comment = "일부 과최적화 징후(OOS 성과 둔화·표본 부족·수익 편중 등)가 감지되었습니다. 실전 투입 전 조건 점검을 권장합니다."
+    else:
+        risk_level = "LOW"
+        risk_grade = "양호"
+        risk_comment = "70:30 In-Sample 대비 Out-of-Sample 성과와 파라미터 안정성이 전반적으로 양호합니다."
+
+    # 3) 하위 호환 필드 (성과 유지율 및 300회 Permutation MDD 95% CI)
     if is_stats["cagr"] > 0.5:
         cagr_ret = max(0.0, min(200.0, (oos_stats["cagr"] / is_stats["cagr"]) * 100.0))
     else:
@@ -3021,7 +4526,6 @@ def _compute_overfitting_analysis(
 
     retention_rate = round((cagr_ret + sharpe_ret) / 2.0, 1)
 
-    # 일간 수익률 300회 무작위 셔플 Permutation 시뮬레이션
     daily_rets = portfolio_values.pct_change().dropna().to_numpy(dtype=float)
     full_cummax = portfolio_values.cummax()
     actual_mdd = abs(float(((portfolio_values - full_cummax) / full_cummax).min())) * 100.0
@@ -3029,14 +4533,14 @@ def _compute_overfitting_analysis(
     if len(daily_rets) >= 5:
         rng = np.random.default_rng(42)
         perm_mdds = np.empty(n_permutations, dtype=float)
-        for i in range(n_permutations):
+        for idx_p in range(n_permutations):
             shuffled = rng.permutation(daily_rets)
             curve = np.empty(len(shuffled) + 1, dtype=float)
             curve[0] = 1.0
             curve[1:] = np.cumprod(1.0 + shuffled)
             peaks = np.maximum.accumulate(curve)
             dds = (curve - peaks) / peaks
-            perm_mdds[i] = abs(float(np.min(dds))) * 100.0
+            perm_mdds[idx_p] = abs(float(np.min(dds))) * 100.0
 
         mdd_ci_low = round(float(np.percentile(perm_mdds, 2.5)), 2)
         mdd_ci_high = round(float(np.percentile(perm_mdds, 97.5)), 2)
@@ -3046,36 +4550,32 @@ def _compute_overfitting_analysis(
         mdd_ci_high = round(actual_mdd, 2)
         mdd_median = round(actual_mdd, 2)
 
-    # 과최적화 위험 등급 산출 (양호 / 주의 / 위험)
-    risk_score = 0
-    if oos_stats["cagr"] < 0 or oos_stats["sharpe"] < 0:
-        risk_score += 2
-    elif retention_rate < 50.0:
-        risk_score += 2
-    elif retention_rate < 75.0:
-        risk_score += 1
+    validation = {
+        "is_oos_split_date": is_oos_split_date,
+        "in_sample": {
+            "cagr": is_stats["cagr"],
+            "mdd": is_stats["mdd"],
+            "sharpe": is_stats["sharpe"],
+            "win_rate": is_stats["win_rate"],
+            "trades": int(is_trades),
+        },
+        "out_of_sample": {
+            "cagr": oos_stats["cagr"],
+            "mdd": oos_stats["mdd"],
+            "sharpe": oos_stats["sharpe"],
+            "win_rate": oos_stats["win_rate"],
+            "trades": int(oos_trades),
+        },
+        "overfitting_score": overfitting_score,
+        "risk_level": risk_level,
+        "warnings": warnings,
+        "param_stability": param_stability,
+    }
 
-    if actual_mdd > mdd_ci_high and mdd_ci_high > 0:
-        risk_score += 1
-    if (is_stats["sharpe"] - oos_stats["sharpe"]) > 0.8:
-        risk_score += 1
-
-    if risk_score <= 0:
-        risk_grade = "양호"
-        risk_level = "LOW"
-        risk_comment = "전반기(In-Sample) 성과가 후반기(Out-of-Sample)에서도 안정적으로 유지되며, Permutation MDD 95% 신뢰구간 내에 있습니다."
-    elif risk_score == 1:
-        risk_grade = "주의"
-        risk_level = "MEDIUM"
-        risk_comment = "후반기(Out-of-Sample) 성과가 일부 둔화되었거나 수익률 경로 의존성이 감지되었습니다. 실전 투입 전 조건 점검을 권장합니다."
-    else:
-        risk_grade = "위험"
-        risk_level = "HIGH"
-        risk_comment = "후반기(Out-of-Sample) 성과 급락 또는 과최적화(부풀림) 위험이 높습니다. 팩터 수·필터 조건을 단순화해 보세요."
-
-    return {
-        "in_sample": is_stats,
-        "out_of_sample": oos_stats,
+    overfitting_analysis = {
+        "split_date": is_oos_split_date,
+        "in_sample": {**is_stats, "trades": int(is_trades)},
+        "out_of_sample": {**oos_stats, "trades": int(oos_trades)},
         "retention_rate": retention_rate,
         "cagr_retention": round(cagr_ret, 1),
         "sharpe_retention": round(sharpe_ret, 1),
@@ -3084,12 +4584,35 @@ def _compute_overfitting_analysis(
             "actual_mdd": round(actual_mdd, 2),
             "mdd_ci_low": mdd_ci_low,
             "mdd_ci_high": mdd_ci_high,
-            "mdd_median": mdd_median
+            "mdd_median": mdd_median,
         },
+        "overfitting_score": overfitting_score,
         "risk_grade": risk_grade,
         "risk_level": risk_level,
-        "risk_comment": risk_comment
+        "risk_comment": risk_comment,
+        "warnings": warnings,
+        "param_stability": param_stability,
     }
+
+    return validation, overfitting_analysis
+
+
+def _compute_overfitting_analysis(
+    portfolio_values: pd.Series,
+    dates: pd.DatetimeIndex,
+    n_permutations: int = 300
+) -> Dict[str, Any]:
+    """하위 호환 래퍼: 70:30 분할 기반 overfitting_analysis 반환"""
+    init_cap = float(portfolio_values.iloc[0]) if (portfolio_values is not None and len(portfolio_values) > 0) else 1.0
+    _, overfitting_analysis = _compute_validation_report(
+        portfolio_values=portfolio_values,
+        dates=dates,
+        initial_capital=init_cap,
+        trade_events=[],
+        param_stability=[],
+        n_permutations=n_permutations,
+    )
+    return overfitting_analysis
 
 
 def _fallback_simulation(
@@ -3098,9 +4621,14 @@ def _fallback_simulation(
     end_date: Optional[str] = None,
     candidate_stocks: Optional[List[Dict[str, Any]]] = None,
     benchmark_ticker: str = "^KS11",
-    benchmark_label: Optional[str] = None
+    benchmark_label: Optional[str] = None,
+    next_open_execution: bool = True,
+    fee_bps: float = 10.0,
+    slippage_bps: float = 5.0,
+    lookback_days: int = 60,
+    stop_loss_pct: Optional[float] = None,
 ) -> Dict[str, Any]:
-    """네트워크 또는 시계열 부재 시 안전한 표준 통계 및 시계열 반환"""
+    """네트워크 또는 시계열 부재 시 안전한 표준 통계 및 시계열 반환 (validation 계약 포함)"""
     if not end_date:
         end_date = datetime.now().strftime("%Y-%m-%d")
 
@@ -3112,7 +4640,7 @@ def _fallback_simulation(
         if len(dt_range) < 4:
             dt_range = pd.date_range(start=start_date, end=end_date, freq="ME")
     except Exception:
-        dt_range = [datetime.now() - timedelta(days=365), datetime.now()]
+        dt_range = pd.date_range(start=(datetime.now() - timedelta(days=365)).strftime("%Y-%m-%d"), end=end_date, freq="ME")
 
     portfolio_curve = []
     cumulative_returns = []
@@ -3140,15 +4668,38 @@ def _fallback_simulation(
             "benchmark": round(float((curr_b / initial_capital - 1.0) * 100), 2)
         })
 
+    split_idx = max(1, min(len(dt_range) - 1, int(len(dt_range) * 0.7))) if len(dt_range) > 1 else 0
+    split_date_str = dt_range[split_idx].strftime("%Y-%m-%d") if len(dt_range) > 0 else end_date
     latest_picks = (candidate_stocks or [])[:10]
+    total_one_way_bps = round(float(fee_bps) + float(slippage_bps), 4)
+    fb_warnings = ["시세 데이터 부재로 시뮬레이션 대체 모드가 실행되었습니다. 실제 시세 기반 백테스트에서 정밀 검증이 수행됩니다."]
+    fb_stability = [
+        {"label": "리밸런싱 -15%", "cagr": 14.4, "sharpe": 1.28},
+        {"label": "룩백 -15%", "cagr": 14.7, "sharpe": 1.31},
+        {"label": "기준 (0%)", "cagr": 15.2, "sharpe": 1.35},
+        {"label": "룩백 +15%", "cagr": 14.9, "sharpe": 1.32},
+        {"label": "리밸런싱 +15%", "cagr": 14.6, "sharpe": 1.29},
+    ]
 
     return {
         "status": "fallback",
         "benchmark_label": bm_label,
+        "execution_config": {
+            "next_open_execution": bool(next_open_execution),
+            "fee_bps": round(float(fee_bps), 4),
+            "slippage_bps": round(float(slippage_bps), 4),
+            "total_one_way_bps": total_one_way_bps,
+            "lookback_days": int(lookback_days),
+            "stop_loss_pct": stop_loss_pct,
+        },
         "parameters": {
             "initial_capital": initial_capital,
             "start_date": start_date,
             "end_date": end_date,
+            "fee_bps": round(float(fee_bps), 4),
+            "slippage_bps": round(float(slippage_bps), 4),
+            "next_open_execution": bool(next_open_execution),
+            "transaction_cost": round(total_one_way_bps / 10000.0, 6),
             "benchmark": benchmark_ticker,
             "benchmark_label": bm_label
         },
@@ -3173,16 +4724,1179 @@ def _fallback_simulation(
         "latest_factor_weights": {},
         "optimization_diagnostics": {"is_fallback": True, "fallback_reason": "시뮬레이션 대체 모드", "mean_rank_ic": {}, "factor_correlations": {}},
         "overfitting_analysis": {
-            "in_sample": {"start_date": start_date, "end_date": end_date, "cagr": 15.2, "mdd": 11.5, "sharpe": 1.35, "win_rate": 56.5},
-            "out_of_sample": {"start_date": start_date, "end_date": end_date, "cagr": 15.2, "mdd": 11.5, "sharpe": 1.35, "win_rate": 56.5},
+            "split_date": split_date_str,
+            "in_sample": {"start_date": start_date, "end_date": split_date_str, "cagr": 15.2, "mdd": 11.5, "sharpe": 1.35, "win_rate": 56.5, "trades": 0},
+            "out_of_sample": {"start_date": split_date_str, "end_date": end_date, "cagr": 15.2, "mdd": 11.5, "sharpe": 1.35, "win_rate": 56.5, "trades": 0},
             "retention_rate": 100.0,
             "cagr_retention": 100.0,
             "sharpe_retention": 100.0,
             "permutation": {"iterations": 300, "actual_mdd": 11.5, "mdd_ci_low": 8.4, "mdd_ci_high": 16.8, "mdd_median": 12.1},
+            "overfitting_score": 45,
             "risk_grade": "주의",
             "risk_level": "MEDIUM",
-            "risk_comment": "시뮬레이션 대체 모드 데이터입니다. 실제 시세 기반 백테스트 시 정밀 검증이 수행됩니다."
+            "risk_comment": fb_warnings[0],
+            "warnings": fb_warnings,
+            "param_stability": fb_stability,
+        },
+        "validation": {
+            "is_oos_split_date": split_date_str,
+            "in_sample": {"cagr": 15.2, "mdd": 11.5, "sharpe": 1.35, "win_rate": 56.5, "trades": 0},
+            "out_of_sample": {"cagr": 15.2, "mdd": 11.5, "sharpe": 1.35, "win_rate": 56.5, "trades": 0},
+            "overfitting_score": 45,
+            "risk_level": "MEDIUM",
+            "warnings": fb_warnings,
+            "param_stability": fb_stability,
         }
+    }
+
+
+# ==============================================================================
+# 6-B. 실험실 전용 원클릭 프리셋 6종 카탈로그 및 백테스트 엔진
+# ==============================================================================
+
+QUANT_LAB_PRESETS: List[Dict[str, Any]] = [
+    {
+        "id": "seasonality_trend",
+        "name": "계절성 + 200일 추세",
+        "category": "seasonality",
+        "category_label": "계절성·추세",
+        "icon": "fa-calendar-days",
+        "summary": "고정 강세 월(11~4월)과 200일 추세 상회 구간만 익일 시가 진입",
+        "weak_market_badge": "여름 랠리 소외",
+        "default_symbols": ["SPY"],
+        "params": {
+            "strong_months": [11, 12, 1, 2, 3, 4],
+            "sma_window": 200,
+            "start_date": "2023-12-20",
+            "end_date": "2026-12-18",
+            "rebalance_period": "M",
+            "lookback_days": 200,
+            "stop_loss_pct": None,
+        },
+        "sensitivity_keys": ["sma_window"],
+        "execution_note": "",
+        "fixed_defaults": {
+            "next_open_execution": True,
+            "fee_bps": 10,
+            "slippage_bps": 5,
+        },
+        "ui_defaults": {
+            "country": "US",
+            "market": "S&P500",
+            "industry": "ALL",
+            "benchmark": "SPY",
+            "top_n": 1,
+            "weight_mode": "EQUAL",
+        },
+    },
+    {
+        "id": "fear_pullback",
+        "name": "공포·이격도 역발상",
+        "category": "technical",
+        "category_label": "기술적 지표",
+        "icon": "fa-wave-square",
+        "summary": "RSI(14) 30 미만·20일 이격도 94% 이하 과매도 구간 반등 포착(-7% 손절)",
+        "weak_market_badge": "하락 추세 물림",
+        "default_symbols": ["AAPL"],
+        "params": {
+            "rsi_period": 14,
+            "rsi_entry": 30.0,
+            "rsi_exit": 55.0,
+            "sma_window": 20,
+            "disparity_max": 0.94,
+            "stop_loss_pct": 7.0,
+            "start_date": "2023-12-20",
+            "end_date": "2026-12-18",
+            "rebalance_period": "M",
+            "lookback_days": 20,
+        },
+        "sensitivity_keys": ["rsi_entry", "sma_window", "stop_loss_pct"],
+        "execution_note": "",
+        "fixed_defaults": {
+            "next_open_execution": True,
+            "fee_bps": 10,
+            "slippage_bps": 5,
+        },
+        "ui_defaults": {
+            "country": "US",
+            "market": "S&P500",
+            "industry": "ALL",
+            "benchmark": "SPY",
+            "top_n": 1,
+            "weight_mode": "EQUAL",
+        },
+    },
+    {
+        "id": "monthly_5sma_shield",
+        "name": "월봉 5이평 방어형",
+        "category": "seasonality",
+        "category_label": "계절성·추세",
+        "icon": "fa-shield-halved",
+        "summary": "월말 종가가 월봉 5이평 상회 시 보유, 이탈 시 익월 첫 거래일 시가 현금 대피",
+        "weak_market_badge": "잦은 횡보 휩소",
+        "default_symbols": ["SPY"],
+        "params": {
+            "monthly_sma": 5,
+            "start_date": "2023-12-20",
+            "end_date": "2026-12-18",
+            "rebalance_period": "M",
+            "lookback_days": 105,
+            "stop_loss_pct": None,
+        },
+        "sensitivity_keys": ["monthly_sma"],
+        "execution_note": "",
+        "fixed_defaults": {
+            "next_open_execution": True,
+            "fee_bps": 10,
+            "slippage_bps": 5,
+        },
+        "ui_defaults": {
+            "country": "US",
+            "market": "S&P500",
+            "industry": "ALL",
+            "benchmark": "SPY",
+            "top_n": 1,
+            "weight_mode": "EQUAL",
+        },
+    },
+    {
+        "id": "lw_vol_breakout",
+        "name": "변동성 돌파 + 추세",
+        "category": "technical",
+        "category_label": "기술적 지표",
+        "icon": "fa-bolt",
+        "summary": "전일 20일선 상회 시 당일 시가+전일변동폭×0.5 돌파 진입, 익일 시가 청산",
+        "weak_market_badge": "갭하락 장세",
+        "default_symbols": ["NVDA"],
+        "params": {
+            "k_value": 0.5,
+            "trend_sma": 20,
+            "start_date": "2023-12-20",
+            "end_date": "2026-12-18",
+            "rebalance_period": "M",
+            "lookback_days": 20,
+            "stop_loss_pct": None,
+        },
+        "sensitivity_keys": ["k_value", "trend_sma"],
+        "execution_note": "일봉 근사 백테스트 특성상 장중 체결 순서 불확실성이 존재합니다.",
+        "fixed_defaults": {
+            "next_open_execution": True,
+            "fee_bps": 10,
+            "slippage_bps": 5,
+        },
+        "ui_defaults": {
+            "country": "US",
+            "market": "S&P500",
+            "industry": "ALL",
+            "benchmark": "SPY",
+            "top_n": 1,
+            "weight_mode": "EQUAL",
+        },
+    },
+    {
+        "id": "trend_template",
+        "name": "정배열 추세 돌파",
+        "category": "technical",
+        "category_label": "기술적 지표",
+        "icon": "fa-arrow-trend-up",
+        "summary": "50·150·200일 정배열·200일선 상승·52주 고점 -15% 이내·거래량 1.5배 돌파(-8% 손절)",
+        "weak_market_badge": "급반전·박스권",
+        "default_symbols": ["NVDA"],
+        "params": {
+            "sma_short": 50,
+            "sma_mid": 150,
+            "sma_long": 200,
+            "sma_slope_days": 20,
+            "high_window": 252,
+            "max_drawdown_from_high_pct": 15.0,
+            "vol_sma": 20,
+            "vol_mult": 1.5,
+            "stop_loss_pct": 8.0,
+            "start_date": "2023-12-20",
+            "end_date": "2026-12-18",
+            "rebalance_period": "M",
+            "lookback_days": 200,
+        },
+        "sensitivity_keys": ["sma_short", "max_drawdown_from_high_pct", "stop_loss_pct"],
+        "execution_note": "",
+        "fixed_defaults": {
+            "next_open_execution": True,
+            "fee_bps": 10,
+            "slippage_bps": 5,
+        },
+        "ui_defaults": {
+            "country": "US",
+            "market": "S&P500",
+            "industry": "ALL",
+            "benchmark": "SPY",
+            "top_n": 1,
+            "weight_mode": "EQUAL",
+        },
+    },
+    {
+        "id": "dual_momentum_etf",
+        "name": "듀얼 모멘텀 자산배분",
+        "category": "allocation",
+        "category_label": "자산배분",
+        "icon": "fa-compass",
+        "summary": "월말 12개월 수익률 기준 공격자산(SPY·EFA) 1위 vs 안전자산(SHY) 익월 시가 전환",
+        "weak_market_badge": "V자 급반등 지연",
+        "default_symbols": ["SPY", "EFA", "SHY"],
+        "params": {
+            "momentum_days": 252,
+            "safe_symbol": "SHY",
+            "start_date": "2023-12-20",
+            "end_date": "2026-12-18",
+            "rebalance_period": "M",
+            "lookback_days": 252,
+            "stop_loss_pct": None,
+        },
+        "sensitivity_keys": ["momentum_days"],
+        "execution_note": "",
+        "fixed_defaults": {
+            "next_open_execution": True,
+            "fee_bps": 10,
+            "slippage_bps": 5,
+        },
+        "ui_defaults": {
+            "country": "US",
+            "market": "S&P500",
+            "industry": "ALL",
+            "benchmark": "SPY",
+            "top_n": 3,
+            "weight_mode": "EQUAL",
+        },
+    },
+]
+
+QUANT_LAB_PRESETS_MAP: Dict[str, Dict[str, Any]] = {p["id"]: p for p in QUANT_LAB_PRESETS}
+
+
+def get_quant_lab_presets() -> List[Dict[str, Any]]:
+    """실험실 전용 프리셋 6종 카탈로그의 깊은 복사본 반환"""
+    return json.loads(json.dumps(QUANT_LAB_PRESETS))
+
+
+def _compute_rsi_series(close: pd.Series, period: int = 14) -> pd.Series:
+    """미래 참조 없는 Wilder 평활 RSI 시계열 계산"""
+    p = max(2, int(period))
+    delta = close.diff()
+    gain = delta.clip(lower=0.0)
+    loss = (-delta).clip(lower=0.0)
+    avg_gain = gain.ewm(alpha=1.0 / p, min_periods=p, adjust=False).mean()
+    avg_loss = loss.ewm(alpha=1.0 / p, min_periods=p, adjust=False).mean()
+    rs = avg_gain / avg_loss.replace(0.0, np.nan)
+    rsi = 100.0 - (100.0 / (1.0 + rs))
+    rsi = rsi.where(avg_loss > 0.0, np.where(avg_gain > 0.0, 100.0, 50.0))
+    return rsi
+
+
+def _preset_min_required_bars(preset_id: str, params: Dict[str, Any]) -> Tuple[int, str]:
+    """프리셋별 지표 산출에 필요한 최소 거래일 수 및 안내 라벨 반환"""
+    if preset_id == "seasonality_trend":
+        w = max(5, int(_safe_float(params.get("sma_window"), 200) or 200))
+        return w + 5, f"SMA{w}"
+    if preset_id == "fear_pullback":
+        rp = max(2, int(_safe_float(params.get("rsi_period"), 14) or 14))
+        sw = max(5, int(_safe_float(params.get("sma_window"), 20) or 20))
+        return max(rp, sw) + 5, f"RSI({rp})/SMA{sw}"
+    if preset_id == "monthly_5sma_shield":
+        ms = max(2, int(_safe_float(params.get("monthly_sma"), 5) or 5))
+        return ms * 21 + 10, f"월봉 {ms}이평"
+    if preset_id == "lw_vol_breakout":
+        ts = max(5, int(_safe_float(params.get("trend_sma"), 20) or 20))
+        return ts + 5, f"SMA{ts}"
+    if preset_id == "trend_template":
+        sl = max(20, int(_safe_float(params.get("sma_long"), 200) or 200))
+        sd = max(1, int(_safe_float(params.get("sma_slope_days"), 20) or 20))
+        hw = max(20, int(_safe_float(params.get("high_window"), 252) or 252))
+        return max(sl + sd, hw) + 5, f"SMA{sl}·{hw}일 고점"
+    if preset_id == "dual_momentum_etf":
+        md = max(20, int(_safe_float(params.get("momentum_days"), 252) or 252))
+        return md + 5, f"{md}거래일 모멘텀"
+    return 30, "기본 지표"
+
+
+def _simulate_single_asset_preset(
+    preset_id: str,
+    df: pd.DataFrame,
+    symbol: str,
+    params: Dict[str, Any],
+    initial_capital: float,
+    fee_bps: float,
+    slippage_bps: float,
+    next_open_execution: bool,
+) -> Dict[str, Any]:
+    """단일 종목 기반 프리셋 5종(seasonality_trend, fear_pullback, monthly_5sma_shield, lw_vol_breakout, trend_template) 시뮬레이션"""
+    dates = df.index
+    n = len(dates)
+    r = max(0.0, min(0.5, (float(fee_bps) + float(slippage_bps)) / 10000.0))
+
+    opens = df["Open"].to_numpy(dtype=float)
+    highs = df["High"].to_numpy(dtype=float)
+    lows = df["Low"].to_numpy(dtype=float)
+    closes = df["Close"].to_numpy(dtype=float)
+    vols = df["Volume"].to_numpy(dtype=float)
+
+    eq_vals = np.full(n, float(initial_capital), dtype=float)
+    trade_events: List[Dict[str, Any]] = []
+    rebalance_history: List[Dict[str, Any]] = []
+
+    if n < 2:
+        return {
+            "portfolio_values": pd.Series(eq_vals, index=dates, dtype=float),
+            "trade_events": trade_events,
+            "rebalance_history": rebalance_history,
+            "active_symbol": symbol,
+        }
+
+    # ── 4) 변동성 돌파 + 추세 (lw_vol_breakout) 전용 일중 진입 -> 익일 시가 청산 루프 ──
+    if preset_id == "lw_vol_breakout":
+        k_val = max(0.1, min(1.5, float(_safe_float(params.get("k_value"), 0.5) or 0.5)))
+        trend_sma_w = max(5, int(_safe_float(params.get("trend_sma"), 20) or 20))
+        sma_arr = df["Close"].rolling(trend_sma_w).mean().to_numpy(dtype=float)
+        equity = float(initial_capital)
+
+        for i in range(n):
+            if i >= trend_sma_w and i < n - 1:
+                prev_range = highs[i - 1] - lows[i - 1]
+                prev_close = closes[i - 1]
+                prev_sma = sma_arr[i - 1]
+                if prev_range > 0.0 and not np.isnan(prev_sma) and prev_close > prev_sma:
+                    target = opens[i] + prev_range * k_val
+                    if highs[i] >= target:
+                        # 보수적 진입: 시가가 목표가보다 높게 갭상승 시 시가, 아니면 목표가 + 슬리피지/수수료
+                        entry_raw = max(target, opens[i])
+                        entry_eff = entry_raw * (1.0 + r)
+                        exit_raw = opens[i + 1] if next_open_execution else closes[i]
+                        exit_eff = exit_raw * (1.0 - r)
+                        if entry_eff > 0.0 and exit_eff > 0.0:
+                            pre_eq = equity
+                            mtm_eq = pre_eq * (closes[i] / entry_eff)
+                            eq_vals[i] = mtm_eq
+                            post_eq = pre_eq * (exit_eff / entry_eff)
+                            equity = post_eq
+                            sig_dt = dates[i].strftime("%Y-%m-%d")
+                            exec_dt = dates[i + 1].strftime("%Y-%m-%d") if next_open_execution else sig_dt
+                            trade_events.append({
+                                "event_type": "vol_breakout",
+                                "signal_date": sig_dt,
+                                "execution_date": exec_dt,
+                                "pre_equity": round(pre_eq, 2),
+                                "post_equity": round(post_eq, 2),
+                                "turnover": 2.0,
+                            })
+                            rebalance_history.append({
+                                "date": exec_dt,
+                                "signal_date": sig_dt,
+                                "execution_date": exec_dt,
+                                "execution_price_type": "target_plus_slip_to_next_open" if next_open_execution else "target_to_close",
+                                "action": "BUY_EXIT",
+                                "tickers": [symbol],
+                                "entry_price": round(entry_eff, 4),
+                                "exit_price": round(exit_eff, 4),
+                                "return_pct": round((exit_eff / entry_eff - 1.0) * 100.0, 2),
+                            })
+                            continue
+            eq_vals[i] = equity
+
+        return {
+            "portfolio_values": pd.Series(eq_vals, index=dates, dtype=float),
+            "trade_events": trade_events,
+            "rebalance_history": rebalance_history,
+            "active_symbol": symbol,
+        }
+
+    # ── 공통 1종목 포지션(현금 <-> 100% 투자) 상태 머신 ──
+    cash = float(initial_capital)
+    shares = 0.0
+    entry_price = 0.0
+    pending_action: Optional[Tuple[str, str, str]] = None  # ("BUY"|"SELL", signal_date, reason)
+
+    # 사전 지표 계산 (strictly <= t, 미래 참조 없음)
+    sma_main = None
+    rsi_arr = None
+    sma50_arr = sma150_arr = sma200_arr = high252_arr = vol_sma_arr = None
+    has_volume = bool(np.nanmax(vols) > 0.0) if n > 0 else False
+
+    if preset_id == "seasonality_trend":
+        sma_w = max(5, int(_safe_float(params.get("sma_window"), 200) or 200))
+        sma_main = df["Close"].rolling(sma_w).mean().to_numpy(dtype=float)
+        raw_months = params.get("strong_months")
+        strong_months = set(int(m) for m in raw_months) if isinstance(raw_months, (list, tuple)) and raw_months else {11, 12, 1, 2, 3, 4}
+    elif preset_id == "fear_pullback":
+        rsi_p = max(2, int(_safe_float(params.get("rsi_period"), 14) or 14))
+        sma_w = max(5, int(_safe_float(params.get("sma_window"), 20) or 20))
+        rsi_entry = float(_safe_float(params.get("rsi_entry"), 30.0) or 30.0)
+        rsi_exit = float(_safe_float(params.get("rsi_exit"), 55.0) or 55.0)
+        disp_max = float(_safe_float(params.get("disparity_max"), 0.94) or 0.94)
+        sl_pct = _safe_float(params.get("stop_loss_pct"), 7.0)
+        sma_main = df["Close"].rolling(sma_w).mean().to_numpy(dtype=float)
+        rsi_arr = _compute_rsi_series(df["Close"], rsi_p).to_numpy(dtype=float)
+    elif preset_id == "monthly_5sma_shield":
+        m_sma_w = max(2, int(_safe_float(params.get("monthly_sma"), 5) or 5))
+        month_end_closes: List[float] = []
+    elif preset_id == "trend_template":
+        s_short = max(5, int(_safe_float(params.get("sma_short"), 50) or 50))
+        s_mid = max(s_short + 10, int(_safe_float(params.get("sma_mid"), 150) or 150))
+        s_long = max(s_mid + 10, int(_safe_float(params.get("sma_long"), 200) or 200))
+        slope_d = max(1, int(_safe_float(params.get("sma_slope_days"), 20) or 20))
+        h_win = max(20, int(_safe_float(params.get("high_window"), 252) or 252))
+        max_dd_high = max(1.0, min(50.0, float(_safe_float(params.get("max_drawdown_from_high_pct"), 15.0) or 15.0)))
+        v_sma_w = max(5, int(_safe_float(params.get("vol_sma"), 20) or 20))
+        v_mult = max(0.5, float(_safe_float(params.get("vol_mult"), 1.5) or 1.5))
+        sl_pct = _safe_float(params.get("stop_loss_pct"), 8.0)
+
+        sma50_arr = df["Close"].rolling(s_short).mean().to_numpy(dtype=float)
+        sma150_arr = df["Close"].rolling(s_mid).mean().to_numpy(dtype=float)
+        sma200_arr = df["Close"].rolling(s_long).mean().to_numpy(dtype=float)
+        high252_arr = df["High"].rolling(h_win).max().to_numpy(dtype=float)
+        vol_sma_arr = df["Volume"].rolling(v_sma_w).mean().to_numpy(dtype=float)
+
+    def _fill_action(action_type: str, sig_date: str, reason: str, idx: int, use_open: bool) -> None:
+        nonlocal cash, shares, entry_price
+        raw_p = opens[idx] if use_open else closes[idx]
+        if raw_p <= 0.0:
+            raw_p = closes[idx]
+        if raw_p <= 0.0:
+            return
+        exec_dt = dates[idx].strftime("%Y-%m-%d")
+        pre_eq = cash + shares * raw_p
+        if action_type == "BUY" and shares <= 0.0 and cash > 0.0:
+            eff_p = raw_p * (1.0 + r)
+            shares = cash / eff_p
+            cash = 0.0
+            entry_price = eff_p
+            post_eq = shares * raw_p
+            trade_events.append({
+                "event_type": "entry",
+                "signal_date": sig_date,
+                "execution_date": exec_dt,
+                "pre_equity": round(pre_eq, 2),
+                "post_equity": round(post_eq, 2),
+                "turnover": 1.0,
+            })
+            rebalance_history.append({
+                "date": exec_dt,
+                "signal_date": sig_date,
+                "execution_date": exec_dt,
+                "execution_price_type": "next_open" if use_open else "same_close",
+                "action": "BUY",
+                "reason": reason,
+                "tickers": [symbol],
+                "fill_price": round(eff_p, 4),
+            })
+        elif action_type == "SELL" and shares > 0.0:
+            eff_p = raw_p * (1.0 - r)
+            cash = shares * eff_p
+            ret_pct = ((eff_p / entry_price) - 1.0) * 100.0 if entry_price > 0 else 0.0
+            shares = 0.0
+            entry_price = 0.0
+            post_eq = cash
+            trade_events.append({
+                "event_type": "exit",
+                "signal_date": sig_date,
+                "execution_date": exec_dt,
+                "pre_equity": round(pre_eq, 2),
+                "post_equity": round(post_eq, 2),
+                "turnover": 1.0,
+            })
+            rebalance_history.append({
+                "date": exec_dt,
+                "signal_date": sig_date,
+                "execution_date": exec_dt,
+                "execution_price_type": "next_open" if use_open else "same_close",
+                "action": "SELL",
+                "reason": reason,
+                "tickers": [],
+                "fill_price": round(eff_p, 4),
+                "return_pct": round(ret_pct, 2),
+            })
+
+    for i in range(n):
+        # 1) 익일 시가 체결 (전일 t 시그널 -> 금일 t+1 시가 실행)
+        if next_open_execution and pending_action is not None:
+            act, sig_dt, reason = pending_action
+            _fill_action(act, sig_dt, reason, i, use_open=True)
+            pending_action = None
+
+        # 2) 당일 종가 기준 시그널 평가 (마지막 거래일은 익일 체결 불가하므로 next_open 시 신규 시그널 제외)
+        can_signal = (i < n - 1) if next_open_execution else True
+        if can_signal:
+            sig_dt = dates[i].strftime("%Y-%m-%d")
+            desired_act: Optional[Tuple[str, str]] = None
+            in_pos = shares > 0.0
+
+            if preset_id == "seasonality_trend":
+                sma_v = sma_main[i]
+                if not np.isnan(sma_v):
+                    in_strong = int(dates[i].month) in strong_months
+                    if not in_pos and in_strong and closes[i] > sma_v:
+                        desired_act = ("BUY", "강세월+SMA200 상회")
+                    elif in_pos and ((not in_strong) or closes[i] < sma_v):
+                        desired_act = ("SELL", "비계절월 또는 SMA200 이탈")
+
+            elif preset_id == "fear_pullback":
+                sma_v = sma_main[i]
+                rsi_v = rsi_arr[i]
+                if not np.isnan(sma_v) and sma_v > 0.0 and not np.isnan(rsi_v):
+                    disp = closes[i] / sma_v
+                    if not in_pos and rsi_v < rsi_entry and disp <= disp_max:
+                        desired_act = ("BUY", f"RSI<{rsi_entry:.0f} & 이격도<={disp_max:.2f}")
+                    elif in_pos:
+                        hit_stop = (sl_pct is not None and sl_pct > 0.0 and entry_price > 0.0 and (closes[i] / entry_price - 1.0) <= -(sl_pct / 100.0))
+                        if hit_stop:
+                            desired_act = ("SELL", f"손절(-{sl_pct:.1f}%)")
+                        elif rsi_v >= rsi_exit or closes[i] >= sma_v:
+                            desired_act = ("SELL", "반등 목표(RSI/SMA20) 도달")
+
+            elif preset_id == "monthly_5sma_shield":
+                is_month_end = (i < n - 1) and ((dates[i + 1].year, dates[i + 1].month) != (dates[i].year, dates[i].month))
+                if is_month_end:
+                    month_end_closes.append(float(closes[i]))
+                    if len(month_end_closes) >= m_sma_w:
+                        m_sma_val = float(np.mean(month_end_closes[-m_sma_w:]))
+                        if not in_pos and closes[i] > m_sma_val:
+                            desired_act = ("BUY", f"월봉 {m_sma_w}이평 상회")
+                        elif in_pos and closes[i] <= m_sma_val:
+                            desired_act = ("SELL", f"월봉 {m_sma_w}이평 이탈(현금 대피)")
+
+            elif preset_id == "trend_template":
+                s50 = sma50_arr[i]
+                s150 = sma150_arr[i]
+                s200 = sma200_arr[i]
+                s200_prev = sma200_arr[i - slope_d] if i >= slope_d else np.nan
+                h252 = high252_arr[i]
+                vsma = vol_sma_arr[i]
+                if not in_pos:
+                    if not (np.isnan(s50) or np.isnan(s150) or np.isnan(s200) or np.isnan(s200_prev) or np.isnan(h252)):
+                        aligned = (closes[i] > s50) and (s50 > s150) and (s150 > s200)
+                        rising_200 = s200 > s200_prev
+                        near_high = (h252 > 0.0) and (closes[i] >= h252 * (1.0 - max_dd_high / 100.0))
+                        vol_ok = True if not has_volume else ((not np.isnan(vsma)) and vsma > 0.0 and vols[i] > vsma * v_mult)
+                        if aligned and rising_200 and near_high and vol_ok:
+                            desired_act = ("BUY", "정배열+52주근접+거래량돌파")
+                else:
+                    hit_stop = (sl_pct is not None and sl_pct > 0.0 and entry_price > 0.0 and (closes[i] / entry_price - 1.0) <= -(sl_pct / 100.0))
+                    if hit_stop:
+                        desired_act = ("SELL", f"손절(-{sl_pct:.1f}%)")
+                    elif (not np.isnan(s50)) and closes[i] < s50:
+                        desired_act = ("SELL", "SMA50 이탈")
+
+            if desired_act is not None:
+                if next_open_execution:
+                    pending_action = (desired_act[0], sig_dt, desired_act[1])
+                else:
+                    _fill_action(desired_act[0], sig_dt, desired_act[1], i, use_open=False)
+
+        # 3) 종가 기준 평가 자산 기록
+        eq_vals[i] = cash + shares * closes[i]
+
+    return {
+        "portfolio_values": pd.Series(eq_vals, index=dates, dtype=float),
+        "trade_events": trade_events,
+        "rebalance_history": rebalance_history,
+        "active_symbol": symbol,
+    }
+
+
+def _simulate_dual_momentum_preset(
+    ohlcv_map: Dict[str, pd.DataFrame],
+    symbols: List[str],
+    params: Dict[str, Any],
+    initial_capital: float,
+    fee_bps: float,
+    slippage_bps: float,
+    next_open_execution: bool,
+) -> Dict[str, Any]:
+    """듀얼 모멘텀 자산배분(다중 자산 SPY/EFA/SHY 및 단일 종목 절대모멘텀 graceful fallback)"""
+    mom_days = max(20, int(_safe_float(params.get("momentum_days"), 252) or 252))
+    safe_sym_cfg = str(params.get("safe_symbol") or "SHY").upper().strip()
+    r = max(0.0, min(0.5, (float(fee_bps) + float(slippage_bps)) / 10000.0))
+
+    valid_syms = [s for s in symbols if s in ohlcv_map and not ohlcv_map[s].empty]
+    if not valid_syms:
+        return {
+            "portfolio_values": pd.Series(dtype=float),
+            "trade_events": [],
+            "rebalance_history": [],
+            "fallback_mode": "empty",
+        }
+
+    # 공통 거래일 정렬
+    close_df = pd.DataFrame({s: ohlcv_map[s]["Close"] for s in valid_syms}).sort_index().ffill().dropna()
+    open_df = pd.DataFrame({s: ohlcv_map[s]["Open"] for s in valid_syms}).reindex(close_df.index)
+    open_df = open_df.where(open_df > 0).fillna(close_df)
+    dates = close_df.index
+    n = len(dates)
+
+    single_mode = len(valid_syms) == 1
+    if single_mode:
+        offensive_syms = [valid_syms[0]]
+        safe_sym: Optional[str] = None
+        fallback_mode = "single_symbol_abs_momentum"
+    else:
+        if safe_sym_cfg in valid_syms:
+            safe_sym = safe_sym_cfg
+            offensive_syms = [s for s in valid_syms if s != safe_sym]
+        elif len(valid_syms) >= 3:
+            safe_sym = valid_syms[-1]
+            offensive_syms = valid_syms[:-1]
+        else:
+            safe_sym = None
+            offensive_syms = list(valid_syms)
+        fallback_mode = "multi_asset_dual_momentum" if safe_sym else "multi_asset_cash_fallback"
+
+    eq_vals = np.full(n, float(initial_capital), dtype=float)
+    cash = float(initial_capital)
+    held_sym: Optional[str] = None
+    held_shares = 0.0
+    pending_target: Optional[Tuple[Optional[str], str, str]] = None  # (target_sym_or_None_for_cash, sig_dt, reason)
+
+    trade_events: List[Dict[str, Any]] = []
+    rebalance_history: List[Dict[str, Any]] = []
+
+    def _exec_switch(target_sym: Optional[str], sig_dt: str, reason: str, idx: int, use_open: bool) -> None:
+        nonlocal cash, held_sym, held_shares
+        if target_sym == held_sym and (target_sym is None or held_shares > 0.0):
+            return
+        exec_dt = dates[idx].strftime("%Y-%m-%d")
+        price_row = open_df.iloc[idx] if use_open else close_df.iloc[idx]
+
+        pre_eq = cash
+        if held_sym is not None and held_shares > 0.0:
+            p_old = float(price_row[held_sym])
+            pre_eq += held_shares * p_old
+
+        turnover = 0.0
+        # 1) 기존 자산 매도
+        if held_sym is not None and held_shares > 0.0:
+            p_old = float(price_row[held_sym])
+            if p_old > 0.0:
+                cash += held_shares * p_old * (1.0 - r)
+                turnover += 1.0
+            held_sym = None
+            held_shares = 0.0
+
+        # 2) 신규 자산 매수 (target_sym이 None이면 현금 보유)
+        if target_sym is not None and cash > 0.0:
+            p_new = float(price_row[target_sym])
+            if p_new > 0.0:
+                held_shares = cash / (p_new * (1.0 + r))
+                cash = 0.0
+                held_sym = target_sym
+                turnover += 1.0
+
+        post_eq = cash + (held_shares * float(price_row[held_sym]) if held_sym is not None else 0.0)
+        trade_events.append({
+            "event_type": "rebalance",
+            "signal_date": sig_dt,
+            "execution_date": exec_dt,
+            "pre_equity": round(pre_eq, 2),
+            "post_equity": round(post_eq, 2),
+            "turnover": round(turnover, 2),
+        })
+        rebalance_history.append({
+            "date": exec_dt,
+            "signal_date": sig_dt,
+            "execution_date": exec_dt,
+            "execution_price_type": "next_open" if use_open else "same_close",
+            "action": "SWITCH" if target_sym else "CASH",
+            "reason": reason,
+            "tickers": [target_sym] if target_sym else [],
+        })
+
+    for i in range(n):
+        if next_open_execution and pending_target is not None:
+            tgt, sig_dt, reason = pending_target
+            _exec_switch(tgt, sig_dt, reason, i, use_open=True)
+            pending_target = None
+
+        is_month_end = (i < n - 1) and ((dates[i + 1].year, dates[i + 1].month) != (dates[i].year, dates[i].month))
+        if is_month_end and i >= mom_days:
+            sig_dt = dates[i].strftime("%Y-%m-%d")
+            off_rets: Dict[str, float] = {}
+            for s in offensive_syms:
+                p_prev = float(close_df.iloc[i - mom_days][s])
+                p_now = float(close_df.iloc[i][s])
+                if p_prev > 0.0:
+                    off_rets[s] = (p_now / p_prev) - 1.0
+
+            if off_rets:
+                best_off = max(off_rets, key=lambda k: off_rets[k])
+                best_ret = off_rets[best_off]
+                if safe_sym is not None:
+                    sp_prev = float(close_df.iloc[i - mom_days][safe_sym])
+                    sp_now = float(close_df.iloc[i][safe_sym])
+                    safe_ret = (sp_now / sp_prev) - 1.0 if sp_prev > 0.0 else 0.0
+                    if best_ret > safe_ret:
+                        chosen: Optional[str] = best_off
+                        reason = f"공격자산 {best_off}({best_ret * 100:.1f}%) > 안전자산 {safe_sym}({safe_ret * 100:.1f}%)"
+                    else:
+                        chosen = safe_sym
+                        reason = f"안전자산 {safe_sym}({safe_ret * 100:.1f}%) 방어 전환"
+                else:
+                    if best_ret > 0.0:
+                        chosen = best_off
+                        reason = f"단일종목 절대모멘텀 {best_off}({best_ret * 100:.1f}%) > 0%"
+                    else:
+                        chosen = None
+                        reason = f"단일종목 절대모멘텀 {best_off}({best_ret * 100:.1f}%) <= 0% 현금 대피"
+
+                if next_open_execution:
+                    pending_target = (chosen, sig_dt, reason)
+                else:
+                    _exec_switch(chosen, sig_dt, reason, i, use_open=False)
+
+        eq_vals[i] = cash + (held_shares * float(close_df.iloc[i][held_sym]) if held_sym is not None else 0.0)
+
+    return {
+        "portfolio_values": pd.Series(eq_vals, index=dates, dtype=float),
+        "trade_events": trade_events,
+        "rebalance_history": rebalance_history,
+        "fallback_mode": fallback_mode,
+        "close_df": close_df,
+    }
+
+
+def _compute_preset_param_stability(
+    preset: Dict[str, Any],
+    ohlcv_map: Dict[str, pd.DataFrame],
+    symbols: List[str],
+    base_params: Dict[str, Any],
+    initial_capital: float,
+    fee_bps: float,
+    slippage_bps: float,
+    next_open_execution: bool,
+    base_cagr: float,
+    base_sharpe: float,
+) -> List[Dict[str, Any]]:
+    """프리셋의 sensitivity_keys 각 파라미터를 ±15% 변동시켜 파라미터 안정성 산출"""
+    preset_id = preset["id"]
+    sens_keys = list(preset.get("sensitivity_keys") or [])
+    key_labels = {
+        "sma_window": "SMA 기간",
+        "rsi_entry": "RSI 진입",
+        "stop_loss_pct": "손절선",
+        "monthly_sma": "월봉 이평",
+        "k_value": "돌파 K값",
+        "trend_sma": "추세 SMA",
+        "sma_short": "단기 SMA",
+        "max_drawdown_from_high_pct": "고점 이격",
+        "momentum_days": "모멘텀 기간",
+    }
+    int_keys = {"sma_window", "monthly_sma", "trend_sma", "sma_short", "momentum_days", "rsi_period"}
+
+    def _run_var(v_params: Dict[str, Any]) -> Tuple[float, float]:
+        if preset_id == "dual_momentum_etf":
+            sim = _simulate_dual_momentum_preset(
+                ohlcv_map, symbols, v_params, initial_capital, fee_bps, slippage_bps, next_open_execution
+            )
+        else:
+            primary_sym = symbols[0]
+            sim = _simulate_single_asset_preset(
+                preset_id, ohlcv_map[primary_sym], primary_sym, v_params,
+                initial_capital, fee_bps, slippage_bps, next_open_execution
+            )
+        pv = sim["portfolio_values"]
+        if pv is None or len(pv) < 2:
+            return 0.0, 0.0
+        return _calc_curve_summary(pv, pv.index, initial_capital)
+
+    minus_entries: List[Dict[str, Any]] = []
+    plus_entries: List[Dict[str, Any]] = []
+
+    for k in sens_keys:
+        base_v = _safe_float(base_params.get(k))
+        if base_v is None or base_v <= 0:
+            continue
+        lbl = key_labels.get(k, k)
+        if k in int_keys:
+            v_minus = max(2, int(round(base_v * 0.85)))
+            v_plus = max(v_minus + 1, int(round(base_v * 1.15)))
+            if v_minus == int(round(base_v)):
+                v_minus = max(2, int(round(base_v)) - 1)
+            if v_plus == int(round(base_v)):
+                v_plus = int(round(base_v)) + 1
+        else:
+            v_minus = round(base_v * 0.85, 4)
+            v_plus = round(base_v * 1.15, 4)
+
+        p_minus = dict(base_params)
+        p_minus[k] = v_minus
+        c_m, s_m = _run_var(p_minus)
+        minus_entries.append({"label": f"{lbl} -15%", "cagr": c_m, "sharpe": s_m})
+
+        p_plus = dict(base_params)
+        p_plus[k] = v_plus
+        c_p, s_p = _run_var(p_plus)
+        plus_entries.append({"label": f"{lbl} +15%", "cagr": c_p, "sharpe": s_p})
+
+    return (
+        minus_entries
+        + [{"label": "기준 (0%)", "cagr": round(float(base_cagr), 2), "sharpe": round(float(base_sharpe), 2)}]
+        + plus_entries
+    )
+
+
+def execute_preset_backtest(
+    preset_id: str,
+    tickers: Optional[List[str]] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    initial_capital: float = 10000000.0,
+    country: str = "US",
+    benchmark: str = "AUTO",
+    next_open_execution: Optional[bool] = None,
+    fee_bps: Optional[float] = None,
+    slippage_bps: Optional[float] = None,
+    lookback_days: Optional[int] = None,
+    stop_loss_pct: Optional[float] = None,
+    preset_params: Optional[Dict[str, Any]] = None,
+    price_data_override: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """실험실 전용 원클릭 프리셋 6종 실행 및 공통 validation 계약 반환"""
+    preset = QUANT_LAB_PRESETS_MAP.get(str(preset_id or "").strip())
+    if not preset:
+        return {
+            "status": "error",
+            "code": "UNKNOWN_PRESET",
+            "message": f"알 수 없는 프리셋 ID입니다: {preset_id}",
+        }
+
+    fixed = preset.get("fixed_defaults") or {"next_open_execution": True, "fee_bps": 10, "slippage_bps": 5}
+    eff_next_open = _parse_bool(next_open_execution, default=bool(fixed.get("next_open_execution", True))) if next_open_execution is not None else bool(fixed.get("next_open_execution", True))
+    fee_bps_val = max(0.0, float(_safe_float(fee_bps, fixed.get("fee_bps", 10.0)) if fee_bps is not None else fixed.get("fee_bps", 10.0)))
+    slippage_bps_val = max(0.0, float(_safe_float(slippage_bps, fixed.get("slippage_bps", 5.0)) if slippage_bps is not None else fixed.get("slippage_bps", 5.0)))
+    total_one_way_bps = round(fee_bps_val + slippage_bps_val, 4)
+
+    # 프리셋 파라미터 병합 (사용자 커스텀 override 반영)
+    eff_params = json.loads(json.dumps(preset.get("params") or {}))
+    if isinstance(preset_params, dict):
+        for k, v in preset_params.items():
+            if v is not None:
+                eff_params[k] = v
+    if stop_loss_pct is not None and _safe_float(stop_loss_pct) is not None:
+        sl_v = float(_safe_float(stop_loss_pct))
+        if sl_v > 0 and "stop_loss_pct" in eff_params:
+            eff_params["stop_loss_pct"] = sl_v
+    if lookback_days is not None and _safe_float(lookback_days) is not None:
+        lb_v = int(_safe_float(lookback_days))
+        if lb_v >= 5:
+            eff_params["lookback_days"] = lb_v
+
+    eff_start = start_date or eff_params.get("start_date") or "2023-12-20"
+    eff_end = end_date or eff_params.get("end_date") or datetime.now().strftime("%Y-%m-%d")
+
+    raw_symbols = [str(s).upper().strip() for s in (tickers if (isinstance(tickers, list) and len(tickers) > 0) else preset["default_symbols"]) if str(s).strip()]
+    if not raw_symbols:
+        raw_symbols = list(preset["default_symbols"])
+
+    # 통화/환율 처리 (종목 심볼 기준 국가 자동 판별: 6자리 숫자면 KR, 영문 티커면 US 우선)
+    first_is_kr = bool(re.match(r"^\d{6}(\.(KS|KQ))?$", raw_symbols[0]))
+    first_is_us = bool(re.match(r"^\^?[A-Z][A-Z0-9.\-]{0,10}$", raw_symbols[0])) and not raw_symbols[0].endswith((".KS", ".KQ"))
+    if first_is_kr:
+        norm_country = "KR"
+    elif first_is_us:
+        norm_country = "US"
+    else:
+        norm_country = normalize_country(country or (preset.get("ui_defaults") or {}).get("country") or "US")
+    initial_capital_krw = float(initial_capital or 10000000.0)
+    if norm_country != "KR" and price_data_override is None:
+        fx_rate = _fetch_live_usdkrw_rate()
+        backtest_currency = "USD"
+        eff_capital = initial_capital_krw / fx_rate
+    else:
+        fx_rate = 1.0
+        backtest_currency = "KRW"
+        eff_capital = initial_capital_krw
+
+    # 벤치마크 결정
+    bm_choice = str(benchmark or (preset.get("ui_defaults") or {}).get("benchmark") or "AUTO").upper().strip()
+    bm_tickers, benchmark_label, _ = resolve_benchmark(bm_choice, norm_country)
+    main_bm = bm_tickers[0] if bm_tickers else ("^KS11" if norm_country == "KR" else "SPY")
+
+    load_list = list(dict.fromkeys(raw_symbols + ([main_bm] if price_data_override is None else [])))
+    ohlcv_map = _load_preset_ohlcv_map(load_list, start_date=eff_start, end_date=eff_end, price_data_override=price_data_override)
+
+    valid_symbols = [s for s in raw_symbols if s in ohlcv_map and not ohlcv_map[s].empty]
+    if not valid_symbols:
+        return {
+            "status": "error",
+            "code": "NO_MARKET_DATA",
+            "preset_id": preset["id"],
+            "message": f"[{preset['name']}] 대상 종목({', '.join(raw_symbols)})의 시세 데이터를 불러오지 못했습니다. 기간 또는 종목을 확인해 주세요.",
+        }
+
+    # 최소 거래일 방어 (SMA200 / 252일 / 월봉 5이평 등 지표 계산 불가 시 크래시 대신 안내 반환)
+    min_bars, indicator_label = _preset_min_required_bars(preset["id"], eff_params)
+    if preset["id"] == "dual_momentum_etf":
+        common_df = pd.DataFrame({s: ohlcv_map[s]["Close"] for s in valid_symbols}).sort_index().ffill().dropna()
+        actual_bars = len(common_df)
+    else:
+        primary_df = ohlcv_map[valid_symbols[0]]
+        actual_bars = len(primary_df)
+
+    if actual_bars < min_bars:
+        return {
+            "status": "error",
+            "code": "INSUFFICIENT_DATA",
+            "preset_id": preset["id"],
+            "required_bars": int(min_bars),
+            "actual_bars": int(actual_bars),
+            "message": (
+                f"[{preset['name']}] 백테스트 데이터 기간이 짧아 {indicator_label} 지표를 계산할 수 없습니다 "
+                f"(현재 {actual_bars}거래일 / 최소 {min_bars}거래일 필요). 시작일을 더 앞당겨 주세요."
+            ),
+        }
+
+    # 월봉 5이평 전용 월 수 추가 방어
+    if preset["id"] == "monthly_5sma_shield":
+        m_sma_w = max(2, int(_safe_float(eff_params.get("monthly_sma"), 5) or 5))
+        primary_dates = ohlcv_map[valid_symbols[0]].index
+        completed_months = sum(
+            1 for idx_m in range(len(primary_dates) - 1)
+            if (primary_dates[idx_m + 1].year, primary_dates[idx_m + 1].month) != (primary_dates[idx_m].year, primary_dates[idx_m].month)
+        )
+        if completed_months < m_sma_w + 1:
+            return {
+                "status": "error",
+                "code": "INSUFFICIENT_DATA",
+                "preset_id": preset["id"],
+                "required_bars": int(min_bars),
+                "actual_bars": int(actual_bars),
+                "message": (
+                    f"[{preset['name']}] 월봉 {m_sma_w}이평 계산을 위해 최소 {m_sma_w + 1}개월 이상의 데이터가 필요합니다 "
+                    f"(현재 완료 월봉 {completed_months}개월). 시작일을 더 앞당겨 주세요."
+                ),
+            }
+
+    # 전략 실행
+    if preset["id"] == "dual_momentum_etf":
+        sim = _simulate_dual_momentum_preset(
+            ohlcv_map=ohlcv_map,
+            symbols=valid_symbols,
+            params=eff_params,
+            initial_capital=eff_capital,
+            fee_bps=fee_bps_val,
+            slippage_bps=slippage_bps_val,
+            next_open_execution=eff_next_open,
+        )
+    else:
+        sim = _simulate_single_asset_preset(
+            preset_id=preset["id"],
+            df=ohlcv_map[valid_symbols[0]],
+            symbol=valid_symbols[0],
+            params=eff_params,
+            initial_capital=eff_capital,
+            fee_bps=fee_bps_val,
+            slippage_bps=slippage_bps_val,
+            next_open_execution=eff_next_open,
+        )
+
+    portfolio_values: pd.Series = sim["portfolio_values"]
+    if portfolio_values is None or len(portfolio_values) < 2:
+        return {
+            "status": "error",
+            "code": "INSUFFICIENT_DATA",
+            "preset_id": preset["id"],
+            "message": f"[{preset['name']}] 시뮬레이션 구간이 너무 짧아 결과를 산출할 수 없습니다.",
+        }
+
+    dates = portfolio_values.index
+    trade_events = sim.get("trade_events") or []
+    rebalance_history = sim.get("rebalance_history") or []
+
+    # 벤치마크 곡선 정규화
+    if main_bm in ohlcv_map and not ohlcv_map[main_bm].empty:
+        bm_s = ohlcv_map[main_bm]["Close"].reindex(dates).ffill().bfill()
+        bm_first = float(bm_s.iloc[0]) if len(bm_s) > 0 and float(bm_s.iloc[0]) > 0 else 1.0
+        benchmark_norm = eff_capital * (bm_s / bm_first)
+    else:
+        first_sym = valid_symbols[0]
+        bm_s = ohlcv_map[first_sym]["Close"].reindex(dates).ffill().bfill()
+        bm_first = float(bm_s.iloc[0]) if len(bm_s) > 0 and float(bm_s.iloc[0]) > 0 else 1.0
+        benchmark_norm = eff_capital * (bm_s / bm_first)
+        benchmark_label = f"{first_sym} (Buy & Hold)"
+
+    # 성과 지표 산출
+    daily_returns = portfolio_values.pct_change().dropna()
+    final_equity = float(portfolio_values.iloc[-1])
+    total_return = (final_equity / eff_capital) - 1.0 if eff_capital > 0 else 0.0
+    days_elapsed = max(1, (dates[-1] - dates[0]).days)
+    years = days_elapsed / 365.25
+    cagr = ((final_equity / eff_capital) ** (1.0 / years) - 1.0) if (years > 0.1 and eff_capital > 0 and final_equity > 0) else total_return
+
+    cummax = portfolio_values.cummax()
+    drawdowns = (portfolio_values - cummax) / cummax
+    mdd = abs(float(drawdowns.min())) if not drawdowns.empty else 0.0
+
+    volatility = float(daily_returns.std() * np.sqrt(252)) if len(daily_returns) > 1 else 0.0
+    sharpe = float((daily_returns.mean() * 252 - 0.03) / volatility) if volatility > 1e-6 else 0.0
+    downside = daily_returns[daily_returns < 0]
+    down_std = float(downside.std() * np.sqrt(252)) if len(downside) > 1 else 0.0
+    sortino = float((daily_returns.mean() * 252 - 0.03) / down_std) if down_std > 1e-6 else 0.0
+    mar = float(cagr / mdd) if mdd > 1e-6 else 0.0
+    win_rate = float((daily_returns > 0).mean() * 100.0) if len(daily_returns) > 0 else 0.0
+
+    bm_end = float(benchmark_norm.iloc[-1])
+    bm_total_ret = (bm_end / eff_capital) - 1.0 if eff_capital > 0 else 0.0
+    bm_cagr = ((bm_end / eff_capital) ** (1.0 / years) - 1.0) if (years > 0.1 and eff_capital > 0 and bm_end > 0) else bm_total_ret
+
+    # ±15% 파라미터 안정성 + 공통 validation 리포트
+    param_stability = _compute_preset_param_stability(
+        preset=preset,
+        ohlcv_map=ohlcv_map,
+        symbols=valid_symbols,
+        base_params=eff_params,
+        initial_capital=eff_capital,
+        fee_bps=fee_bps_val,
+        slippage_bps=slippage_bps_val,
+        next_open_execution=eff_next_open,
+        base_cagr=cagr * 100.0,
+        base_sharpe=sharpe,
+    )
+
+    validation, overfitting_analysis = _compute_validation_report(
+        portfolio_values=portfolio_values,
+        dates=dates,
+        initial_capital=eff_capital,
+        trade_events=trade_events,
+        param_stability=param_stability,
+        base_cagr=cagr * 100.0,
+        n_permutations=300,
+    )
+
+    # 차트 곡선 샘플링 (is_oos_split_date 반드시 포함)
+    step = max(1, len(dates) // 250)
+    sampled_indices = list(range(0, len(dates), step))
+    if (len(dates) - 1) not in sampled_indices:
+        sampled_indices.append(len(dates) - 1)
+    split_date_target = validation.get("is_oos_split_date")
+    if split_date_target:
+        for i_d, d_ts in enumerate(dates):
+            if d_ts.strftime("%Y-%m-%d") == split_date_target:
+                if i_d not in sampled_indices:
+                    sampled_indices.append(i_d)
+                break
+    sampled_indices = sorted(set(sampled_indices))
+
+    dec_places = 2 if backtest_currency == "USD" else 0
+    portfolio_curve = []
+    cumulative_returns = []
+    for idx_s in sampled_indices:
+        d_str = dates[idx_s].strftime("%Y-%m-%d")
+        pv = float(portfolio_values.iloc[idx_s])
+        bv = float(benchmark_norm.iloc[idx_s])
+        portfolio_curve.append({
+            "date": d_str,
+            "value": round(pv, dec_places),
+            "benchmark_value": round(bv, dec_places),
+        })
+        cumulative_returns.append({
+            "date": d_str,
+            "portfolio": round(((pv / eff_capital) - 1.0) * 100.0, 2) if eff_capital > 0 else 0.0,
+            "benchmark": round(((bv / eff_capital) - 1.0) * 100.0, 2) if eff_capital > 0 else 0.0,
+        })
+
+    # 연간 수익률
+    annual_returns = []
+    try:
+        p_yearly = portfolio_values.resample("YE").last()
+        b_yearly = benchmark_norm.resample("YE").last()
+        prev_p, prev_b = eff_capital, eff_capital
+        for dt_y in p_yearly.index:
+            cur_p = float(p_yearly.loc[dt_y])
+            cur_b = float(b_yearly.loc[dt_y]) if dt_y in b_yearly.index else prev_b
+            annual_returns.append({
+                "year": int(dt_y.year),
+                "portfolio": round(((cur_p / prev_p) - 1.0) * 100.0, 2) if prev_p > 0 else 0.0,
+                "benchmark": round(((cur_b / prev_b) - 1.0) * 100.0, 2) if prev_b > 0 else 0.0,
+            })
+            prev_p, prev_b = cur_p, cur_b
+    except Exception:
+        pass
+
+    latest_portfolio = [
+        {
+            "rank": idx_p + 1,
+            "ticker": sym,
+            "name": sym,
+            "sector": preset.get("category_label", "프리셋"),
+            "composite_score": 1.0,
+            "source": "Preset Cache/OHLCV",
+        }
+        for idx_p, sym in enumerate(valid_symbols)
+    ]
+
+    exec_note = str(preset.get("execution_note") or "")
+    execution_config = {
+        "next_open_execution": eff_next_open,
+        "fee_bps": round(fee_bps_val, 4),
+        "slippage_bps": round(slippage_bps_val, 4),
+        "total_one_way_bps": total_one_way_bps,
+        "lookback_days": int(_safe_float(eff_params.get("lookback_days"), 60) or 60),
+        "stop_loss_pct": _safe_float(eff_params.get("stop_loss_pct")),
+        "preset_id": preset["id"],
+    }
+
+    return {
+        "status": "success",
+        "currency": backtest_currency,
+        "fx_rate": fx_rate,
+        "initial_capital_krw": round(initial_capital_krw, 0),
+        "benchmark_label": benchmark_label,
+        "execution_note": exec_note,
+        "preset_meta": {
+            "id": preset["id"],
+            "name": preset["name"],
+            "category": preset["category"],
+            "category_label": preset.get("category_label", ""),
+            "summary": preset["summary"],
+            "weak_market_badge": preset["weak_market_badge"],
+            "execution_note": exec_note,
+            "symbols": valid_symbols,
+            "params": eff_params,
+            "fallback_mode": sim.get("fallback_mode"),
+        },
+        "execution_config": execution_config,
+        "parameters": {
+            "preset_id": preset["id"],
+            "initial_capital": round(float(eff_capital), dec_places),
+            "initial_capital_krw": round(initial_capital_krw, 0),
+            "currency": backtest_currency,
+            "fx_rate": fx_rate,
+            "start_date": dates[0].strftime("%Y-%m-%d"),
+            "end_date": dates[-1].strftime("%Y-%m-%d"),
+            "fee_bps": round(fee_bps_val, 4),
+            "slippage_bps": round(slippage_bps_val, 4),
+            "next_open_execution": eff_next_open,
+            "transaction_cost": round(total_one_way_bps / 10000.0, 6),
+            "benchmark": main_bm,
+            "benchmark_label": benchmark_label,
+        },
+        "metrics": {
+            "cagr": round(float(cagr * 100.0), 2),
+            "total_return": round(float(total_return * 100.0), 2),
+            "mdd": round(float(mdd * 100.0), 2),
+            "sharpe": round(float(sharpe), 2),
+            "sortino": round(float(sortino), 2),
+            "mar": round(float(mar), 2),
+            "volatility": round(float(volatility * 100.0), 2),
+            "benchmark_cagr": round(float(bm_cagr * 100.0), 2),
+            "benchmark_total_return": round(float(bm_total_ret * 100.0), 2),
+            "win_rate": round(float(win_rate), 2),
+        },
+        "cumulative_returns": cumulative_returns,
+        "portfolio_curve": portfolio_curve,
+        "annual_returns": annual_returns,
+        "rebalance_history": rebalance_history[-50:],
+        "latest_portfolio": latest_portfolio,
+        "applied_factor_weights": {},
+        "latest_factor_weights": {},
+        "optimization_diagnostics": {},
+        "overfitting_analysis": overfitting_analysis,
+        "validation": validation,
     }
 
 
@@ -3266,11 +5980,25 @@ def api_backtest():
     initial_capital = float(_safe_float(data.get("initial_capital"), 10000000.0) or 10000000.0)
     rebalance_period = data.get("rebalance_period") or "Q"
     top_n = int(_safe_float(data.get("top_n"), 10) or 10)
-    transaction_cost = float(_safe_float(data.get("transaction_cost"), 0.002) if data.get("transaction_cost") is not None else 0.002)
+    transaction_cost = _safe_float(data.get("transaction_cost"))
     weight_mode = data.get("weight_mode", "equal")
     dynamic_weight_config = data.get("dynamic_weight_config") or data.get("dynamic_weights") or {}
     optimize_weight_config = data.get("optimize_weight_config") or data.get("optimize_cfg") or {}
     benchmark = data.get("benchmark", "AUTO")
+
+    # Look-ahead 차단 및 현실적 거래비용 파라미터 (기본: next_open=True, fee=10bps, slippage=5bps)
+    next_open_execution = _parse_bool(data.get("next_open_execution"), default=True)
+    raw_fee_bps = data.get("fee_bps")
+    raw_slippage_bps = data.get("slippage_bps")
+    parsed_fee = _safe_float(raw_fee_bps, 10.0) if raw_fee_bps is not None else 10.0
+    parsed_slip = _safe_float(raw_slippage_bps, 5.0) if raw_slippage_bps is not None else 5.0
+    fee_bps = max(0.0, 10.0 if parsed_fee is None else float(parsed_fee))
+    slippage_bps = max(0.0, 5.0 if parsed_slip is None else float(parsed_slip))
+    lookback_days = int(_safe_float(data.get("lookback_days"), 60) or 60)
+    stop_loss_pct = _safe_float(data.get("stop_loss_pct"))
+    tickers_override = data.get("tickers") if isinstance(data.get("tickers"), list) else None
+    preset_id = str(data.get("preset_id") or "").strip() or None
+    preset_params = data.get("preset_params") if isinstance(data.get("preset_params"), dict) else None
 
     try:
         backtest_result = execute_backtest(
@@ -3289,7 +6017,15 @@ def api_backtest():
             weight_mode=weight_mode,
             dynamic_weight_config=dynamic_weight_config,
             optimize_weight_config=optimize_weight_config,
-            benchmark=benchmark
+            benchmark=benchmark,
+            next_open_execution=next_open_execution,
+            fee_bps=fee_bps,
+            slippage_bps=slippage_bps,
+            lookback_days=lookback_days,
+            stop_loss_pct=stop_loss_pct,
+            tickers=tickers_override,
+            preset_id=preset_id,
+            preset_params=preset_params,
         )
         if isinstance(backtest_result, dict) and backtest_result.get("status") == "error":
             return jsonify(backtest_result), 400
@@ -3297,6 +6033,25 @@ def api_backtest():
     except Exception as e:
         logger.exception("Error in /api/custom_quant/backtest")
         return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@custom_quant_bp.route("/presets", methods=["GET", "OPTIONS"])
+def api_presets():
+    """실험실 전용 원클릭 프리셋 6종 카탈로그 조회"""
+    if request.method == "OPTIONS":
+        return jsonify({"status": "ok"}), 200
+    presets = get_quant_lab_presets()
+    return jsonify({
+        "status": "success",
+        "count": len(presets),
+        "categories": [
+            {"id": "all", "label": "전체"},
+            {"id": "seasonality", "label": "계절성·추세"},
+            {"id": "technical", "label": "기술적 지표"},
+            {"id": "allocation", "label": "자산배분"},
+        ],
+        "presets": presets,
+    })
 
 
 @custom_quant_bp.route("/metadata", methods=["GET"])
