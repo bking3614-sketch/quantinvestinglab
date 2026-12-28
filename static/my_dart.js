@@ -27,9 +27,14 @@
     { key: "net_income", label: "순이익" },
   ];
 
+  const COMPANY_CACHE_PREFIX = "mdart_co_swr_v1_";
+  const COMPANY_CACHE_FRESH_MS = 5 * 60 * 1000;     // 5분 내 즉시 표시 & 재요청 생략
+  const COMPANY_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24시간 내 SWR 즉시 렌더 후 백그라운드 갱신
+
   const state = {
     initialized: false,
     companies: FALLBACK_COMPANIES.map((c) => Object.assign({}, c)),
+    companyCache: {},
     apiOfflineNotice: "",
     selectedCode: FALLBACK_COMPANIES[0].stock_code,
     companyPayload: null,
@@ -38,6 +43,8 @@
     selectedMetrics: ["operating_profit"],
     showStock: true,
     briefingCache: {},
+    briefingInFlight: {},
+    briefingCooldownUntil: {},
     briefingLoading: false,
     briefingSeq: 0,
     loadSeq: 0,
@@ -141,25 +148,47 @@
     }
   }
 
-  /* ── 안전 JSON Fetch 래퍼 (HTML 404/세션/네트워크 에러 명확 분리) ── */
-  async function apiRequestJson(url, options) {
+  /* ── 안전 JSON Fetch 래퍼 (AbortController 25초 타임아웃 + HTML 504/500 방어) ── */
+  async function apiRequestJson(url, options, timeoutMs) {
+    const ms = Number(timeoutMs) > 0 ? Number(timeoutMs) : 25000;
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+    const fetchOpts = Object.assign({}, options || {}, ctrl ? { signal: ctrl.signal } : {});
     let resp;
     try {
-      resp = await fetch(url, options);
-    } catch (_) {
+      resp = await fetch(url, fetchOpts);
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        return {
+          ok: false,
+          httpStatus: 0,
+          data: {
+            status: "error",
+            error_code: "TIMEOUT",
+            message: `응답 시간이 초과되었습니다 (${Math.round(ms / 1000)}초). 잠시 후 [다시 시도]를 눌러 주세요.`,
+          },
+        };
+      }
       return {
         ok: false,
         httpStatus: 0,
         data: {
           status: "error",
           error_code: "NETWORK_ERROR",
-          message: "서버에 연결하지 못했습니다. 로컬 서버(http://127.0.0.1:5000) 실행 상태를 확인해 주세요.",
+          message: "서버에 연결하지 못했습니다. 네트워크 또는 서버 실행 상태를 확인해 주세요.",
         },
       };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
 
     const ct = String(resp.headers.get("content-type") || "").toLowerCase();
-    const rawText = await resp.text();
+    let rawText = "";
+    try {
+      rawText = await resp.text();
+    } catch (_) {
+      rawText = "";
+    }
     let parsed = null;
     if (ct.includes("application/json") || rawText.trim().startsWith("{") || rawText.trim().startsWith("[")) {
       try {
@@ -171,12 +200,14 @@
 
     if (!parsed) {
       let friendly = `서버가 올바른 JSON 응답을 반환하지 않았습니다 (HTTP ${resp.status}).`;
-      if (resp.status === 404) {
+      if (resp.status === 504) {
+        friendly = "서버 응답 시간이 초과되었습니다 (HTTP 504). 잠시 후 [다시 시도]를 눌러 주세요.";
+      } else if (resp.status === 404) {
         friendly = `백엔드 API(${url})를 찾을 수 없습니다 (HTTP 404). app.py 서버를 재시작하면 정상 연결됩니다.`;
       } else if (resp.status === 401 || resp.status === 403) {
         friendly = `인증이 필요하거나 접근이 거부되었습니다 (HTTP ${resp.status}).`;
       } else if (resp.status >= 500) {
-        friendly = `서버 내부 오류가 발생했습니다 (HTTP ${resp.status}). 서버 로그를 확인해 주세요.`;
+        friendly = `서버 내부 오류가 발생했습니다 (HTTP ${resp.status}). 잠시 후 다시 시도해 주세요.`;
       }
       return {
         ok: false,
@@ -190,6 +221,35 @@
     }
 
     return { ok: resp.ok, httpStatus: resp.status, data: parsed };
+  }
+
+  function formatAiBadge(briefObj, keyStatus) {
+    if (briefObj) {
+      const st = String(briefObj.briefing_status || "").toLowerCase();
+      const eng = String(briefObj.briefing_engine || "none");
+      if (st === "rate_limited") return { text: "한도초과(429)", cls: "warn" };
+      if (st === "missing_key") return { text: "키 미설정", cls: "" };
+      if (st === "error") return { text: "오류", cls: "warn" };
+      if (st === "cached" && eng !== "none") return { text: `${eng} (캐시)`, cls: "engine" };
+      if (eng !== "none") return { text: eng, cls: "engine" };
+    }
+    const ks = keyStatus || {};
+    if (ks.has_gemini_key) return { text: "gemini_api", cls: "engine" };
+    if (ks.has_agy_cli) return { text: "antigravity_cli", cls: "engine" };
+    return { text: "키 미설정", cls: "" };
+  }
+
+  function formatStockAxisTick(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return "";
+    if (Math.abs(n) >= 10000) {
+      const man = n / 10000;
+      const str = Number.isInteger(Math.round(man * 10) / 10) && Math.abs(man - Math.round(man)) < 0.05
+        ? String(Math.round(man))
+        : man.toFixed(1);
+      return `${str}만`;
+    }
+    return Math.round(n).toLocaleString("ko-KR");
   }
 
   /* ── 인라인 토스트 알림 (네이티브 alert() 완전 대체) ─────────── */
@@ -519,31 +579,38 @@
     }
   }
 
-  /* ── 기업 실적·주가 조회 ─────────────────────────────────────── */
-  async function loadCompany(code, forceRefresh) {
-    const seq = ++state.loadSeq;
-    state.loading = true;
-    state.errorMessage = "";
-    state.errorCode = "";
-    renderMain();
+  /* ── 브라우저 메모리 + localStorage SWR 캐시 ────────────────── */
+  function readCompanySwrCache(code) {
+    const mem = state.companyCache[code];
+    if (mem && mem.payload && Date.now() - mem.ts < COMPANY_CACHE_MAX_AGE_MS) {
+      return mem;
+    }
+    try {
+      const raw = localStorage.getItem(COMPANY_CACHE_PREFIX + code);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.payload && parsed.payload.status === "success" && Date.now() - Number(parsed.ts || 0) < COMPANY_CACHE_MAX_AGE_MS) {
+          state.companyCache[code] = parsed;
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
 
-    const res = await apiRequestJson(`/api/my_dart/company/${encodeURIComponent(code)}`, {
-      method: "POST",
-      headers: buildAuthHeaders(),
-      body: JSON.stringify({ force_refresh: Boolean(forceRefresh) }),
-    });
-    if (seq !== state.loadSeq) return;
-
-    const data = res.data || {};
-    if (!res.ok || data.status !== "success") {
-      state.companyPayload = null;
-      state.errorCode = data.code || data.error_code || `HTTP_${res.httpStatus}`;
-      state.errorMessage = data.message || `실적 데이터를 불러오지 못했습니다 (HTTP ${res.httpStatus}).`;
-      state.loading = false;
-      renderMain();
+  function writeCompanySwrCache(code, payload) {
+    if (!code || !payload || payload.status !== "success" || !Array.isArray(payload.quarters) || !payload.quarters.length) {
       return;
     }
+    // API 키·민감정보가 없음을 보장하는 순수 공시 데이터만 저장
+    const entry = { ts: Date.now(), payload };
+    state.companyCache[code] = entry;
+    try {
+      localStorage.setItem(COMPANY_CACHE_PREFIX + code, JSON.stringify(entry));
+    } catch (_) {}
+  }
 
+  function applyCompanyPayload(data) {
     state.companyPayload = data;
     state.keyStatus = data.key_status || state.keyStatus;
     state.apiOfflineNotice = "";
@@ -558,53 +625,148 @@
       state.selectedPeriod = "";
       state.selectedYear = null;
     }
+  }
 
-    state.loading = false;
-    renderMain();
+  /* ── 기업 실적·주가 조회 (SWR 즉시 표시 + 백그라운드 재검증 + 스켈레톤 고착 방지) ── */
+  async function loadCompany(code, forceRefresh) {
+    const seq = ++state.loadSeq;
+    const swrHit = !forceRefresh ? readCompanySwrCache(code) : null;
 
-    const qObj = getSelectedQuarter();
-    if (qObj && qObj.period === getLatestPeriod()) {
-      fetchBriefing(code, qObj.period, false);
+    if (swrHit) {
+      state.errorMessage = "";
+      state.errorCode = "";
+      state.loading = false;
+      applyCompanyPayload(swrHit.payload);
+      renderMain();
+      const qCached = getSelectedQuarter();
+      if (qCached && qCached.period === getLatestPeriod()) {
+        fetchBriefing(code, qCached.period, false);
+      }
+      // 5분 이내 신선 캐시면 네트워크 왕복 생략 (0.1초 미만 전환)
+      if (Date.now() - swrHit.ts < COMPANY_CACHE_FRESH_MS) {
+        return;
+      }
+    } else {
+      state.loading = true;
+      state.errorMessage = "";
+      state.errorCode = "";
+      renderMain();
+    }
+
+    try {
+      const headers = buildAuthHeaders(forceRefresh ? { "Cache-Control": "no-cache" } : {});
+      const dartKey = readOpenDartKey();
+      const url = `/api/my_dart/company/${encodeURIComponent(code)}${forceRefresh ? "?force_refresh=1" : ""}`;
+      // 브라우저 키가 없을 때는 순수 GET으로 호출해 Vercel Edge CDN 캐시(s-maxage) 직접 활용
+      const res = dartKey
+        ? await apiRequestJson(url, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ force_refresh: Boolean(forceRefresh) }),
+          }, 25000)
+        : await apiRequestJson(url, { method: "GET", headers }, 25000);
+      if (seq !== state.loadSeq) return;
+
+      const data = res.data || {};
+      if (!res.ok || data.status !== "success") {
+        // 백그라운드 SWR 갱신 실패 시 기존 화면 유지
+        if (swrHit) return;
+        state.companyPayload = null;
+        state.errorCode = data.code || data.error_code || `HTTP_${res.httpStatus}`;
+        state.errorMessage = data.message || `실적 데이터를 불러오지 못했습니다 (HTTP ${res.httpStatus}).`;
+        return;
+      }
+
+      const prevSig = swrHit && swrHit.payload ? swrHit.payload.filing_signature : "";
+      const prevUpd = swrHit && swrHit.payload ? swrHit.payload.updated_at : "";
+      writeCompanySwrCache(code, data);
+      applyCompanyPayload(data);
+      if (swrHit && prevSig === data.filing_signature && prevUpd === data.updated_at) {
+        return; // 동일 데이터면 불필요한 재렌더링 생략
+      }
+    } catch (err) {
+      if (seq !== state.loadSeq || swrHit) return;
+      state.companyPayload = null;
+      state.errorCode = "CLIENT_ERROR";
+      state.errorMessage = `화면을 불러오는 중 오류가 발생했습니다 (${(err && err.message) || "알 수 없는 오류"}).`;
+    } finally {
+      if (seq === state.loadSeq && (!swrHit || state.loading || state.companyPayload)) {
+        state.loading = false;
+        renderMain();
+        const qObj = getSelectedQuarter();
+        if (state.companyPayload && qObj && qObj.period === getLatestPeriod()) {
+          fetchBriefing(code, qObj.period, false);
+        }
+      }
     }
   }
 
-  /* ── AI 실적 브리핑 비동기 조회 ──────────────────────────────── */
+  /* ── AI 실적 브리핑 비동기 조회 (in-flight 중복 차단 + 429 60초 쿨다운) ── */
   function getBriefingKey(code, period) {
     return `${code}_${period}`;
   }
 
   async function fetchBriefing(code, period, forceRefresh) {
     const bKey = getBriefingKey(code, period);
-    if (!forceRefresh && state.briefingCache[bKey]) {
+    const cachedObj = state.briefingCache[bKey];
+    if (!forceRefresh && cachedObj && (cachedObj.briefing_status === "ok" || cachedObj.briefing_status === "cached")) {
       renderBriefingSection();
       return;
     }
+    const cdUntil = state.briefingCooldownUntil[bKey] || 0;
+    if (cdUntil > Date.now()) {
+      renderBriefingSection();
+      return;
+    }
+    if (state.briefingInFlight[bKey]) return;
+
     const seq = ++state.briefingSeq;
+    state.briefingInFlight[bKey] = true;
     state.briefingLoading = true;
     renderBriefingSection();
 
-    const res = await apiRequestJson("/api/my_dart/briefing", {
-      method: "POST",
-      headers: buildAuthHeaders(),
-      body: JSON.stringify({
-        stock_code: code,
-        period,
-        force_refresh: Boolean(forceRefresh),
-      }),
-    });
-    if (seq !== state.briefingSeq) return;
-    state.briefingLoading = false;
-    if (res.ok && res.data && res.data.status === "success") {
-      state.briefingCache[bKey] = res.data;
-    } else {
+    try {
+      const res = await apiRequestJson("/api/my_dart/briefing", {
+        method: "POST",
+        headers: buildAuthHeaders(),
+        body: JSON.stringify({
+          stock_code: code,
+          period,
+          force_refresh: Boolean(forceRefresh),
+        }),
+      }, 28000);
+      if (seq !== state.briefingSeq) return;
+      if (res.ok && res.data && res.data.status === "success") {
+        state.briefingCache[bKey] = res.data;
+        if (res.data.briefing_status === "rate_limited") {
+          const sec = Number(res.data.cooldown_remaining_sec) || 60;
+          state.briefingCooldownUntil[bKey] = Date.now() + sec * 1000;
+        }
+      } else {
+        state.briefingCache[bKey] = {
+          status: "error",
+          period,
+          briefing_engine: "none",
+          briefing_status: res.httpStatus === 429 ? "rate_limited" : "error",
+          notice: (res.data && res.data.message) || `브리핑을 불러오지 못했습니다 (HTTP ${res.httpStatus}).`,
+        };
+      }
+    } catch (_) {
+      if (seq !== state.briefingSeq) return;
       state.briefingCache[bKey] = {
         status: "error",
         period,
         briefing_engine: "none",
-        notice: (res.data && res.data.message) || `브리핑을 불러오지 못했습니다 (HTTP ${res.httpStatus}).`,
+        briefing_status: "error",
+        notice: "브리핑 요청 처리 중 오류가 발생했습니다.",
       };
+    } finally {
+      delete state.briefingInFlight[bKey];
+      if (seq === state.briefingSeq) {
+        state.briefingLoading = false;
+        renderBriefingSection();
+      }
     }
-    renderBriefingSection();
   }
 
   function destroyCharts() {
@@ -741,7 +903,7 @@
     const fsLabel = payload.fs_type === "OFS" ? "별도 OFS" : "연결 CFS";
     const fsPillCls = payload.fs_type === "OFS" ? "warn" : "ok";
     const cachedBrief = state.briefingCache[getBriefingKey(state.selectedCode, cur.period)];
-    const engineLabel = (cachedBrief && cachedBrief.briefing_engine) || (state.keyStatus.has_gemini_key ? "gemini_api" : (state.keyStatus.has_agy_cli ? "antigravity_cli" : "none"));
+    const aiBadge = formatAiBadge(cachedBrief, state.keyStatus);
 
     const qButtonsHtml = [1, 2, 3, 4].map((qn) => {
       const pk = `${activeYear}Q${qn}`;
@@ -809,7 +971,7 @@
         </div>
         <div class="mdart-topbar-right">
           <span class="mdart-pill ${fsPillCls}" title="${escHtml(payload.fs_notice || "")}">${fsLabel}</span>
-          <span class="mdart-pill engine" id="mdartTopEnginePill">AI: ${escHtml(engineLabel)}</span>
+          <span class="mdart-pill ${aiBadge.cls}" id="mdartTopEnginePill">AI: ${escHtml(aiBadge.text)}</span>
           <button type="button" class="mdart-btn-soft" id="mdartRefreshBtn">
             <i class="fa-solid fa-arrows-rotate"></i> 갱신
           </button>
@@ -1181,6 +1343,8 @@
 
         const meta = chart.getDatasetMeta(0);
         if (!meta || !meta.data) return;
+        const stockDsIdx = chart.data.datasets.findIndex((ds) => ds.yAxisID === "yStock");
+        const stockMeta = stockDsIdx >= 0 ? chart.getDatasetMeta(stockDsIdx) : null;
         const primaryVals = chart.data.datasets[0].data;
         ctx.save();
         ctx.font = "700 10px Pretendard, sans-serif";
@@ -1192,9 +1356,18 @@
           if (val == null) return;
           const pt = meta.data[idx];
           const text = fmtMoney(val);
-          const x = Math.min(Math.max(pt.x, chartArea.left + 24), chartArea.right - 24);
-          const y = Math.max(pt.y - 8, chartArea.top + 12);
-          const tw = ctx.measureText(text).width + 8;
+          const tw = ctx.measureText(text).width + 10;
+          let x = Math.min(Math.max(pt.x, chartArea.left + tw / 2 + 2), chartArea.right - tw / 2 - 2);
+          let y = pt.y - 10;
+          // 주가 선 포인트와 겹치면 라벨을 점 아래쪽으로 회피
+          if (stockMeta && stockMeta.data && stockMeta.data[idx]) {
+            const sy = stockMeta.data[idx].y;
+            if (Math.abs((y - 6) - sy) < 14) {
+              y = pt.y + 22;
+            }
+          }
+          if (y - 13 < chartArea.top) y = pt.y + 22;
+          y = Math.min(Math.max(y, chartArea.top + 14), chartArea.bottom - 2);
           ctx.fillStyle = pal.labelBg;
           ctx.fillRect(x - tw / 2, y - 12, tw, 14);
           ctx.fillStyle = idx === curIdx ? pal.up : pal.ink;
@@ -1212,7 +1385,7 @@
         maintainAspectRatio: false,
         animation: false,
         interaction: { mode: "index", intersect: false },
-        layout: { padding: { top: 18, right: 4, bottom: 0, left: 2 } },
+        layout: { padding: { top: 28, right: 8, bottom: 2, left: 4 } },
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -1254,7 +1427,7 @@
             ticks: {
               color: pal.stock,
               font: { size: 10 },
-              callback: (v) => `${Math.round(v / 1000).toLocaleString("ko-KR")}천`,
+              callback: (v) => formatStockAxisTick(v),
               maxTicksLimit: 5,
             },
           },
@@ -1498,9 +1671,12 @@
 
     const summaryText = (cached && cached.summary_text) || cur.summary_text || "";
     const qoqText = (cached && cached.qoq_text) || cur.qoq_text || "";
-    const engine = (cached && cached.briefing_engine) || "none";
+    const aiBadge = formatAiBadge(cached, state.keyStatus);
     const topEnginePill = document.getElementById("mdartTopEnginePill");
-    if (topEnginePill && cached) topEnginePill.textContent = `AI: ${engine}`;
+    if (topEnginePill) {
+      topEnginePill.className = `mdart-pill ${aiBadge.cls}`;
+      topEnginePill.textContent = `AI: ${aiBadge.text}`;
+    }
 
     let middleHtml = "";
     if (state.briefingLoading) {
@@ -1547,7 +1723,7 @@
       ${qoqText ? `<p class="mdart-brief-qoq">${escHtml(qoqText)}</p>` : ""}
       <div class="mdart-brief-foot">
         <span>숫자 문장: OpenDART 계산 · 원인: 검증 기사</span>
-        <span class="mdart-pill engine">${escHtml(engine)}</span>
+        <span class="mdart-pill ${aiBadge.cls}">${escHtml(aiBadge.text)}</span>
       </div>
     `;
   }

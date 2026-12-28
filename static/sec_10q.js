@@ -39,6 +39,8 @@
     selectedMetrics: ["operating_income"],
     showStock: true,
     briefingCache: {},
+    briefingInFlight: {},
+    briefingCooldownUntil: {},
     briefingLoading: false,
     briefingSeq: 0,
     loadSeq: 0,
@@ -108,30 +110,61 @@
     return headers;
   }
 
-  async function apiRequestJson(url, options) {
+  async function apiRequestJson(url, options, timeoutMs) {
+    const ms = Number(timeoutMs) > 0 ? Number(timeoutMs) : 25000;
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+    const fetchOpts = Object.assign({}, options || {}, ctrl ? { signal: ctrl.signal } : {});
     let resp;
     try {
-      resp = await fetch(url, options);
-    } catch (_) {
+      resp = await fetch(url, fetchOpts);
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        return {
+          ok: false,
+          httpStatus: 0,
+          data: { status: "error", error_code: "TIMEOUT", message: `응답 시간이 초과되었습니다 (${Math.round(ms / 1000)}초). 잠시 후 [다시 시도]를 눌러 주세요.` },
+        };
+      }
       return {
         ok: false,
         httpStatus: 0,
         data: { status: "error", error_code: "NETWORK_ERROR", message: "서버에 연결하지 못했습니다. 서버 실행 상태를 확인해 주세요." },
       };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
     const ct = String(resp.headers.get("content-type") || "").toLowerCase();
-    const rawText = await resp.text();
+    let rawText = "";
+    try { rawText = await resp.text(); } catch (_) { rawText = ""; }
     let parsed = null;
     if (ct.includes("application/json") || rawText.trim().startsWith("{") || rawText.trim().startsWith("[")) {
       try { parsed = JSON.parse(rawText); } catch (_) { parsed = null; }
     }
     if (!parsed) {
-      const msg = resp.status === 404
-        ? `백엔드 API(${url})를 찾을 수 없습니다 (HTTP 404). app.py 서버를 재시작해 주세요.`
-        : `서버가 올바른 JSON 응답을 반환하지 않았습니다 (HTTP ${resp.status}).`;
+      let msg = `서버가 올바른 JSON 응답을 반환하지 않았습니다 (HTTP ${resp.status}).`;
+      if (resp.status === 504) msg = "서버 응답 시간이 초과되었습니다 (HTTP 504). 잠시 후 [다시 시도]를 눌러 주세요.";
+      else if (resp.status === 404) msg = `백엔드 API(${url})를 찾을 수 없습니다 (HTTP 404). app.py 서버를 재시작해 주세요.`;
+      else if (resp.status >= 500) msg = `서버 내부 오류가 발생했습니다 (HTTP ${resp.status}). 잠시 후 다시 시도해 주세요.`;
       return { ok: false, httpStatus: resp.status, data: { status: "error", error_code: resp.status === 404 ? "API_NOT_FOUND" : `HTTP_${resp.status}`, message: msg } };
     }
     return { ok: resp.ok, httpStatus: resp.status, data: parsed };
+  }
+
+  function formatAiBadge(briefObj, keyStatus) {
+    if (briefObj) {
+      const st = String(briefObj.briefing_status || "").toLowerCase();
+      const eng = String(briefObj.briefing_engine || "none");
+      if (st === "rate_limited") return { text: "한도초과(429)", cls: "warn" };
+      if (st === "missing_key") return { text: "키 미설정", cls: "" };
+      if (st === "error") return { text: "오류", cls: "warn" };
+      if (st === "cached" && eng !== "none") return { text: `${eng} (캐시)`, cls: "engine" };
+      if (eng !== "none") return { text: eng, cls: "engine" };
+    }
+    const ks = keyStatus || {};
+    if (ks.has_gemini_key) return { text: "gemini_api", cls: "engine" };
+    if (ks.has_agy_cli) return { text: "antigravity_cli", cls: "engine" };
+    return { text: "키 미설정", cls: "" };
   }
 
   function escHtml(val) {
@@ -434,46 +467,52 @@
     state.errorCode = "";
     renderMain();
 
-    const res = await apiRequestJson(`/api/sec_10q/company/${encodeURIComponent(ticker)}`, {
-      method: "POST",
-      headers: buildAuthHeaders(),
-      body: JSON.stringify({ force: Boolean(forceRefresh), force_refresh: Boolean(forceRefresh) }),
-    });
-    if (seq !== state.loadSeq) return;
+    try {
+      const res = await apiRequestJson(`/api/sec_10q/company/${encodeURIComponent(ticker)}`, {
+        method: "POST",
+        headers: buildAuthHeaders(),
+        body: JSON.stringify({ force: Boolean(forceRefresh), force_refresh: Boolean(forceRefresh) }),
+      }, 25000);
+      if (seq !== state.loadSeq) return;
 
-    const data = res.data || {};
-    if (!res.ok || data.status !== "success") {
+      const data = res.data || {};
+      if (!res.ok || data.status !== "success") {
+        state.companyPayload = null;
+        state.errorCode = data.error_code || `HTTP_${res.httpStatus}`;
+        state.errorMessage = data.message || `SEC EDGAR 데이터를 불러오지 못했습니다 (HTTP ${res.httpStatus}).`;
+        return;
+      }
+
+      state.companyPayload = data;
+      state.keyStatus = data.key_status || state.keyStatus;
+      state.uaNotice = (data.sec_meta && data.sec_meta.ua_notice) || "";
+      state.apiNotice = data.stale_notice || "";
+
+      const qs = data.quarters || [];
+      if (qs.length) {
+        const selectable = qs.slice(-8);
+        const stillValid = selectable.some((q) => q.period === state.selectedPeriod);
+        const chosen = stillValid ? state.selectedPeriod : selectable[selectable.length - 1].period;
+        state.selectedPeriod = chosen;
+        state.selectedYear = Number(chosen.slice(2, 6));
+      } else {
+        state.selectedPeriod = "";
+        state.selectedYear = null;
+      }
+    } catch (err) {
+      if (seq !== state.loadSeq) return;
       state.companyPayload = null;
-      state.errorCode = data.error_code || `HTTP_${res.httpStatus}`;
-      state.errorMessage = data.message || `SEC EDGAR 데이터를 불러오지 못했습니다 (HTTP ${res.httpStatus}).`;
-      state.loading = false;
-      renderMain();
-      return;
-    }
-
-    state.companyPayload = data;
-    state.keyStatus = data.key_status || state.keyStatus;
-    state.uaNotice = (data.sec_meta && data.sec_meta.ua_notice) || "";
-    state.apiNotice = data.stale_notice || "";
-
-    const qs = data.quarters || [];
-    if (qs.length) {
-      const selectable = qs.slice(-8);
-      const stillValid = selectable.some((q) => q.period === state.selectedPeriod);
-      const chosen = stillValid ? state.selectedPeriod : selectable[selectable.length - 1].period;
-      state.selectedPeriod = chosen;
-      state.selectedYear = Number(chosen.slice(2, 6));
-    } else {
-      state.selectedPeriod = "";
-      state.selectedYear = null;
-    }
-
-    state.loading = false;
-    renderMain();
-
-    const qObj = getSelectedQuarter();
-    if (qObj && qObj.period === getLatestPeriod()) {
-      fetchBriefing(ticker, qObj.period, false);
+      state.errorCode = "CLIENT_ERROR";
+      state.errorMessage = `화면을 불러오는 중 오류가 발생했습니다 (${(err && err.message) || "알 수 없는 오류"}).`;
+    } finally {
+      if (seq === state.loadSeq) {
+        state.loading = false;
+        renderMain();
+        const qObj = getSelectedQuarter();
+        if (state.companyPayload && qObj && qObj.period === getLatestPeriod()) {
+          fetchBriefing(ticker, qObj.period, false);
+        }
+      }
     }
   }
 
@@ -483,32 +522,61 @@
 
   async function fetchBriefing(ticker, period, forceRefresh) {
     const bKey = getBriefingKey(ticker, period);
-    if (!forceRefresh && state.briefingCache[bKey]) {
+    const cachedObj = state.briefingCache[bKey];
+    if (!forceRefresh && cachedObj && (cachedObj.briefing_status === "ok" || cachedObj.briefing_status === "cached")) {
       renderBriefingSection();
       return;
     }
+    const cdUntil = state.briefingCooldownUntil[bKey] || 0;
+    if (cdUntil > Date.now()) {
+      renderBriefingSection();
+      return;
+    }
+    if (state.briefingInFlight[bKey]) return;
+
     const seq = ++state.briefingSeq;
+    state.briefingInFlight[bKey] = true;
     state.briefingLoading = true;
     renderBriefingSection();
 
-    const res = await apiRequestJson("/api/sec_10q/briefing", {
-      method: "POST",
-      headers: buildAuthHeaders(),
-      body: JSON.stringify({ ticker, period, force_refresh: Boolean(forceRefresh) }),
-    });
-    if (seq !== state.briefingSeq) return;
-    state.briefingLoading = false;
-    if (res.ok && res.data && res.data.status === "success") {
-      state.briefingCache[bKey] = res.data;
-    } else {
+    try {
+      const res = await apiRequestJson("/api/sec_10q/briefing", {
+        method: "POST",
+        headers: buildAuthHeaders(),
+        body: JSON.stringify({ ticker, period, force_refresh: Boolean(forceRefresh) }),
+      }, 28000);
+      if (seq !== state.briefingSeq) return;
+      if (res.ok && res.data && res.data.status === "success") {
+        state.briefingCache[bKey] = res.data;
+        if (res.data.briefing_status === "rate_limited") {
+          const sec = Number(res.data.cooldown_remaining_sec) || 60;
+          state.briefingCooldownUntil[bKey] = Date.now() + sec * 1000;
+        }
+      } else {
+        state.briefingCache[bKey] = {
+          status: "error",
+          period,
+          briefing_engine: "none",
+          briefing_status: res.httpStatus === 429 ? "rate_limited" : "error",
+          notice: (res.data && res.data.message) || `브리핑을 불러오지 못했습니다 (HTTP ${res.httpStatus}).`,
+        };
+      }
+    } catch (_) {
+      if (seq !== state.briefingSeq) return;
       state.briefingCache[bKey] = {
         status: "error",
         period,
         briefing_engine: "none",
-        notice: (res.data && res.data.message) || `브리핑을 불러오지 못했습니다 (HTTP ${res.httpStatus}).`,
+        briefing_status: "error",
+        notice: "브리핑 요청 처리 중 오류가 발생했습니다.",
       };
+    } finally {
+      delete state.briefingInFlight[bKey];
+      if (seq === state.briefingSeq) {
+        state.briefingLoading = false;
+        renderBriefingSection();
+      }
     }
-    renderBriefingSection();
   }
 
   function destroyCharts() {
@@ -586,7 +654,7 @@
     const years = Array.from(new Set(selectable.map((q) => q.fy))).sort((a, b) => b - a);
     const activeYear = state.selectedYear || cur.fy;
     const cachedBrief = state.briefingCache[getBriefingKey(state.selectedTicker, cur.period)];
-    const engineLabel = (cachedBrief && cachedBrief.briefing_engine) || (state.keyStatus.has_gemini_key ? "gemini_api" : (state.keyStatus.has_agy_cli ? "antigravity_cli" : "none"));
+    const aiBadge = formatAiBadge(cachedBrief, state.keyStatus);
     const filingHref = safeUrl(cur.filing_url);
 
     const qButtonsHtml = [1, 2, 3, 4].map((qn) => {
@@ -649,7 +717,7 @@
         </div>
         <div class="s10q-topbar-right">
           ${filingHref ? `<a class="s10q-btn-soft" href="${escHtml(filingHref)}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-arrow-up-right-from-square"></i> ${escHtml(cur.filing_form || "10-Q")} 원문</a>` : ""}
-          <span class="s10q-pill engine" id="s10qTopEnginePill">AI: ${escHtml(engineLabel)}</span>
+          <span class="s10q-pill ${aiBadge.cls}" id="s10qTopEnginePill">AI: ${escHtml(aiBadge.text)}</span>
           <button type="button" class="s10q-btn-soft" id="s10qRefreshBtn"><i class="fa-solid fa-arrows-rotate"></i> 갱신</button>
         </div>
       </div>
@@ -1227,9 +1295,12 @@
 
     const summaryText = (cached && cached.summary_text) || cur.summary_text || "";
     const qoqText = (cached && cached.qoq_text) || cur.qoq_text || "";
-    const engine = (cached && cached.briefing_engine) || "none";
+    const aiBadge = formatAiBadge(cached, state.keyStatus);
     const topPill = document.getElementById("s10qTopEnginePill");
-    if (topPill && cached) topPill.textContent = `AI: ${engine}`;
+    if (topPill) {
+      topPill.className = `s10q-pill ${aiBadge.cls}`;
+      topPill.textContent = `AI: ${aiBadge.text}`;
+    }
 
     let middleHtml = "";
     if (state.briefingLoading) {
@@ -1272,7 +1343,7 @@
       ${qoqText ? `<p class="s10q-brief-qoq">${escHtml(qoqText)}</p>` : ""}
       <div class="s10q-brief-foot">
         <span>숫자 문장: SEC GAAP 계산 · 원인: 검증 기사</span>
-        <span class="s10q-pill engine">${escHtml(engine)}</span>
+        <span class="s10q-pill ${aiBadge.cls}">${escHtml(aiBadge.text)}</span>
       </div>
     `;
   }

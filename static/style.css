@@ -3554,7 +3554,8 @@ textarea:focus-visible {
   transform: translateY(0);
 }
 
-.btn-run:disabled {
+.btn-run:disabled,
+.btn-primary:disabled {
   opacity: 0.75;
   cursor: not-allowed;
   transform: none !important;

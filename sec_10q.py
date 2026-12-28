@@ -19,6 +19,7 @@ import re
 import threading
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -38,6 +39,11 @@ _TICKER_MAP_LOCK = threading.RLock()
 _RATE_LOCK = threading.Lock()
 _LAST_SEC_REQ_TS = 0.0
 _MIN_SEC_INTERVAL = 0.15  # <= 6.6 req/s (SEC ceiling 10 req/s)
+_US_BRIEF_LOCK = threading.Lock()
+_US_BRIEF_INFLIGHT: Dict[str, threading.Event] = {}
+_US_BRIEF_RESULT: Dict[str, Dict[str, Any]] = {}
+_US_COOLDOWN_UNTIL: Dict[str, float] = {}
+_US_COOLDOWN_SEC = 60.0
 
 DEFAULT_USER_AGENT_FALLBACK = "MyQuantInvestingLabs contact@example.com"
 
@@ -171,29 +177,88 @@ def _mask_email_in_text(text: Any) -> str:
     return re.sub(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", "[REDACTED_EMAIL]", s)
 
 
-def _resolve_sec_user_agent(body: Optional[Dict[str, Any]] = None) -> Tuple[str, str, bool]:
+def _clean_user_agent(raw: Any) -> str:
+    """앞뒤 공백·개행·따옴표(', \")를 반복 제거하여 정규화된 User-Agent 반환."""
+    s = str(raw or "").replace("\r", " ").replace("\n", " ").strip()
+    while len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'"):
+        s = s[1:-1].strip()
+    # 한쪽에만 잘못 들어간 따옴표도 정리
+    s = s.strip('"').strip("'").strip()
+    return s
+
+
+def _inspect_sec_user_agent(body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """
-    (ua_string, source, is_default) 반환.
-    ※ API 응답에는 원문 UA/이메일을 절대 포함하지 않고 source/is_default만 노출.
+    SEC_USER_AGENT 검증 및 진단 메타 반환 (원문 값/이메일 절대 미노출).
+    반환: {ua, source, configured, has_email, valid, error_code, error_message}
     """
-    hdr = ""
+    raw_val = ""
+    source = "none"
+
     try:
-        hdr = (request.headers.get("X-SEC-User-Agent") or "").strip()
+        hdr = request.headers.get("X-SEC-User-Agent") or ""
+        if str(hdr).strip():
+            raw_val = hdr
+            source = "settings"
     except RuntimeError:
-        hdr = ""
-    if hdr:
-        return hdr, "settings", False
+        pass
 
-    if isinstance(body, dict):
-        b_ua = str(body.get("sec_user_agent") or "").strip()
-        if b_ua:
-            return b_ua, "settings", False
+    if not raw_val and isinstance(body, dict) and str(body.get("sec_user_agent") or "").strip():
+        raw_val = str(body.get("sec_user_agent") or "")
+        source = "settings"
 
-    env_ua = my_dart._read_dotenv_value("SEC_USER_AGENT")
-    if env_ua:
-        return env_ua, "env", False
+    if not raw_val:
+        env_direct = os.getenv("SEC_USER_AGENT")
+        if env_direct is not None and str(env_direct).strip():
+            raw_val = env_direct
+            source = "env"
+        else:
+            dotenv_val = my_dart._read_dotenv_value("SEC_USER_AGENT")
+            if dotenv_val:
+                raw_val = dotenv_val
+                source = "env"
 
-    return DEFAULT_USER_AGENT_FALLBACK, "default", True
+    cleaned = _clean_user_agent(raw_val)
+    configured = bool(cleaned)
+    has_email = bool(configured and re.search(r"[^\s@]+@[^\s@]+\.[^\s@]+", cleaned))
+
+    if not configured:
+        return {
+            "ua": "",
+            "source": "none",
+            "configured": False,
+            "has_email": False,
+            "valid": False,
+            "error_code": "SEC_UA_MISSING",
+            "error_message": "SEC_USER_AGENT 환경변수 누락: Vercel 환경변수(Production) 또는 .env에 '앱이름 실제이메일@도메인' 형식으로 설정 후 재배포해 주세요.",
+        }
+
+    if not has_email:
+        return {
+            "ua": "",
+            "source": source,
+            "configured": True,
+            "has_email": False,
+            "valid": False,
+            "error_code": "SEC_UA_INVALID",
+            "error_message": "SEC_USER_AGENT 형식 오류: 이메일 주소('@' 포함)가 없습니다. '앱이름 실제이메일@도메인' 형식으로 따옴표 없이 설정해 주세요.",
+        }
+
+    return {
+        "ua": cleaned,
+        "source": source,
+        "configured": True,
+        "has_email": True,
+        "valid": True,
+        "error_code": "",
+        "error_message": "",
+    }
+
+
+def _resolve_sec_user_agent(body: Optional[Dict[str, Any]] = None) -> Tuple[str, str, bool]:
+    """기존 시그니처 호환용 래퍼: (ua_string, source, is_missing_or_invalid)."""
+    info = _inspect_sec_user_agent(body)
+    return info["ua"], info["source"], not info["valid"]
 
 
 def _sec_rate_limit_wait() -> None:
@@ -206,10 +271,16 @@ def _sec_rate_limit_wait() -> None:
         _LAST_SEC_REQ_TS = time.monotonic()
 
 
-def _sec_get_json(url: str, user_agent: str, timeout: int = 18, max_retries: int = 3) -> Dict[str, Any]:
-    """SEC EDGAR 공용 GET 래퍼 (속도 제한 + 429/5xx 지수 백오프 + 한글 오류)."""
+def _sec_get_json(url: str, user_agent: str, timeout: Any = (4, 8), max_retries: int = 2) -> Dict[str, Any]:
+    """SEC EDGAR 공용 GET 래퍼 (UA 사전 검증 + 속도 제한 + 403 원인 구분 + 429/5xx 백오프)."""
+    cleaned_ua = _clean_user_agent(user_agent)
+    if not cleaned_ua:
+        raise RuntimeError("SEC_USER_AGENT 환경변수 누락: '앱이름 실제이메일@도메인' 형식으로 설정해 주세요.")
+    if "@" not in cleaned_ua:
+        raise RuntimeError("SEC_USER_AGENT 형식 오류: 이메일 주소('@' 포함)가 필요합니다.")
+
     headers = {
-        "User-Agent": user_agent,
+        "User-Agent": cleaned_ua,
         "Accept": "application/json",
         "Accept-Encoding": "gzip, deflate",
     }
@@ -221,13 +292,13 @@ def _sec_get_json(url: str, user_agent: str, timeout: int = 18, max_retries: int
         except requests.exceptions.Timeout:
             last_err = "SEC EDGAR 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요."
             if attempt < max_retries - 1:
-                time.sleep(0.6 * (2 ** attempt))
+                time.sleep(0.5 * (2 ** attempt))
                 continue
             raise RuntimeError(last_err)
         except requests.exceptions.RequestException as exc:
             last_err = f"SEC EDGAR 네트워크 연결에 실패했습니다 ({_mask_email_in_text(exc)})."
             if attempt < max_retries - 1:
-                time.sleep(0.6 * (2 ** attempt))
+                time.sleep(0.5 * (2 ** attempt))
                 continue
             raise RuntimeError(last_err)
 
@@ -238,7 +309,16 @@ def _sec_get_json(url: str, user_agent: str, timeout: int = 18, max_retries: int
             except ValueError:
                 raise RuntimeError("SEC EDGAR 응답이 올바른 JSON 형식이 아닙니다.")
         if status == 403:
-            raise RuntimeError("SEC EDGAR 접근이 거부되었습니다 (HTTP 403). 이메일이 포함된 SEC_USER_AGENT를 설정해 주세요.")
+            body_l = str(resp.text or "")[:1500].lower()
+            if "undeclared automated tool" in body_l:
+                raise RuntimeError(
+                    "SEC EDGAR User-Agent 거부 (HTTP 403): 선언되지 않은 자동화 도구로 차단되었습니다. "
+                    "SEC_USER_AGENT에 따옴표·공백 없이 '앱이름 실제이메일@도메인' 형식을 설정해 주세요."
+                )
+            raise RuntimeError(
+                "SEC EDGAR 속도 제한 또는 IP 일시 차단 (HTTP 403): "
+                "짧은 시간 과다 요청 또는 공유 IP 제한일 수 있으니 약 10분 대기 후 다시 시도해 주세요."
+            )
         if status == 404:
             raise RuntimeError("SEC EDGAR에서 해당 기업 공시 데이터를 찾지 못했습니다 (HTTP 404).")
         if status == 429 or status >= 500:
@@ -323,7 +403,7 @@ def get_ticker_cik_mapping(user_agent: str, allow_download: bool = True) -> Dict
             return _default_ticker_fallback_map()
 
         try:
-            raw = _sec_get_json("https://www.sec.gov/files/company_tickers.json", user_agent=user_agent, timeout=15)
+            raw = _sec_get_json("https://www.sec.gov/files/company_tickers.json", user_agent=user_agent, timeout=(4, 8), max_retries=2)
             by_ticker: Dict[str, Dict[str, str]] = {}
             by_name: Dict[str, str] = {}
             if isinstance(raw, dict):
@@ -1313,22 +1393,21 @@ def fetch_and_build_us_financials(company: Dict[str, Any], user_agent: str, forc
 
     cached = _safe_json_read(fin_json_path)
 
-    # 새 10-Q / 10-K 공시 여부를 submissions 시그니처로 확인
-    submissions = _sec_get_json(f"https://data.sec.gov/submissions/CIK{cik10}.json", user_agent=user_agent, timeout=18)
-    meta = _extract_filings_meta(submissions, cik10)
-    latest_sig = meta.get("signature", "")
+    # 캐시가 있으면 submissions 시그니처만 먼저 확인; 없으면 submissions + companyfacts 병렬 호출
+    if not force_refresh and isinstance(cached, dict) and isinstance(cached.get("quarters"), list) and len(cached["quarters"]) > 0:
+        submissions = _sec_get_json(f"https://data.sec.gov/submissions/CIK{cik10}.json", user_agent=user_agent, timeout=(4, 8), max_retries=2)
+        meta = _extract_filings_meta(submissions, cik10)
+        latest_sig = meta.get("signature", "")
+        if latest_sig and cached.get("filing_signature") == latest_sig:
+            return cached
+        facts = _sec_get_json(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik10}.json", user_agent=user_agent, timeout=(4, 10), max_retries=2)
+    else:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            sub_fut = pool.submit(_sec_get_json, f"https://data.sec.gov/submissions/CIK{cik10}.json", user_agent, (4, 8), 2)
+            facts_fut = pool.submit(_sec_get_json, f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik10}.json", user_agent, (4, 10), 2)
+            submissions = sub_fut.result()
+            facts = facts_fut.result()
 
-    if (
-        not force_refresh
-        and isinstance(cached, dict)
-        and isinstance(cached.get("quarters"), list)
-        and len(cached["quarters"]) > 0
-        and latest_sig
-        and cached.get("filing_signature") == latest_sig
-    ):
-        return cached
-
-    facts = _sec_get_json(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik10}.json", user_agent=user_agent, timeout=25)
     payload = parse_companyfacts_to_quarters(company, facts, submissions)
     if not payload.get("quarters"):
         # 빈 결과(0건)는 절대 정상 캐시로 저장하지 않음
@@ -1379,7 +1458,7 @@ def fetch_weekly_us_prices(ticker: str, force_refresh: bool = False) -> List[Dic
         for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
             try:
                 url = f"https://{host}/v8/finance/chart/{requests.utils.quote(tk)}?range=3y&interval=1wk"
-                r = requests.get(url, headers=headers, timeout=5)
+                r = requests.get(url, headers=headers, timeout=(4, 6))
                 if r.status_code != 200:
                     continue
                 res_list = (r.json().get("chart") or {}).get("result") or []
@@ -1441,6 +1520,7 @@ def generate_us_quarter_briefing(
     ticker = _normalize_ticker(company["ticker"])
     period = quarter["period"]
     brief_path = _get_storage_dir() / "briefings" / f"{ticker}_{period}.json"
+    flight_key = f"us:{ticker}:{period}"
 
     cached = _safe_json_read(brief_path)
     if (
@@ -1448,39 +1528,20 @@ def generate_us_quarter_briefing(
         and isinstance(cached, dict)
         and cached.get("filing_signature") == filing_signature
         and cached.get("briefing_engine") in ("gemini_api", "antigravity_cli")
+        and cached.get("briefing_status", "ok") in ("ok", "cached")
     ):
-        return {**cached, "cached": True}
+        return {**cached, "cached": True, "briefing_status": "cached"}
 
     yoy_text, qoq_text = build_us_deterministic_summary(quarter)
-    earliest_date = quarter.get("earnings_date") or quarter.get("filing_date") or quarter.get("period_end") or ""
-    prompt = _build_us_briefing_prompt(company, quarter, earliest_date)
-
-    raw_ai: Optional[Dict[str, Any]] = None
-    citations: List[Dict[str, str]] = []
-    engine_used = "none"
-    error_note = ""
-
-    if gemini_api_key:
-        raw_ai, citations, err = my_dart._call_gemini_api_briefing(prompt, gemini_api_key)
-        if raw_ai:
-            engine_used = "gemini_api"
-        else:
-            error_note = err
-
-    if raw_ai is None and my_dart._is_agy_available():
-        raw_ai, err = my_dart._call_antigravity_cli_briefing(prompt)
-        if raw_ai:
-            engine_used = "antigravity_cli"
-            error_note = ""
-        elif not error_note:
-            error_note = err
-
-    if raw_ai is None:
+    cooldown_left = max(0.0, _US_COOLDOWN_UNTIL.get(flight_key, 0.0) - time.monotonic())
+    if gemini_api_key and cooldown_left > 0:
         return {
             "status": "success",
             "period": period,
             "ticker": ticker,
-            "briefing_engine": "none",
+            "briefing_engine": "gemini_api",
+            "briefing_status": "rate_limited",
+            "cooldown_remaining_sec": int(math.ceil(cooldown_left)),
             "cached": False,
             "filing_signature": filing_signature,
             "summary_text": yoy_text,
@@ -1489,37 +1550,122 @@ def generate_us_quarter_briefing(
             "next_watch": "",
             "citations": [],
             "dropped_unverified": 0,
-            "notice": error_note or "[환경설정]에 Gemini API 키를 등록하거나, 로컬 PC에서 Antigravity CLI(agy) 로그인을 완료하면 영문/한글 기사 기반 원인 분석이 표시됩니다.",
+            "notice": f"{my_dart._GEMINI_RATE_LIMIT_MSG} (약 {int(math.ceil(cooldown_left))}초 후 다시 시도해 주세요.)",
             "updated_at": dt.datetime.now().isoformat(timespec="seconds"),
         }
 
-    verified_reasons, dropped_cnt = my_dart._verify_briefing_reasons(
-        raw_ai.get("reasons") or [],
-        earliest_allowed_date=earliest_date,
-        http_checker=http_checker,
-    )
-    next_watch = str(raw_ai.get("next_watch") or "").strip()
-    if my_dart._contains_forbidden_advice(next_watch):
-        next_watch = ""
+    is_owner = False
+    ev: Optional[threading.Event] = None
+    with _US_BRIEF_LOCK:
+        if flight_key in _US_BRIEF_INFLIGHT:
+            ev = _US_BRIEF_INFLIGHT[flight_key]
+        else:
+            ev = threading.Event()
+            _US_BRIEF_INFLIGHT[flight_key] = ev
+            is_owner = True
 
-    result = {
-        "status": "success",
-        "period": period,
-        "ticker": ticker,
-        "briefing_engine": engine_used,
-        "cached": False,
-        "filing_signature": filing_signature,
-        "summary_text": yoy_text,
-        "qoq_text": qoq_text,
-        "reasons": verified_reasons,
-        "next_watch": next_watch,
-        "citations": citations[:8],
-        "dropped_unverified": dropped_cnt,
-        "notice": "확인된 관련 기사를 못 찾았습니다." if len(verified_reasons) == 0 else "",
-        "updated_at": dt.datetime.now().isoformat(timespec="seconds"),
-    }
-    _safe_json_write(brief_path, result)
-    return result
+    if not is_owner and ev is not None:
+        ev.wait(timeout=30)
+        with _US_BRIEF_LOCK:
+            shared = _US_BRIEF_RESULT.get(flight_key)
+        if isinstance(shared, dict):
+            return dict(shared)
+
+    try:
+        earliest_date = quarter.get("earnings_date") or quarter.get("filing_date") or quarter.get("period_end") or ""
+        prompt = _build_us_briefing_prompt(company, quarter, earliest_date)
+
+        raw_ai: Optional[Dict[str, Any]] = None
+        citations: List[Dict[str, str]] = []
+        engine_used = "none"
+        error_note = ""
+        err_status = ""
+
+        if gemini_api_key:
+            raw_ai, citations, err, err_status = my_dart._unpack_gemini_result(
+                my_dart._call_gemini_api_briefing(prompt, gemini_api_key)
+            )
+            if raw_ai:
+                engine_used = "gemini_api"
+            else:
+                error_note = err
+                if err_status == "rate_limited":
+                    _US_COOLDOWN_UNTIL[flight_key] = time.monotonic() + _US_COOLDOWN_SEC
+
+        if raw_ai is None and my_dart._is_agy_available():
+            raw_ai, err = my_dart._call_antigravity_cli_briefing(prompt)
+            if raw_ai:
+                engine_used = "antigravity_cli"
+                error_note = ""
+                err_status = ""
+            elif not error_note:
+                error_note = err
+                err_status = "error"
+
+        if raw_ai is None:
+            if err_status == "rate_limited":
+                final_engine, final_status = "gemini_api", "rate_limited"
+            elif not gemini_api_key and not my_dart._is_agy_available():
+                final_engine, final_status = "none", "missing_key"
+            else:
+                final_engine, final_status = ("gemini_api" if gemini_api_key else "none"), "error"
+            out = {
+                "status": "success",
+                "period": period,
+                "ticker": ticker,
+                "briefing_engine": final_engine,
+                "briefing_status": final_status,
+                "cooldown_remaining_sec": int(_US_COOLDOWN_SEC) if final_status == "rate_limited" else 0,
+                "cached": False,
+                "filing_signature": filing_signature,
+                "summary_text": yoy_text,
+                "qoq_text": qoq_text,
+                "reasons": [],
+                "next_watch": "",
+                "citations": [],
+                "dropped_unverified": 0,
+                "notice": error_note or "[환경설정]에 Gemini API 키를 등록하거나, 로컬 PC에서 Antigravity CLI(agy) 로그인을 완료하면 영문/한글 기사 기반 원인 분석이 표시됩니다.",
+                "updated_at": dt.datetime.now().isoformat(timespec="seconds"),
+            }
+            with _US_BRIEF_LOCK:
+                _US_BRIEF_RESULT[flight_key] = out
+            return out
+
+        verified_reasons, dropped_cnt = my_dart._verify_briefing_reasons(
+            raw_ai.get("reasons") or [],
+            earliest_allowed_date=earliest_date,
+            http_checker=http_checker,
+        )
+        next_watch = str(raw_ai.get("next_watch") or "").strip()
+        if my_dart._contains_forbidden_advice(next_watch):
+            next_watch = ""
+
+        result = {
+            "status": "success",
+            "period": period,
+            "ticker": ticker,
+            "briefing_engine": engine_used,
+            "briefing_status": "ok",
+            "cached": False,
+            "filing_signature": filing_signature,
+            "summary_text": yoy_text,
+            "qoq_text": qoq_text,
+            "reasons": verified_reasons,
+            "next_watch": next_watch,
+            "citations": citations[:8],
+            "dropped_unverified": dropped_cnt,
+            "notice": "확인된 관련 기사를 못 찾았습니다." if len(verified_reasons) == 0 else "",
+            "updated_at": dt.datetime.now().isoformat(timespec="seconds"),
+        }
+        _safe_json_write(brief_path, result)
+        with _US_BRIEF_LOCK:
+            _US_BRIEF_RESULT[flight_key] = result
+        return result
+    finally:
+        if is_owner and ev is not None:
+            with _US_BRIEF_LOCK:
+                _US_BRIEF_INFLIGHT.pop(flight_key, None)
+            ev.set()
 
 
 # ==============================================================================
@@ -1528,19 +1674,27 @@ def generate_us_quarter_briefing(
 
 @sec_10q_bp.route("/companies", methods=["GET", "POST", "DELETE"])
 def api_companies():
-    """미국 관심 기업 목록 조회 / 추가 / 삭제 (이메일·API 키 절대 미노출)."""
+    """미국 관심 기업 목록 조회 / 추가 / 삭제 (이메일·API 키·UA 원문 절대 미노출)."""
     try:
-        ua, ua_src, is_default_ua = _resolve_sec_user_agent()
+        ua_info = _inspect_sec_user_agent()
+        ua = ua_info["ua"]
+        ua_diag = {
+            "configured": ua_info["configured"],
+            "has_email": ua_info["has_email"],
+        }
         gemini_key, gemini_src = my_dart._resolve_gemini_api_key()
 
         if request.method == "GET":
             return jsonify({
                 "status": "success",
                 "companies": get_watchlist(),
+                "sec_ua_status": ua_diag,
                 "sec_meta": {
-                    "user_agent_source": ua_src,
-                    "is_default_ua": is_default_ua,
-                    "ua_notice": "SEC 권장 User-Agent(이메일 포함)를 설정하면 더 안정적입니다." if is_default_ua else "",
+                    "user_agent_source": ua_info["source"],
+                    "is_default_ua": not ua_info["valid"],
+                    "configured": ua_info["configured"],
+                    "has_email": ua_info["has_email"],
+                    "ua_notice": ua_info["error_message"],
                 },
                 "key_status": {
                     "has_gemini_key": bool(gemini_key),
@@ -1550,15 +1704,17 @@ def api_companies():
             })
 
         body = request.get_json(force=True, silent=True) or {}
-        ua, ua_src, is_default_ua = _resolve_sec_user_agent(body)
+        ua_info = _inspect_sec_user_agent(body)
+        ua = ua_info["ua"]
         if request.method == "POST":
             query = str(body.get("query") or body.get("ticker") or body.get("name") or "").strip()
-            resolved, err_code, err_msg = resolve_us_company_with_meta(query, ua, allow_download=True)
+            resolved, err_code, err_msg = resolve_us_company_with_meta(query, ua, allow_download=ua_info["valid"])
             if not resolved:
                 return jsonify({
                     "status": "error",
-                    "error_code": err_code,
-                    "message": err_msg,
+                    "error_code": err_code or ua_info["error_code"],
+                    "message": err_msg or ua_info["error_message"],
+                    "sec_ua_status": {"configured": ua_info["configured"], "has_email": ua_info["has_email"]},
                 }), 404 if err_code == "TICKER_NOT_FOUND" else 400
             items = get_watchlist()
             existing = next((it for it in items if it["ticker"] == resolved["ticker"]), None)
@@ -1604,33 +1760,53 @@ def api_companies():
 def api_company_detail(ticker: str):
     """미국 기업 12개 분기 SEC EDGAR GAAP 실적 + 8-K/10-Q/10-K 발표일 + Yahoo 주간 주가."""
     body = request.get_json(force=True, silent=True) or {} if request.method == "POST" else {}
-    ua, ua_src, is_default_ua = _resolve_sec_user_agent(body)
+    ua_info = _inspect_sec_user_agent(body)
+    ua = ua_info["ua"]
+    ua_diag = {
+        "configured": ua_info["configured"],
+        "has_email": ua_info["has_email"],
+    }
     gemini_key, _ = my_dart._resolve_gemini_api_key(body)
     force_refresh = str(
         body.get("force_refresh") or body.get("force") or request.args.get("force_refresh") or request.args.get("force") or ""
     ).lower() in ("1", "true", "yes")
 
+    # SEC 요청 전 SEC_USER_AGENT 누락/형식 오류 선제 진단
+    if not ua_info["valid"]:
+        return jsonify({
+            "status": "error",
+            "error_code": ua_info["error_code"],
+            "message": ua_info["error_message"],
+            "sec_ua_status": ua_diag,
+        }), 400
+
     company, err_code, err_msg = resolve_us_company_with_meta(ticker, ua, allow_download=True)
     if not company:
-        return jsonify({"status": "error", "error_code": err_code, "message": err_msg}), 404
+        return jsonify({"status": "error", "error_code": err_code, "message": err_msg, "sec_ua_status": ua_diag}), 404
 
-    try:
-        fin_data = fetch_and_build_us_financials(company, ua, force_refresh=force_refresh)
-    except Exception as exc:
-        # 실패 시 기존 유효 캐시가 있으면 fallback 안내와 함께 반환, 없으면 명확한 에러 JSON
-        cached_fin = _safe_json_read(_get_storage_dir() / "companies" / f"{company['ticker']}_financials.json")
-        err_clean = _mask_email_in_text(exc)
-        if not (isinstance(cached_fin, dict) and cached_fin.get("quarters")):
-            return jsonify({
-                "status": "error",
-                "error_code": "SEC_FETCH_ERROR",
-                "company": company,
-                "message": err_clean,
-            }), 502
-        fin_data = dict(cached_fin)
-        fin_data["stale_notice"] = f"최신 SEC 조회 실패로 캐시 데이터를 표시합니다 ({err_clean})."
-
-    weekly_prices = fetch_weekly_us_prices(company["ticker"], force_refresh=force_refresh)
+    # SEC EDGAR 실적 조회와 Yahoo 주간 주가 조회 병렬 실행
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        fin_fut = pool.submit(fetch_and_build_us_financials, company, ua, force_refresh)
+        price_fut = pool.submit(fetch_weekly_us_prices, company["ticker"], force_refresh)
+        try:
+            fin_data = fin_fut.result()
+        except Exception as exc:
+            cached_fin = _safe_json_read(_get_storage_dir() / "companies" / f"{company['ticker']}_financials.json")
+            err_clean = _mask_email_in_text(exc)
+            if not (isinstance(cached_fin, dict) and cached_fin.get("quarters")):
+                return jsonify({
+                    "status": "error",
+                    "error_code": "SEC_FETCH_ERROR",
+                    "company": company,
+                    "message": err_clean,
+                    "sec_ua_status": ua_diag,
+                }), 502
+            fin_data = dict(cached_fin)
+            fin_data["stale_notice"] = f"최신 SEC 조회 실패로 캐시 데이터를 표시합니다 ({err_clean})."
+        try:
+            weekly_prices = price_fut.result()
+        except Exception:
+            weekly_prices = []
 
     briefings_dir = _get_storage_dir() / "briefings"
     for q in fin_data.get("quarters", []):
@@ -1652,10 +1828,13 @@ def api_company_detail(ticker: str):
         "quarters": fin_data.get("quarters", []),
         "weekly_prices": weekly_prices,
         "csv_path": fin_data.get("csv_path", ""),
+        "sec_ua_status": ua_diag,
         "sec_meta": {
-            "user_agent_source": ua_src,
-            "is_default_ua": is_default_ua,
-            "ua_notice": "SEC 권장 User-Agent(이메일 포함)를 설정하면 더 안정적입니다." if is_default_ua else "",
+            "user_agent_source": ua_info["source"],
+            "is_default_ua": not ua_info["valid"],
+            "configured": ua_info["configured"],
+            "has_email": ua_info["has_email"],
+            "ua_notice": ua_info["error_message"],
         },
         "key_status": {
             "has_gemini_key": bool(gemini_key),
@@ -1677,16 +1856,24 @@ def api_briefing():
     if not ticker or not re.match(r"^FY\d{4}Q[1-4]$", period):
         return jsonify({"status": "error", "error_code": "BAD_PARAMS", "message": "유효한 티커와 회계분기(예: FY2025Q3)를 입력해 주세요."}), 400
 
-    ua, _, _ = _resolve_sec_user_agent(body)
+    ua_info = _inspect_sec_user_agent(body)
+    ua = ua_info["ua"]
     gemini_key, _ = my_dart._resolve_gemini_api_key(body)
 
-    company, err_code, err_msg = resolve_us_company_with_meta(ticker, ua, allow_download=True)
+    company, err_code, err_msg = resolve_us_company_with_meta(ticker, ua, allow_download=ua_info["valid"])
     if not company:
         return jsonify({"status": "error", "error_code": err_code, "message": err_msg}), 404
 
     fin_path = _get_storage_dir() / "companies" / f"{ticker}_financials.json"
     fin_data = _safe_json_read(fin_path)
     if not (isinstance(fin_data, dict) and fin_data.get("quarters")):
+        if not ua_info["valid"]:
+            return jsonify({
+                "status": "error",
+                "error_code": ua_info["error_code"],
+                "message": ua_info["error_message"],
+                "sec_ua_status": {"configured": ua_info["configured"], "has_email": ua_info["has_email"]},
+            }), 400
         try:
             fin_data = fetch_and_build_us_financials(company, ua)
         except Exception as exc:

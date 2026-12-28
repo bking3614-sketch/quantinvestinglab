@@ -1,9 +1,9 @@
-const CACHE_NAME = "smart-assistant-v2-20261228_sec10q";
+const CACHE_NAME = "smart-assistant-v2-20261228_dyn_btn";
 const STATIC_ASSETS = [
-  "/my_dart.css?v=20261228_sec10q",
-  "/my_dart.js?v=20261228_sec10q",
-  "/sec_10q.css?v=20261228_sec10q",
-  "/sec_10q.js?v=20261228_sec10q",
+  "/my_dart.css?v=20261228_dart_fast",
+  "/my_dart.js?v=20261228_dart_fast",
+  "/sec_10q.css?v=20261228_dart_fast",
+  "/sec_10q.js?v=20261228_dart_fast",
 ];
 
 self.addEventListener("install", (e) => {

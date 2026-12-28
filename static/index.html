@@ -10,14 +10,14 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js';document.head.appendChild(s);"></script>
-  <link rel="stylesheet" href="style.css?v=20261210_sim_fix">
+  <link rel="stylesheet" href="style.css?v=20261228_dyn_btn">
   <link rel="stylesheet" href="custom_quant.css?v=20261223_lab_presets">
   <link rel="stylesheet" href="chart_game.css?v=20261206_mobile_fix">
   <link rel="stylesheet" href="ai_chat.css?v=20261205_i18n_fast">
   <link rel="stylesheet" href="quant_edu.css?v=20261213_elem_split">
   <link rel="stylesheet" href="larry_williams.css?v=20261219_deploy_clean">
-  <link rel="stylesheet" href="my_dart.css?v=20261228_sec10q">
-  <link rel="stylesheet" href="sec_10q.css?v=20261228_sec10q">
+  <link rel="stylesheet" href="my_dart.css?v=20261228_dart_fast">
+  <link rel="stylesheet" href="sec_10q.css?v=20261228_dart_fast">
   <link rel="stylesheet" href="zoo_stock.css?v=20261206_qm_final">
   <link rel="stylesheet" href="rich_zoo.css?v=20261207_game_polish_v2">
   <link rel="stylesheet" href="quant_marble.css?v=20261207_game_polish_v2">
@@ -32,7 +32,7 @@
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js?v=20261228_sec10q").catch(() => {});
+        navigator.serviceWorker.register("/sw.js?v=20261228_dyn_btn").catch(() => {});
       });
     }
   </script>
@@ -1890,10 +1890,14 @@
               </div>
             </div>
 
-            <button type="button" class="btn-run" id="btnRunDynBacktest">
-              <i class="fa-solid fa-play"></i>
-              <span>동적 자산 배분 백테스트 실행</span>
-            </button>
+            <div class="action-btn-container">
+              <button type="button" class="btn-primary" id="btnRunDynBacktest">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex-shrink: 0;">
+                  <path d="M8 5.14v14l11-7-11-7z"/>
+                </svg>
+                <span>동적 자산 배분 백테스트 실행</span>
+              </button>
+            </div>
           </form>
         </aside>
 
@@ -6535,8 +6539,8 @@
   <script src="elem_teacher.js?v=20261213_elem_split"></script>
   <script src="quant_edu.js?v=20261213_elem_split"></script>
   <script src="larry_williams.js?v=20261219_deploy_clean"></script>
-  <script src="my_dart.js?v=20261228_sec10q"></script>
-  <script src="sec_10q.js?v=20261228_sec10q"></script>
+  <script src="my_dart.js?v=20261228_dart_fast"></script>
+  <script src="sec_10q.js?v=20261228_dart_fast"></script>
   <script src="zoo_stock.js?v=20261206_qm_final"></script>
   <script src="rich_zoo.js?v=20261207_game_polish_v2"></script>
   <script src="quant_marble.js?v=20261207_game_polish_v2"></script>

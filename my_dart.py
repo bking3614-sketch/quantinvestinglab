@@ -24,13 +24,15 @@ import threading
 import time
 import zipfile
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 import requests
+from requests.adapters import HTTPAdapter
 from bs4 import BeautifulSoup
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, make_response, request
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +42,58 @@ _BASE_DIR = Path(__file__).resolve().parent
 _MEMORY_CACHE: Dict[str, Any] = {}
 _CACHE_LOCK = threading.RLock()
 _CORP_CODE_LOCK = threading.RLock()
+_BRIEFING_LOCK = threading.Lock()
+_BRIEFING_INFLIGHT: Dict[str, threading.Event] = {}
+_BRIEFING_INFLIGHT_RESULT: Dict[str, Dict[str, Any]] = {}
+_GEMINI_COOLDOWN_UNTIL: Dict[str, float] = {}
+_GEMINI_COOLDOWN_SEC = 60.0
+_HTTP_TIMEOUT = (4, 8)
+_DART_MAX_WORKERS = 6
+
+# 연결 풀링 Session (TCP/TLS 핸드셰이크 재사용)
+_HTTP_SESSION_LOCK = threading.Lock()
+_HTTP_SESSION: Optional[requests.Session] = None
+_STATIC_CORP_CODES_CACHE: Optional[Dict[str, str]] = None
+
+
+def _get_http_session() -> requests.Session:
+    global _HTTP_SESSION
+    with _HTTP_SESSION_LOCK:
+        if _HTTP_SESSION is None:
+            s = requests.Session()
+            adapter = HTTPAdapter(pool_connections=12, pool_maxsize=12, max_retries=0)
+            s.mount("https://", adapter)
+            s.mount("http://", adapter)
+            s.headers.update(HTTP_HEADERS)
+            _HTTP_SESSION = s
+        return _HTTP_SESSION
+
+
+def _load_static_kr_corp_codes() -> Dict[str, str]:
+    """번들된 경량 정적 상장사 매핑(quant_cache/kr_corp_codes.json, ~53KB) 메모리 캐시 로드."""
+    global _STATIC_CORP_CODES_CACHE
+    if _STATIC_CORP_CODES_CACHE is not None:
+        return _STATIC_CORP_CODES_CACHE
+    loaded: Dict[str, str] = {}
+    for cand in (
+        _BASE_DIR / "quant_cache" / "kr_corp_codes.json",
+        _BASE_DIR / "data" / "kr_corp_codes.json",
+    ):
+        if cand.exists():
+            try:
+                raw = json.loads(cand.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    loaded = {str(k).zfill(6): str(v).strip() for k, v in raw.items() if len(str(v).strip()) == 8}
+                    if loaded:
+                        break
+            except Exception:
+                continue
+    # 기본 5개사 내장 보강
+    for c in DEFAULT_COMPANIES:
+        if c.get("stock_code") and len(c.get("corp_code", "")) == 8:
+            loaded.setdefault(c["stock_code"], c["corp_code"])
+    _STATIC_CORP_CODES_CACHE = loaded
+    return loaded
 
 # 기본 관심 기업 5곳 (추후 추가·변경 가능)
 DEFAULT_COMPANIES: List[Dict[str, str]] = [
@@ -304,14 +358,20 @@ def _corp_code_cache_path() -> Path:
 
 def get_corp_code_mapping(dart_api_key: str, allow_download: bool = True) -> Dict[str, Any]:
     """
-    OpenDART corpCode.xml ZIP을 다운로드·캐시해 {by_stock: {6자리: 8자리}, by_name: {정규화이름: {corp_code, stock_code, name}}} 반환.
-    기존 quant_cache/dart_corp_code_map.json이 있으면 우선 활용.
+    경량 정적 상장사 매핑(quant_cache/kr_corp_codes.json, ~53KB)을 1순위로 사용하고,
+    로컬에 없는 신규 종목 추가 시에만 OpenDART corpCode.xml ZIP을 fallback으로 다운로드.
     """
+    static_map = _load_static_kr_corp_codes()
     with _CORP_CODE_LOCK:
         cache_path = _corp_code_cache_path()
         cached = _safe_json_read(cache_path)
         if isinstance(cached, dict) and isinstance(cached.get("by_stock"), dict) and len(cached["by_stock"]) > 100:
-            return cached
+            merged_by_stock = {**static_map, **cached["by_stock"]}
+            return {**cached, "by_stock": merged_by_stock}
+
+        # 정적 번들 맵에 상장사가 충분하면 실시간 corpCode.xml 다운로드 생략
+        if len(static_map) > 100 and not allow_download:
+            return {"by_stock": dict(static_map), "by_name": {}, "is_static": True}
 
         # 기존 프로젝트 캐시 재사용 시도
         for legacy in (
@@ -322,11 +382,15 @@ def get_corp_code_mapping(dart_api_key: str, allow_download: bool = True) -> Dic
                 try:
                     raw = json.loads(legacy.read_text(encoding="utf-8"))
                     if isinstance(raw, dict) and len(raw) > 100:
-                        packed = {"by_stock": raw, "by_name": {}, "updated_at": dt.date.today().isoformat()}
+                        packed = {"by_stock": {**static_map, **raw}, "by_name": {}, "updated_at": dt.date.today().isoformat()}
                         _safe_json_write(cache_path, packed)
                         return packed
                 except Exception:
                     pass
+
+        if len(static_map) > 100:
+            # 기본 경량 맵 반환 (미등록 종목일 때만 resolve_company_with_meta에서 allow_download=True 강제 호출)
+            return {"by_stock": dict(static_map), "by_name": {}, "is_static": True}
 
         if not dart_api_key or not allow_download:
             fallback_by_stock = {c["stock_code"]: c["corp_code"] for c in DEFAULT_COMPANIES if c.get("corp_code")}
@@ -338,15 +402,14 @@ def get_corp_code_mapping(dart_api_key: str, allow_download: bool = True) -> Dic
                 }
                 for c in DEFAULT_COMPANIES if c.get("corp_code")
             }
-            return {"by_stock": fallback_by_stock, "by_name": fallback_by_name, "is_fallback": True}
+            return {"by_stock": {**static_map, **fallback_by_stock}, "by_name": fallback_by_name, "is_fallback": True}
 
-        # OpenDART corpCode.xml ZIP 다운로드
+        # OpenDART corpCode.xml ZIP 다운로드 (로컬 정적 맵 미보유 종목 추가 시에만 fallback)
         try:
-            resp = requests.get(
+            resp = _get_http_session().get(
                 f"{OPEN_DART_BASE}/corpCode.xml",
                 params={"crtfc_key": dart_api_key},
-                headers=HTTP_HEADERS,
-                timeout=15,
+                timeout=(4, 10),
             )
             resp.raise_for_status()
             if not resp.content[:2] == b"PK":
@@ -455,7 +518,17 @@ def resolve_company_with_meta(query: str, dart_api_key: str) -> Tuple[Optional[D
         if (code6 and c["stock_code"] == code6) or c["name"].replace(" ", "").upper() == norm_name:
             return dict(c), "", ""
 
-    # 3) OpenDART corpCode.xml 캐시/다운로드 매핑
+    # 2.5) 경량 정적 상장사 맵(quant_cache/kr_corp_codes.json) 즉시 조회 (0ms 수준, ZIP 다운로드 불필요)
+    static_codes = _load_static_kr_corp_codes()
+    krx_hit = _lookup_krx_listed_fallback(q)
+    if code6 and code6 in static_codes:
+        nm = krx_hit["name"] if krx_hit else code6
+        return {"name": nm, "stock_code": code6, "corp_code": static_codes[code6]}, "", ""
+    if krx_hit and krx_hit["stock_code"] in static_codes:
+        krx_hit["corp_code"] = static_codes[krx_hit["stock_code"]]
+        return krx_hit, "", ""
+
+    # 3) OpenDART corpCode.xml 캐시/다운로드 매핑 (정적 맵에 없는 종목만 fallback)
     mapping = get_corp_code_mapping(dart_api_key, allow_download=bool(dart_api_key))
     by_stock = mapping.get("by_stock") or {}
     by_name = mapping.get("by_name") or {}
@@ -464,7 +537,6 @@ def resolve_company_with_meta(query: str, dart_api_key: str) -> Tuple[Optional[D
         corp_code = by_stock[code6]
         matched_name = next((v.get("name") for v in by_name.values() if v.get("stock_code") == code6), None)
         if not matched_name:
-            krx_hit = _lookup_krx_listed_fallback(code6)
             matched_name = krx_hit["name"] if krx_hit else code6
         return {"name": matched_name, "stock_code": code6, "corp_code": corp_code}, "", ""
 
@@ -473,7 +545,6 @@ def resolve_company_with_meta(query: str, dart_api_key: str) -> Tuple[Optional[D
         return {"name": it["name"], "stock_code": it["stock_code"], "corp_code": it["corp_code"]}, "", ""
 
     # 4) KRX 상장 목록 폴백 (키 미설정/다운로드 실패 시에도 종목코드 기반으로 추가 허용)
-    krx_hit = _lookup_krx_listed_fallback(q)
     if krx_hit:
         corp_c = by_stock.get(krx_hit["stock_code"], "")
         krx_hit["corp_code"] = corp_c
@@ -631,9 +702,9 @@ def _extract_statement_values(raw_rows: List[Dict[str, Any]]) -> Dict[str, Dict[
 
 
 def _fetch_dart_fnltt_all(corp_code: str, bsns_year: int, reprt_code: str, dart_api_key: str, fs_div: str = "CFS") -> Tuple[List[Dict[str, Any]], str]:
-    """OpenDART fnlttSinglAcntAll.json 호출. 반환: (rows, status_code)."""
+    """OpenDART fnlttSinglAcntAll.json 호출 (Session 연결 풀링 + timeout=(4,8)). 반환: (rows, status_code)."""
     try:
-        resp = requests.get(
+        resp = _get_http_session().get(
             f"{OPEN_DART_BASE}/fnlttSinglAcntAll.json",
             params={
                 "crtfc_key": dart_api_key,
@@ -642,8 +713,7 @@ def _fetch_dart_fnltt_all(corp_code: str, bsns_year: int, reprt_code: str, dart_
                 "reprt_code": reprt_code,
                 "fs_div": fs_div,
             },
-            headers=HTTP_HEADERS,
-            timeout=12,
+            timeout=_HTTP_TIMEOUT,
         )
         resp.raise_for_status()
         data = resp.json()
@@ -658,7 +728,7 @@ def _fetch_dart_fnltt_all(corp_code: str, bsns_year: int, reprt_code: str, dart_
 
 def _fetch_dart_filing_list(corp_code: str, dart_api_key: str, bgn_de: str = "", end_de: str = "") -> List[Dict[str, Any]]:
     """
-    OpenDART list.json 호출 (반드시 8자리 corp_code 포함하여 3개월 검색 제한 우회).
+    OpenDART list.json 호출 (Session 연결 풀링 + timeout=(4,8), 8자리 corp_code 포함).
     최근 3.5년 정기보고서 + 잠정실적 공시 수집.
     """
     if not bgn_de:
@@ -667,9 +737,10 @@ def _fetch_dart_filing_list(corp_code: str, dart_api_key: str, bgn_de: str = "",
         end_de = dt.date.today().strftime("%Y%m%d")
 
     items: List[Dict[str, Any]] = []
+    sess = _get_http_session()
     for page_no in range(1, 5):
         try:
-            resp = requests.get(
+            resp = sess.get(
                 f"{OPEN_DART_BASE}/list.json",
                 params={
                     "crtfc_key": dart_api_key,
@@ -679,8 +750,7 @@ def _fetch_dart_filing_list(corp_code: str, dart_api_key: str, bgn_de: str = "",
                     "page_no": str(page_no),
                     "page_count": "100",
                 },
-                headers=HTTP_HEADERS,
-                timeout=12,
+                timeout=_HTTP_TIMEOUT,
             )
             resp.raise_for_status()
             data = resp.json()
@@ -920,71 +990,116 @@ def fetch_and_build_financials(company: Dict[str, str], dart_api_key: str, force
 
     cached = _safe_json_read(fin_json_path)
 
-    # 공시 목록 조회하여 새 정기보고서 출현 여부 및 잠정실적 공시일 확인
+    # 공시 목록 조회 + 다중 분기 fnlttSinglAcntAll.json 병렬 실행
     filings: List[Dict[str, Any]] = []
     latest_sig = ""
     reg_dates: Dict[str, str] = {}
     prov_dates: Dict[str, str] = {}
-    if dart_api_key:
-        filings = _fetch_dart_filing_list(corp_code, dart_api_key)
-        latest_sig, reg_dates = _parse_regular_filing_signature(filings)
-        prov_dates = _parse_provisional_dates(filings)
-
-    # 새 정기보고서가 없으면 캐시 즉시 반환
-    if (
-        not force_refresh
-        and isinstance(cached, dict)
-        and cached.get("quarters")
-        and (not latest_sig or cached.get("filing_signature") == latest_sig)
-    ):
-        # 잠정실적 공시일만 최신화
-        if prov_dates:
-            cached["provisional_dates"] = {**(cached.get("provisional_dates") or {}), **prov_dates}
-            for q in cached.get("quarters", []):
-                pk = q.get("period")
-                if pk in prov_dates:
-                    q["provisional_date"] = prov_dates[pk]
-            _safe_json_write(fin_json_path, cached)
-        return cached
 
     if not dart_api_key:
         if isinstance(cached, dict) and cached.get("quarters"):
             return cached
         raise RuntimeError("환경설정에서 OpenDART API 키를 먼저 입력해 주세요.")
 
-    # 최대 최근 4개 연도(올해 포함 5년치 창)의 정기보고서 조회
+    # 캐시가 있으면 공시 목록만 먼저 짧게 확인해 변경 없을 시 다중 호출 생략
+    dart_list_ms = 0
+    dart_fs_ms = 0
+    cache_hit = False
+    partial_warnings: List[str] = []
+
+    if not force_refresh and isinstance(cached, dict) and cached.get("quarters"):
+        _t_list0 = time.perf_counter()
+        try:
+            filings = _fetch_dart_filing_list(corp_code, dart_api_key)
+        except Exception:
+            filings = []
+            partial_warnings.append("잠정실적 공시 목록 조회 지연으로 캐시 공시일을 유지했습니다.")
+        dart_list_ms = int(round((time.perf_counter() - _t_list0) * 1000))
+        latest_sig, reg_dates = _parse_regular_filing_signature(filings)
+        prov_dates = _parse_provisional_dates(filings)
+        if not latest_sig or cached.get("filing_signature") == latest_sig:
+            cache_hit = True
+            if prov_dates:
+                cached["provisional_dates"] = {**(cached.get("provisional_dates") or {}), **prov_dates}
+                for q in cached.get("quarters", []):
+                    pk = q.get("period")
+                    if pk in prov_dates:
+                        q["provisional_date"] = prov_dates[pk]
+                _safe_json_write(fin_json_path, cached)
+            cached_out = dict(cached)
+            cached_out["_timings"] = {"dart_list_ms": dart_list_ms, "dart_fs_ms": 0, "cache_hit": True, "partial_warnings": partial_warnings}
+            return cached_out
+
+    # 최대 최근 4개 연도(올해 포함 5년치 창)의 정기보고서 작업 목록 구성
     this_year = dt.date.today().year
+    cur_q = (dt.date.today().month - 1) // 3 + 1
     years_to_query = list(range(this_year - 4, this_year + 1))
+    query_targets: List[Tuple[int, int, str]] = []
+    for yr in years_to_query:
+        for q_num in (1, 2, 3, 4):
+            if yr == this_year and q_num > cur_q:
+                continue
+            query_targets.append((yr, q_num, REPRT_CODE_MAP[q_num]))
 
     # raw_reports[(year, q)] = {"fs_div": "CFS"|"OFS", "data": extracted}
     raw_reports: Dict[Tuple[int, int], Dict[str, Any]] = {}
     has_any_cfs = False
 
-    for yr in years_to_query:
-        for q_num in (1, 2, 3, 4):
-            # 미래 분기 스킵
-            if yr == this_year:
-                cur_q = (dt.date.today().month - 1) // 3 + 1
-                if q_num > cur_q:
-                    continue
-            rc = REPRT_CODE_MAP[q_num]
-            rows, st = _fetch_dart_fnltt_all(corp_code, yr, rc, dart_api_key, fs_div="CFS")
-            fs_used = "CFS"
-            if st == "013" or not rows:
-                # 해당 연도 미공시면 OFS 확인 (단, CFS가 전혀 없을 때만 별도 표시)
-                rows_ofs, st_ofs = _fetch_dart_fnltt_all(corp_code, yr, rc, dart_api_key, fs_div="OFS")
-                if st_ofs == "000" and rows_ofs:
-                    rows = rows_ofs
-                    fs_used = "OFS"
-                else:
-                    continue
-            else:
-                has_any_cfs = True
+    def _timed_list_fetch() -> Tuple[List[Dict[str, Any]], int]:
+        tl0 = time.perf_counter()
+        try:
+            res_l = _fetch_dart_filing_list(corp_code, dart_api_key)
+        except Exception:
+            res_l = []
+        return res_l, int(round((time.perf_counter() - tl0) * 1000))
 
-            raw_reports[(yr, q_num)] = {
-                "fs_div": fs_used,
-                "data": _extract_statement_values(rows),
+    _t_fs0 = time.perf_counter()
+    with ThreadPoolExecutor(max_workers=_DART_MAX_WORKERS) as pool:
+        list_future = None
+        if not filings:
+            list_future = pool.submit(_timed_list_fetch)
+        cfs_futures = {
+            pool.submit(_fetch_dart_fnltt_all, corp_code, yr, rc, dart_api_key, "CFS"): (yr, q_num, rc)
+            for (yr, q_num, rc) in query_targets
+        }
+        missing_for_ofs: List[Tuple[int, int, str]] = []
+        for fut in as_completed(cfs_futures):
+            yr, q_num, rc = cfs_futures[fut]
+            rows, st = fut.result()
+            if st == "000" and rows:
+                has_any_cfs = True
+                raw_reports[(yr, q_num)] = {
+                    "fs_div": "CFS",
+                    "data": _extract_statement_values(rows),
+                }
+            elif st == "013":
+                missing_for_ofs.append((yr, q_num, rc))
+
+        # CFS가 전혀 없는 기업일 때만 OFS 병렬 폴백 (불필요한 추가 왕복 방지)
+        if not has_any_cfs and missing_for_ofs:
+            ofs_futures = {
+                pool.submit(_fetch_dart_fnltt_all, corp_code, yr, rc, dart_api_key, "OFS"): (yr, q_num)
+                for (yr, q_num, rc) in missing_for_ofs
             }
+            for fut in as_completed(ofs_futures):
+                yr, q_num = ofs_futures[fut]
+                rows_ofs, st_ofs = fut.result()
+                if st_ofs == "000" and rows_ofs:
+                    raw_reports[(yr, q_num)] = {
+                        "fs_div": "OFS",
+                        "data": _extract_statement_values(rows_ofs),
+                    }
+
+        dart_fs_ms = int(round((time.perf_counter() - _t_fs0) * 1000))
+
+        # 부가 데이터(list.json 잠정실적일) 지연/실패 시에도 메인 재무제표는 정상 반환(부분 성공)
+        if list_future is not None:
+            try:
+                filings, dart_list_ms = list_future.result(timeout=4)
+                latest_sig, reg_dates = _parse_regular_filing_signature(filings)
+                prov_dates = _parse_provisional_dates(filings)
+            except Exception:
+                partial_warnings.append("잠정실적 공시일(list.json) 응답이 지연되어 재무제표만 우선 표시했습니다.")
 
     if not raw_reports:
         raise RuntimeError(f"[{name}] OpenDART에서 정기보고서 재무제표를 찾지 못했습니다.")
@@ -1168,7 +1283,14 @@ def fetch_and_build_financials(company: Dict[str, str], dart_api_key: str, force
         "csv_path": str(fin_csv_path.name),
     }
     _safe_json_write(fin_json_path, payload)
-    return payload
+    payload_out = dict(payload)
+    payload_out["_timings"] = {
+        "dart_list_ms": dart_list_ms,
+        "dart_fs_ms": dart_fs_ms,
+        "cache_hit": cache_hit,
+        "partial_warnings": partial_warnings,
+    }
+    return payload_out
 
 
 def _calc_pair_deltas(cur: Dict[str, Any], prev: Optional[Dict[str, Any]]) -> Dict[str, Any]:
@@ -1476,11 +1598,34 @@ def _extract_json_object(raw_text: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-def _call_gemini_api_briefing(prompt: str, gemini_api_key: str) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, str]], str]:
+_GEMINI_RATE_LIMIT_MSG = (
+    "Gemini API 호출 한도(429)를 초과했습니다. "
+    "무료 티어 키는 Google Search 그라운딩 한도가 제한될 수 있으니 Google AI Studio에서 "
+    "결제 계층(Tier 1) 또는 사용량을 확인해 주세요."
+)
+
+
+def _is_rate_limit_error(status_code: int = 0, text: Any = "") -> bool:
+    if status_code == 429:
+        return True
+    s = str(text or "").lower()
+    return any(k in s for k in ("429", "resource_exhausted", "quota", "rate limit", "too many requests"))
+
+
+def _unpack_gemini_result(res: Tuple[Any, ...]) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, str]], str, str]:
+    if len(res) >= 4:
+        return res[0], res[1], str(res[2] or ""), str(res[3] or "")
+    parsed, cits, err = res[0], res[1], str(res[2] or "")
+    status = "rate_limited" if _is_rate_limit_error(0, err) else ("error" if err else "")
+    return parsed, cits, err, status
+
+
+def _call_gemini_api_briefing(prompt: str, gemini_api_key: str) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, str]], str, str]:
     """
     1순위 AI 엔진: Gemini API (google-genai SDK Interactions API + Google Search 그라운딩 우선).
-    SDK 미설치 시 REST API(v1beta/interactions -> generateContent) 폴백.
-    반환: (parsed_json, url_citations, error_msg)
+    - 429(호출 한도 초과) 발생 시 다른 엔드포인트로 연달아 재호출하지 않고 즉시 종료!
+    - SDK 미설치 시 REST API(v1beta/interactions -> generateContent) 폴백.
+    반환: (parsed_json, url_citations, error_msg, error_status)
     """
     model_name = _read_dotenv_value("MY_DART_GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
     citations: List[Dict[str, str]] = []
@@ -1519,10 +1664,12 @@ def _call_gemini_api_briefing(prompt: str, gemini_api_key: str) -> Tuple[Optiona
                             citations.append({"url": str(ann.url), "title": str(getattr(ann, "title", "") or "")})
         parsed = _extract_json_object("\n".join(texts))
         if parsed:
-            return parsed, citations, ""
+            return parsed, citations, "", ""
     except ImportError:
         pass
     except Exception as exc:
+        if _is_rate_limit_error(0, exc):
+            return None, [], _GEMINI_RATE_LIMIT_MSG, "rate_limited"
         logger.info("google-genai Interactions SDK fallback to REST: %s", _sanitize_secret(exc, gemini_api_key))
 
     # 1-B) REST Interactions API (google_search + response_format)
@@ -1544,8 +1691,12 @@ def _call_gemini_api_briefing(prompt: str, gemini_api_key: str) -> Tuple[Optiona
                     "schema": BRIEFING_JSON_SCHEMA,
                 }],
             },
-            timeout=45,
+            timeout=(4, 25),
         )
+        if _is_rate_limit_error(resp.status_code, resp.text[:300]):
+            return None, [], _GEMINI_RATE_LIMIT_MSG, "rate_limited"
+        if resp.status_code in (401, 403):
+            return None, [], "Gemini API 키가 유효하지 않거나 권한이 없습니다.", "auth_error"
         if resp.status_code == 200:
             body = resp.json()
             texts = []
@@ -1565,11 +1716,13 @@ def _call_gemini_api_briefing(prompt: str, gemini_api_key: str) -> Tuple[Optiona
                                 citations.append({"url": str(ann["url"]), "title": str(ann.get("title") or "")})
             parsed = _extract_json_object("\n".join(texts))
             if parsed:
-                return parsed, citations, ""
+                return parsed, citations, "", ""
     except Exception as exc:
+        if _is_rate_limit_error(0, exc):
+            return None, [], _GEMINI_RATE_LIMIT_MSG, "rate_limited"
         logger.info("Gemini REST interactions failed: %s", _sanitize_secret(exc, gemini_api_key))
 
-    # 1-C) REST generateContent + Google Search 그라운딩 폴백
+    # 1-C) REST generateContent + Google Search 그라운딩 폴백 (429가 아닐 때만)
     try:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
         resp = requests.post(
@@ -1580,14 +1733,14 @@ def _call_gemini_api_briefing(prompt: str, gemini_api_key: str) -> Tuple[Optiona
                 "tools": [{"google_search": {}}],
                 "generationConfig": {"temperature": 0.2},
             },
-            timeout=45,
+            timeout=(4, 25),
         )
-        if resp.status_code == 429:
-            return None, [], "Gemini API 호출 한도(429)를 초과했습니다. 잠시 후 다시 시도해 주세요."
+        if _is_rate_limit_error(resp.status_code, resp.text[:300]):
+            return None, [], _GEMINI_RATE_LIMIT_MSG, "rate_limited"
         if resp.status_code in (401, 403):
-            return None, [], "Gemini API 키가 유효하지 않거나 권한이 없습니다."
+            return None, [], "Gemini API 키가 유효하지 않거나 권한이 없습니다.", "auth_error"
         if resp.status_code != 200:
-            return None, [], f"Gemini API 응답 오류 (HTTP {resp.status_code})"
+            return None, [], f"Gemini API 응답 오류 (HTTP {resp.status_code})", "error"
 
         data = resp.json()
         cand = (data.get("candidates") or [{}])[0]
@@ -1600,10 +1753,12 @@ def _call_gemini_api_briefing(prompt: str, gemini_api_key: str) -> Tuple[Optiona
                 citations.append({"url": str(web["uri"]), "title": str(web.get("title") or "")})
         parsed = _extract_json_object(text)
         if parsed:
-            return parsed, citations, ""
-        return None, citations, "Gemini 응답을 JSON 구조로 해석하지 못했습니다."
+            return parsed, citations, "", ""
+        return None, citations, "Gemini 응답을 JSON 구조로 해석하지 못했습니다.", "error"
     except Exception as exc:
-        return None, [], _sanitize_secret(f"Gemini API 요청 실패: {exc}", gemini_api_key)
+        if _is_rate_limit_error(0, exc):
+            return None, [], _GEMINI_RATE_LIMIT_MSG, "rate_limited"
+        return None, [], _sanitize_secret(f"Gemini API 요청 실패: {exc}", gemini_api_key), "error"
 
 
 def _ensure_briefing_schema_file() -> Path:
@@ -1696,11 +1851,15 @@ def generate_quarter_briefing(
 ) -> Dict[str, Any]:
     """
     단일 분기 AI 실적 브리핑 생성 및 캐싱.
+    - 동일 기업/분기 동시 중복 호출(in-flight) 차단
+    - Gemini 429 발생 시 60초 쿨다운으로 한도 추가 소모 방지
+    - briefing_status: ok | rate_limited | missing_key | error | cached
     엔진 우선순위: gemini_api -> antigravity_cli -> none (Claude/Anthropic 완전 제외)
     """
     stock_code = company["stock_code"]
     period = quarter["period"]
     brief_path = _get_storage_dir() / "briefings" / f"{stock_code}_{period}.json"
+    flight_key = f"kr:{stock_code}:{period}"
 
     cached = _safe_json_read(brief_path)
     if (
@@ -1708,42 +1867,23 @@ def generate_quarter_briefing(
         and isinstance(cached, dict)
         and cached.get("filing_signature") == filing_signature
         and cached.get("briefing_engine") in ("gemini_api", "antigravity_cli")
+        and cached.get("briefing_status", "ok") in ("ok", "cached")
     ):
-        return {**cached, "cached": True}
+        return {**cached, "cached": True, "briefing_status": "cached"}
 
     yoy_text, qoq_text = build_deterministic_summary(quarter)
-    earliest_date = quarter.get("provisional_date") or quarter.get("filing_date") or ""
-    prompt = _build_briefing_prompt(company, quarter, earliest_date)
 
-    raw_ai: Optional[Dict[str, Any]] = None
-    citations: List[Dict[str, str]] = []
-    engine_used = "none"
-    error_note = ""
-
-    # 1순위: Gemini API
-    if gemini_api_key:
-        raw_ai, citations, err = _call_gemini_api_briefing(prompt, gemini_api_key)
-        if raw_ai:
-            engine_used = "gemini_api"
-        else:
-            error_note = err
-
-    # 2순위: Antigravity CLI (로컬 전용 폴백)
-    if raw_ai is None and _is_agy_available():
-        raw_ai, err = _call_antigravity_cli_briefing(prompt)
-        if raw_ai:
-            engine_used = "antigravity_cli"
-            error_note = ""
-        elif not error_note:
-            error_note = err
-
-    # 3순위: Graceful Fallback (none)
-    if raw_ai is None:
+    # 429 쿨다운 확인 (중복 재호출 방지)
+    now_ts = time.monotonic()
+    cooldown_left = max(0.0, _GEMINI_COOLDOWN_UNTIL.get(flight_key, 0.0) - now_ts)
+    if gemini_api_key and cooldown_left > 0:
         return {
             "status": "success",
             "period": period,
             "stock_code": stock_code,
-            "briefing_engine": "none",
+            "briefing_engine": "gemini_api",
+            "briefing_status": "rate_limited",
+            "cooldown_remaining_sec": int(math.ceil(cooldown_left)),
             "cached": False,
             "filing_signature": filing_signature,
             "summary_text": yoy_text,
@@ -1752,41 +1892,134 @@ def generate_quarter_briefing(
             "next_watch": "",
             "citations": [],
             "dropped_unverified": 0,
-            "notice": error_note or "[환경설정]에 Gemini API 키를 등록하거나, 로컬 PC에서 Antigravity CLI(agy) 로그인을 완료하면 뉴스 원인 분석이 표시됩니다.",
+            "notice": f"{_GEMINI_RATE_LIMIT_MSG} (약 {int(math.ceil(cooldown_left))}초 후 다시 시도해 주세요.)",
             "updated_at": dt.datetime.now().isoformat(timespec="seconds"),
         }
 
-    verified_reasons, dropped_cnt = _verify_briefing_reasons(
-        raw_ai.get("reasons") or [],
-        earliest_allowed_date=earliest_date,
-        http_checker=http_checker,
-    )
-    next_watch = str(raw_ai.get("next_watch") or "").strip()
-    if _contains_forbidden_advice(next_watch):
-        next_watch = ""
+    # 동일 기업·분기 in-flight 중복 요청 합치기
+    is_owner = False
+    ev: Optional[threading.Event] = None
+    with _BRIEFING_LOCK:
+        if flight_key in _BRIEFING_INFLIGHT:
+            ev = _BRIEFING_INFLIGHT[flight_key]
+        else:
+            ev = threading.Event()
+            _BRIEFING_INFLIGHT[flight_key] = ev
+            is_owner = True
 
-    notice = ""
-    if len(verified_reasons) == 0:
-        notice = "확인된 관련 기사를 못 찾았습니다."
+    if not is_owner and ev is not None:
+        ev.wait(timeout=30)
+        with _BRIEFING_LOCK:
+            shared = _BRIEFING_INFLIGHT_RESULT.get(flight_key)
+        if isinstance(shared, dict):
+            return dict(shared)
 
-    result = {
-        "status": "success",
-        "period": period,
-        "stock_code": stock_code,
-        "briefing_engine": engine_used,
-        "cached": False,
-        "filing_signature": filing_signature,
-        "summary_text": yoy_text,
-        "qoq_text": qoq_text,
-        "reasons": verified_reasons,
-        "next_watch": next_watch,
-        "citations": citations[:8],
-        "dropped_unverified": dropped_cnt,
-        "notice": notice,
-        "updated_at": dt.datetime.now().isoformat(timespec="seconds"),
-    }
-    _safe_json_write(brief_path, result)
-    return result
+    try:
+        earliest_date = quarter.get("provisional_date") or quarter.get("filing_date") or ""
+        prompt = _build_briefing_prompt(company, quarter, earliest_date)
+
+        raw_ai: Optional[Dict[str, Any]] = None
+        citations: List[Dict[str, str]] = []
+        engine_used = "none"
+        error_note = ""
+        err_status = ""
+
+        # 1순위: Gemini API
+        if gemini_api_key:
+            raw_ai, citations, err, err_status = _unpack_gemini_result(
+                _call_gemini_api_briefing(prompt, gemini_api_key)
+            )
+            if raw_ai:
+                engine_used = "gemini_api"
+            else:
+                error_note = err
+                if err_status == "rate_limited":
+                    _GEMINI_COOLDOWN_UNTIL[flight_key] = time.monotonic() + _GEMINI_COOLDOWN_SEC
+
+        # 2순위: Antigravity CLI (로컬 전용 폴백)
+        if raw_ai is None and _is_agy_available():
+            raw_ai, err = _call_antigravity_cli_briefing(prompt)
+            if raw_ai:
+                engine_used = "antigravity_cli"
+                error_note = ""
+                err_status = ""
+            elif not error_note:
+                error_note = err
+                err_status = "error"
+
+        # 3순위: Graceful Fallback / 상태별 정확한 배지
+        if raw_ai is None:
+            if err_status == "rate_limited":
+                final_engine = "gemini_api"
+                final_status = "rate_limited"
+            elif not gemini_api_key and not _is_agy_available():
+                final_engine = "none"
+                final_status = "missing_key"
+            else:
+                final_engine = "gemini_api" if gemini_api_key else "none"
+                final_status = "error"
+
+            out = {
+                "status": "success",
+                "period": period,
+                "stock_code": stock_code,
+                "briefing_engine": final_engine,
+                "briefing_status": final_status,
+                "cooldown_remaining_sec": int(_GEMINI_COOLDOWN_SEC) if final_status == "rate_limited" else 0,
+                "cached": False,
+                "filing_signature": filing_signature,
+                "summary_text": yoy_text,
+                "qoq_text": qoq_text,
+                "reasons": [],
+                "next_watch": "",
+                "citations": [],
+                "dropped_unverified": 0,
+                "notice": error_note or "[환경설정]에 Gemini API 키를 등록하거나, 로컬 PC에서 Antigravity CLI(agy) 로그인을 완료하면 뉴스 원인 분석이 표시됩니다.",
+                "updated_at": dt.datetime.now().isoformat(timespec="seconds"),
+            }
+            with _BRIEFING_LOCK:
+                _BRIEFING_INFLIGHT_RESULT[flight_key] = out
+            return out
+
+        verified_reasons, dropped_cnt = _verify_briefing_reasons(
+            raw_ai.get("reasons") or [],
+            earliest_allowed_date=earliest_date,
+            http_checker=http_checker,
+        )
+        next_watch = str(raw_ai.get("next_watch") or "").strip()
+        if _contains_forbidden_advice(next_watch):
+            next_watch = ""
+
+        notice = ""
+        if len(verified_reasons) == 0:
+            notice = "확인된 관련 기사를 못 찾았습니다."
+
+        result = {
+            "status": "success",
+            "period": period,
+            "stock_code": stock_code,
+            "briefing_engine": engine_used,
+            "briefing_status": "ok",
+            "cached": False,
+            "filing_signature": filing_signature,
+            "summary_text": yoy_text,
+            "qoq_text": qoq_text,
+            "reasons": verified_reasons,
+            "next_watch": next_watch,
+            "citations": citations[:8],
+            "dropped_unverified": dropped_cnt,
+            "notice": notice,
+            "updated_at": dt.datetime.now().isoformat(timespec="seconds"),
+        }
+        _safe_json_write(brief_path, result)
+        with _BRIEFING_LOCK:
+            _BRIEFING_INFLIGHT_RESULT[flight_key] = result
+        return result
+    finally:
+        if is_owner and ev is not None:
+            with _BRIEFING_LOCK:
+                _BRIEFING_INFLIGHT.pop(flight_key, None)
+            ev.set()
 
 
 # ==============================================================================
@@ -1875,53 +2108,103 @@ def api_companies():
 def api_company_detail(stock_code: str):
     """
     관심 기업의 12개 분기 연결 실적 + 잠정실적 공시일 + 네이버 3년 주 단위 주가 조회.
-    (API 키는 URL 쿼리가 아닌 X-OpenDART-Key 헤더 또는 POST JSON 바디 권장)
+    - timings_ms 계측 포함 (corp_code_ms, dart_fs_ms, dart_list_ms, price_ms, total_ms, cache_hit)
+    - 순수 공시 데이터 성공 응답(오류/force/no-cache 제외)에 Vercel Edge CDN Cache-Control 부여
     """
+    t_total0 = time.perf_counter()
+    corp_code_ms = 0
+    price_ms = 0
+    partial_warnings: List[str] = []
+
     body = request.get_json(force=True, silent=True) or {} if request.method == "POST" else {}
     dart_key, dart_src = _resolve_dart_api_key(body)
     gemini_key, _ = _resolve_gemini_api_key(body)
     force_refresh = str(body.get("force_refresh") or request.args.get("force_refresh") or "").lower() in ("1", "true", "yes")
+    client_no_cache = "no-cache" in str(request.headers.get("Cache-Control") or "").lower()
 
-    company, c_err_code, c_err_msg = resolve_company_with_meta(stock_code, dart_key)
-    if not company:
-        return jsonify({
-            "status": "error",
-            "error_code": c_err_code or "COMPANY_NOT_FOUND",
-            "message": c_err_msg or f"종목({stock_code})을 찾을 수 없습니다.",
-        }), 404
+    def _timed_prices(tk_code: str) -> Tuple[List[Dict[str, Any]], int]:
+        tp0 = time.perf_counter()
+        try:
+            wp = fetch_weekly_stock_prices(tk_code, force_refresh=force_refresh)
+        except Exception:
+            wp = []
+        return wp, int(round((time.perf_counter() - tp0) * 1000))
 
+    # OpenDART 키 확인을 corpCode.xml/주가 조회보다 맨 먼저 수행
     if not dart_key:
-        # 캐시된 재무 데이터가 있으면 키 없이도 표시, 없으면 안내 메시지 반환
-        cached_fin = _safe_json_read(_get_storage_dir() / "companies" / f"{company['stock_code']}_financials.json")
+        code6_fast = _normalize_code6(stock_code) if re.fullmatch(r"\d{1,6}", str(stock_code or "").strip()) else ""
+        default_hit = next((dict(c) for c in DEFAULT_COMPANIES if c["stock_code"] == code6_fast or c["name"] == stock_code), None)
+        wl_hit = default_hit or next((dict(c) for c in get_watchlist() if c["stock_code"] == code6_fast or c["name"] == stock_code), None)
+        cached_fin = _safe_json_read(_get_storage_dir() / "companies" / f"{(wl_hit['stock_code'] if wl_hit else code6_fast)}_financials.json") if (wl_hit or code6_fast) else None
         if not (isinstance(cached_fin, dict) and cached_fin.get("quarters")):
-            return jsonify({
+            err_resp = make_response(jsonify({
                 "status": "error",
                 "code": "MISSING_DART_KEY",
                 "error_code": "MISSING_DART_KEY",
-                "company": company,
+                "company": wl_hit or {"stock_code": code6_fast or stock_code, "name": stock_code},
                 "message": "환경설정에서 OpenDART API 키를 먼저 입력해 주세요.",
-            }), 200
-        fin_data = cached_fin
-    elif len(company.get("corp_code", "")) != 8:
-        return jsonify({
-            "status": "error",
-            "code": "CORP_CODE_UNAVAILABLE",
-            "error_code": "CORP_CODE_UNAVAILABLE",
-            "company": company,
-            "message": f"'{company['name']}'({company['stock_code']})의 OpenDART 8자리 고유번호를 확인하지 못했습니다. 인증키와 네트워크 상태를 확인해 주세요.",
-        }), 200
+            }), 200)
+            err_resp.headers["Cache-Control"] = "private, no-store"
+            return err_resp
+        company = wl_hit or cached_fin.get("company") or {"stock_code": code6_fast, "name": code6_fast}
+        fin_data = dict(cached_fin)
+        fin_data["_timings"] = {"dart_list_ms": 0, "dart_fs_ms": 0, "cache_hit": True, "partial_warnings": []}
+        weekly_prices, price_ms = _timed_prices(company["stock_code"])
     else:
-        try:
-            fin_data = fetch_and_build_financials(company, dart_key, force_refresh=force_refresh)
-        except Exception as exc:
-            return jsonify({
+        t_cc0 = time.perf_counter()
+        company, c_err_code, c_err_msg = resolve_company_with_meta(stock_code, dart_key)
+        corp_code_ms = int(round((time.perf_counter() - t_cc0) * 1000))
+        if not company:
+            err_resp = make_response(jsonify({
                 "status": "error",
-                "code": "DART_FETCH_ERROR",
+                "error_code": c_err_code or "COMPANY_NOT_FOUND",
+                "message": c_err_msg or f"종목({stock_code})을 찾을 수 없습니다.",
+            }), 404)
+            err_resp.headers["Cache-Control"] = "private, no-store"
+            return err_resp
+        if len(company.get("corp_code", "")) != 8:
+            err_resp = make_response(jsonify({
+                "status": "error",
+                "code": "CORP_CODE_UNAVAILABLE",
+                "error_code": "CORP_CODE_UNAVAILABLE",
                 "company": company,
-                "message": _sanitize_secret(exc, dart_key, gemini_key),
-            }), 500
+                "message": f"'{company['name']}'({company['stock_code']})의 OpenDART 8자리 고유번호를 확인하지 못했습니다. 인증키와 네트워크 상태를 확인해 주세요.",
+            }), 200)
+            err_resp.headers["Cache-Control"] = "private, no-store"
+            return err_resp
+        # OpenDART 실적 수집과 네이버 주간 주가 조회 병렬 실행 (주가 실패/지연 시 부분 성공)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            fin_fut = pool.submit(fetch_and_build_financials, company, dart_key, force_refresh)
+            price_fut = pool.submit(_timed_prices, company["stock_code"])
+            try:
+                fin_data = fin_fut.result()
+            except Exception as exc:
+                err_resp = make_response(jsonify({
+                    "status": "error",
+                    "code": "DART_FETCH_ERROR",
+                    "company": company,
+                    "message": _sanitize_secret(exc, dart_key, gemini_key),
+                }), 500)
+                err_resp.headers["Cache-Control"] = "private, no-store"
+                return err_resp
+            try:
+                weekly_prices, price_ms = price_fut.result(timeout=6)
+            except Exception:
+                weekly_prices = []
+                price_ms = 0
+                partial_warnings.append("주가 데이터 조회가 지연되어 재무제표만 우선 표시했습니다.")
 
-    weekly_prices = fetch_weekly_stock_prices(company["stock_code"], force_refresh=force_refresh)
+    t_meta = fin_data.get("_timings") or {}
+    partial_warnings.extend(t_meta.get("partial_warnings") or [])
+    total_ms = int(round((time.perf_counter() - t_total0) * 1000))
+    timings_ms = {
+        "corp_code_ms": corp_code_ms,
+        "dart_fs_ms": int(t_meta.get("dart_fs_ms") or 0),
+        "dart_list_ms": int(t_meta.get("dart_list_ms") or 0),
+        "price_ms": price_ms,
+        "total_ms": total_ms,
+        "cache_hit": bool(t_meta.get("cache_hit")),
+    }
 
     # 각 분기별 요약 문장(결정론적 YoY/QoQ)과 캐시된 브리핑 존재 여부 첨부
     briefings_dir = _get_storage_dir() / "briefings"
@@ -1937,7 +2220,7 @@ def api_company_detail(stock_code: str):
             and cached_b.get("briefing_engine") in ("gemini_api", "antigravity_cli")
         )
 
-    return jsonify({
+    resp = make_response(jsonify({
         "status": "success",
         "company": company,
         "fs_type": fin_data.get("fs_type", "CFS"),
@@ -1948,13 +2231,22 @@ def api_company_detail(stock_code: str):
         "provisional_dates": fin_data.get("provisional_dates", {}),
         "weekly_prices": weekly_prices,
         "csv_path": fin_data.get("csv_path", ""),
+        "partial_warnings": partial_warnings,
+        "timings_ms": timings_ms,
         "key_status": {
             "has_dart_key": bool(dart_key),
             "dart_source": dart_src,
             "has_gemini_key": bool(gemini_key),
             "has_agy_cli": _is_agy_available(),
         },
-    })
+    }), 200)
+
+    # 순수 공시 데이터 성공 응답에만 Vercel Edge CDN 캐시 헤더 부여 (force/no-cache 제외)
+    if not force_refresh and not client_no_cache:
+        resp.headers["Cache-Control"] = "public, s-maxage=3600, stale-while-revalidate=86400"
+    else:
+        resp.headers["Cache-Control"] = "private, no-store"
+    return resp
 
 
 @my_dart_bp.route("/briefing", methods=["POST", "OPTIONS"])
