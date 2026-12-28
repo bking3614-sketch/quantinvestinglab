@@ -1,0 +1,1505 @@
+/* ==========================================================================
+   [My dart] 전용 스타일시트 (static/my_dart.css)
+   - My Quant Investing Labs 디자인 토큰 상속 (Dark Pro 기본 + Light Mode 대응)
+   - 모든 스타일은 #myDartView / .mdart-* 내부로 엄격히 격리
+   - 기존 탭(HOME, 실험실, 계절성, 놀이터, 퀀트교육연구소)에 영향 없음
+   ========================================================================== */
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.min.css');
+
+#myDartView {
+  --md-bg: var(--bg-base, #0a0e17);
+  --md-surface: var(--bg-surface, #111827);
+  --md-card: var(--bg-card, #162032);
+  --md-card-hover: var(--bg-card-hover, #1c2a42);
+  --md-card-subtle: rgba(15, 23, 42, 0.65);
+  --md-input: var(--bg-input, #0d131f);
+  --md-border: var(--border-subtle, rgba(255, 255, 255, 0.08));
+  --md-border-strong: rgba(148, 163, 184, 0.24);
+  --md-border-accent: var(--border-accent, rgba(59, 130, 246, 0.35));
+
+  --md-ink: var(--text-primary, #f8fafc);
+  --md-ink-sub: var(--text-secondary, #94a3b8);
+  --md-ink-muted: var(--text-muted, #64748b);
+
+  --md-brand: #3b82f6;
+  --md-brand-soft: rgba(59, 130, 246, 0.16);
+  --md-brand-ink: #93c5fd;
+  --md-brand-grad: linear-gradient(135deg, #2563eb, #3b82f6);
+
+  --md-ok: var(--color-bull, #10b981);
+  --md-ok-soft: rgba(16, 185, 129, 0.14);
+  --md-ok-border: rgba(16, 185, 129, 0.35);
+  --md-ok-ink: #6ee7b7;
+
+  --md-warn: var(--color-warning, #f59e0b);
+  --md-warn-soft: rgba(245, 158, 11, 0.14);
+  --md-warn-border: rgba(245, 158, 11, 0.38);
+  --md-warn-ink: #fde68a;
+
+  /* 한국 증시 관례: 상승 빨강 / 하락 파랑 (다크 배경 고대비) */
+  --md-up: #f87171;
+  --md-up-soft: rgba(239, 68, 68, 0.16);
+  --md-up-border: rgba(248, 113, 113, 0.42);
+  --md-down: #60a5fa;
+  --md-down-soft: rgba(59, 130, 246, 0.16);
+  --md-down-border: rgba(96, 165, 250, 0.4);
+  --md-stock: #fbbf24;
+
+  --md-radius-sm: var(--radius-sm, 6px);
+  --md-radius-md: var(--radius-md, 10px);
+  --md-radius-lg: var(--radius-lg, 14px);
+  --md-shadow: var(--shadow-card, 0 4px 20px -2px rgba(0, 0, 0, 0.45));
+  --md-shadow-sm: 0 2px 10px rgba(2, 6, 23, 0.28);
+  --md-table-head: rgba(15, 23, 42, 0.85);
+  --md-table-stripe: rgba(255, 255, 255, 0.025);
+  --md-skel-base: rgba(30, 41, 59, 0.8);
+  --md-skel-shine: rgba(59, 130, 246, 0.18);
+  --md-grid-line: rgba(148, 163, 184, 0.12);
+  --md-tick: #94a3b8;
+  --md-line-primary: #38bdf8;
+  --md-line-2: #a78bfa;
+  --md-line-3: #34d399;
+  --md-wf-base: #64748b;
+  --md-wf-curr: #38bdf8;
+
+  font-family: 'Pretendard', var(--font-main, 'Inter', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif);
+  color: var(--md-ink);
+  background: var(--md-bg);
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px 18px 16px;
+  position: relative;
+}
+
+/* 라이트 모드 자동 대응 (custom_quant.css 동일 규칙) */
+body.light-mode #myDartView,
+[data-theme="light"] #myDartView,
+html[data-theme="light"] #myDartView {
+  --md-bg: #f1f5f9;
+  --md-surface: #f8fafc;
+  --md-card: #ffffff;
+  --md-card-hover: #f8fafc;
+  --md-card-subtle: #f1f5f9;
+  --md-input: #ffffff;
+  --md-border: #cbd5e1;
+  --md-border-strong: #94a3b8;
+  --md-border-accent: rgba(37, 99, 235, 0.42);
+
+  --md-ink: #0f172a;
+  --md-ink-sub: #334155;
+  --md-ink-muted: #64748b;
+
+  --md-brand: #2563eb;
+  --md-brand-soft: #eff6ff;
+  --md-brand-ink: #1d4ed8;
+
+  --md-ok: #059669;
+  --md-ok-soft: #ecfdf5;
+  --md-ok-border: #34d399;
+  --md-ok-ink: #065f46;
+
+  --md-warn: #d97706;
+  --md-warn-soft: #fffbeb;
+  --md-warn-border: #f59e0b;
+  --md-warn-ink: #92400e;
+
+  --md-up: #dc2626;
+  --md-up-soft: #fef2f2;
+  --md-up-border: #fca5a5;
+  --md-down: #2563eb;
+  --md-down-soft: #eff6ff;
+  --md-down-border: #93c5fd;
+  --md-stock: #b45309;
+
+  --md-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+  --md-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+  --md-table-head: #f1f5f9;
+  --md-table-stripe: #f8fafc;
+  --md-skel-base: #e2e8f0;
+  --md-skel-shine: rgba(59, 130, 246, 0.14);
+  --md-grid-line: rgba(100, 116, 139, 0.16);
+  --md-tick: #475569;
+  --md-line-primary: #0f172a;
+  --md-line-2: #2563eb;
+  --md-line-3: #059669;
+  --md-wf-base: #64748b;
+  --md-wf-curr: #0f172a;
+}
+
+#myDartView *,
+#myDartView *::before,
+#myDartView *::after {
+  box-sizing: border-box;
+}
+
+/* 1920x945 넓은 PC 화면에서 헤더 포함 한 화면에 자연스럽게 fit */
+@media (min-width: 1200px) and (min-height: 760px) {
+  body:has(#myDartView.active) .app-container {
+    padding-bottom: 0 !important;
+    min-height: 0 !important;
+  }
+
+  body:has(#myDartView.active) .site-footer {
+    display: none !important;
+  }
+
+  #myDartView {
+    height: calc(100vh - 122px);
+    max-height: calc(100vh - 122px);
+    overflow: hidden;
+    padding: 10px 18px 10px;
+  }
+
+  #myDartView .mdart-shell {
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+/* ── 전체 셸: 좌측 둥근 관심 기업 카드 + 우측 본문 ──────────── */
+#myDartView .mdart-shell {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  min-height: 700px;
+  position: relative;
+}
+
+/* ── 좌측 슬림 관심 기업 패널 카드 ───────────────────────────── */
+#myDartView .mdart-rail {
+  background: var(--md-card);
+  border: 1px solid var(--md-border);
+  border-radius: var(--md-radius-lg);
+  box-shadow: var(--md-shadow);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#myDartView .mdart-rail-head {
+  padding: 13px 14px 10px;
+  border-bottom: 1px solid var(--md-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#myDartView .mdart-rail-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+#myDartView .mdart-rail-icon {
+  color: var(--md-brand);
+  font-size: 0.92rem;
+}
+
+#myDartView .mdart-rail-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--md-ink);
+  margin: 0;
+}
+
+#myDartView .mdart-rail-count {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--md-brand-soft);
+  color: var(--md-brand-ink);
+  border: 1px solid var(--md-border-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+#myDartView .mdart-rail-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+#myDartView .mdart-company-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 11px;
+  border-radius: var(--md-radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--md-ink-sub);
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.16s ease;
+}
+
+#myDartView .mdart-company-item:hover {
+  background: var(--md-card-hover);
+  border-color: var(--md-border-strong);
+  color: var(--md-ink);
+}
+
+#myDartView .mdart-company-item.active {
+  background: var(--md-brand-soft);
+  border-color: var(--md-border-accent);
+  color: var(--md-ink);
+}
+
+#myDartView .mdart-company-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+#myDartView .mdart-company-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#myDartView .mdart-company-code {
+  font-size: 0.7rem;
+  color: var(--md-ink-muted);
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+#myDartView .mdart-company-item.active .mdart-company-code {
+  color: var(--md-brand-ink);
+}
+
+#myDartView .mdart-rail-remove {
+  background: transparent;
+  border: 0;
+  color: var(--md-ink-muted);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+  cursor: pointer;
+  opacity: 0;
+  flex-shrink: 0;
+  transition: all 0.14s ease;
+}
+
+#myDartView .mdart-company-item:hover .mdart-rail-remove,
+#myDartView .mdart-company-item:focus-within .mdart-rail-remove {
+  opacity: 1;
+}
+
+#myDartView .mdart-rail-remove:hover {
+  background: var(--md-up-soft);
+  color: var(--md-up);
+}
+
+#myDartView .mdart-rail-foot {
+  padding: 10px 10px 12px;
+  border-top: 1px solid var(--md-border);
+  flex-shrink: 0;
+  background: var(--md-card-subtle);
+}
+
+#myDartView .mdart-add-toggle {
+  width: 100%;
+  background: var(--md-brand-soft);
+  color: var(--md-brand-ink);
+  border: 1px dashed var(--md-border-accent);
+  border-radius: var(--md-radius-md);
+  padding: 8px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: all 0.15s ease;
+}
+
+#myDartView .mdart-add-toggle:hover {
+  background: var(--md-brand-grad);
+  border-style: solid;
+  border-color: transparent;
+  color: #ffffff;
+}
+
+#myDartView .mdart-add-form {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+#myDartView .mdart-add-form.open {
+  display: flex;
+}
+
+#myDartView .mdart-add-input {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 0.76rem;
+  background: var(--md-input);
+  border: 1px solid var(--md-border-strong);
+  border-radius: var(--md-radius-sm);
+  color: var(--md-ink);
+  font-family: inherit;
+}
+
+#myDartView .mdart-add-input:focus {
+  outline: none;
+  border-color: var(--md-brand);
+}
+
+#myDartView .mdart-add-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+#myDartView .mdart-add-submit {
+  background: var(--md-brand-grad);
+  color: #ffffff;
+  border: 0;
+  border-radius: var(--md-radius-sm);
+  padding: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+#myDartView .mdart-add-cancel {
+  background: transparent;
+  color: var(--md-ink-sub);
+  border: 1px solid var(--md-border-strong);
+  border-radius: var(--md-radius-sm);
+  padding: 6px;
+  font-size: 0.74rem;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+#myDartView .mdart-add-feedback {
+  font-size: 0.7rem;
+  line-height: 1.35;
+  padding: 5px 7px;
+  border-radius: var(--md-radius-sm);
+  display: none;
+}
+
+#myDartView .mdart-add-feedback.show {
+  display: block;
+}
+
+#myDartView .mdart-add-feedback.error {
+  color: var(--md-up);
+  background: var(--md-up-soft);
+  border: 1px solid var(--md-up-border);
+}
+
+#myDartView .mdart-add-feedback.success {
+  color: var(--md-ok-ink);
+  background: var(--md-ok-soft);
+  border: 1px solid var(--md-ok-border);
+}
+
+#myDartView .mdart-rail-note {
+  margin-top: 8px;
+  font-size: 0.66rem;
+  line-height: 1.35;
+  color: var(--md-ink-muted);
+  text-align: center;
+}
+
+/* ── 본문 영역 ───────────────────────────────────────────────── */
+#myDartView .mdart-main {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1.04fr) minmax(0, 0.96fr);
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  align-content: start;
+}
+
+/* 인라인 배너 (백엔드 미연결/오류 안내 등) */
+#myDartView .mdart-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: var(--md-radius-md);
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: 1px solid var(--md-warn-border);
+  background: var(--md-warn-soft);
+  color: var(--md-warn-ink);
+  flex-wrap: wrap;
+}
+
+#myDartView .mdart-banner.error {
+  border-color: var(--md-up-border);
+  background: var(--md-up-soft);
+  color: var(--md-up);
+}
+
+#myDartView .mdart-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* ── 상단 컨트롤 바 카드 ─────────────────────────────────────── */
+#myDartView .mdart-topbar {
+  background: var(--md-card);
+  border: 1px solid var(--md-border);
+  border-radius: var(--md-radius-lg);
+  box-shadow: var(--md-shadow-sm);
+  padding: 9px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#myDartView .mdart-header-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#myDartView .mdart-header-name {
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--md-ink);
+  margin: 0;
+}
+
+#myDartView .mdart-header-code {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--md-ink-muted);
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  background: var(--md-card-subtle);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--md-border);
+}
+
+#myDartView .mdart-header-dates {
+  font-size: 0.72rem;
+  color: var(--md-ink-muted);
+  display: flex;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+#myDartView .mdart-period-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#myDartView .mdart-year-select {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--md-border-strong);
+  border-radius: 999px;
+  background: var(--md-input);
+  color: var(--md-ink);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+#myDartView .mdart-q-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--md-card-subtle);
+  border: 1px solid var(--md-border);
+}
+
+#myDartView .mdart-q-btn {
+  min-width: 38px;
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--md-ink-sub);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  transition: all 0.14s ease;
+}
+
+#myDartView .mdart-q-btn:hover:not(:disabled) {
+  color: var(--md-ink);
+  background: var(--md-card-hover);
+}
+
+#myDartView .mdart-q-btn.active {
+  background: var(--md-brand-grad);
+  color: #ffffff;
+}
+
+#myDartView .mdart-q-btn:disabled {
+  color: var(--md-ink-muted);
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+#myDartView .mdart-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#myDartView .mdart-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--md-border-strong);
+  background: var(--md-card-subtle);
+  color: var(--md-ink-sub);
+  white-space: nowrap;
+}
+
+#myDartView .mdart-pill.ok {
+  background: var(--md-ok-soft);
+  border-color: var(--md-ok-border);
+  color: var(--md-ok-ink);
+}
+
+#myDartView .mdart-pill.warn {
+  background: var(--md-warn-soft);
+  border-color: var(--md-warn-border);
+  color: var(--md-warn-ink);
+}
+
+#myDartView .mdart-pill.engine {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  background: var(--md-brand-soft);
+  border-color: var(--md-border-accent);
+  color: var(--md-brand-ink);
+}
+
+#myDartView .mdart-btn-soft {
+  height: 29px;
+  padding: 0 11px;
+  border: 1px solid var(--md-border-strong);
+  border-radius: var(--md-radius-sm);
+  background: var(--md-card-subtle);
+  color: var(--md-ink);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+#myDartView .mdart-btn-soft:hover:not(:disabled) {
+  border-color: var(--md-brand);
+  background: var(--md-brand-soft);
+  color: var(--md-brand-ink);
+}
+
+#myDartView .mdart-btn-soft:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── 공통 카드 ───────────────────────────────────────────────── */
+#myDartView .mdart-card {
+  background: var(--md-card);
+  border: 1px solid var(--md-border);
+  border-radius: var(--md-radius-lg);
+  box-shadow: var(--md-shadow);
+  padding: 12px 14px;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#myDartView .mdart-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--md-border);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+#myDartView .mdart-card-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--md-ink);
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#myDartView .mdart-card-title i {
+  color: var(--md-brand);
+  font-size: 0.82rem;
+}
+
+#myDartView .mdart-card-head-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 0.72rem;
+  color: var(--md-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── KPI 3~4열 요약 줄 ───────────────────────────────────────── */
+#myDartView .mdart-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+#myDartView .mdart-kpi-card {
+  justify-content: space-between;
+  padding: 11px 14px;
+  position: relative;
+  overflow: hidden;
+  border-left: 3px solid var(--md-brand);
+}
+
+#myDartView .mdart-kpi-card.is-up {
+  border-left-color: var(--md-up);
+}
+
+#myDartView .mdart-kpi-card.is-down {
+  border-left-color: var(--md-down);
+}
+
+#myDartView .mdart-kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+#myDartView .mdart-kpi-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--md-ink-sub);
+}
+
+#myDartView .mdart-kpi-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--md-border-strong);
+  background: var(--md-card-subtle);
+  color: var(--md-ink-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+#myDartView .mdart-kpi-badge.up {
+  color: var(--md-up);
+  background: var(--md-up-soft);
+  border-color: var(--md-up-border);
+}
+
+#myDartView .mdart-kpi-badge.down {
+  color: var(--md-down);
+  background: var(--md-down-soft);
+  border-color: var(--md-down-border);
+}
+
+#myDartView .mdart-kpi-value {
+  margin-top: 3px;
+  font-size: 1.56rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--md-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+#myDartView .mdart-kpi-sub {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--md-ink-muted);
+  font-variant-numeric: tabular-nums;
+  gap: 6px;
+}
+
+/* ── 메인 2×2 균형 그리드 ────────────────────────────────────── */
+#myDartView .mdart-row-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+#myDartView .mdart-selected-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--md-ink-sub);
+  font-weight: 600;
+}
+
+#myDartView .mdart-selected-metric strong {
+  color: var(--md-ink);
+  font-weight: 800;
+}
+
+#myDartView .mdart-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* ── 트렌드 차트 + 알약형 지표 칩 ───────────────────────────── */
+#myDartView .mdart-trend-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 200px;
+  min-width: 0;
+}
+
+#myDartView .mdart-chip-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+#myDartView .mdart-picker-hint {
+  font-size: 0.68rem;
+  color: var(--md-ink-muted);
+  margin-right: 4px;
+}
+
+#myDartView .mdart-metric-chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--md-border-strong);
+  background: var(--md-card-subtle);
+  color: var(--md-ink-sub);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.14s ease;
+}
+
+#myDartView .mdart-metric-chip:hover {
+  border-color: var(--md-brand);
+  color: var(--md-ink);
+}
+
+#myDartView .mdart-metric-chip.active {
+  background: var(--md-brand-grad);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+#myDartView .mdart-metric-chip.stock-toggle {
+  margin-left: auto;
+  border-color: rgba(251, 191, 36, 0.45);
+  color: var(--md-stock);
+  background: rgba(245, 158, 11, 0.1);
+}
+
+#myDartView .mdart-metric-chip.stock-toggle.active {
+  background: #d97706;
+  border-color: transparent;
+  color: #ffffff;
+}
+
+#myDartView .mdart-chart-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 160px;
+  width: 100%;
+}
+
+#myDartView .mdart-chart-wrap canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+#myDartView .mdart-chart-foot {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.67rem;
+  color: var(--md-ink-muted);
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+/* ── 실적 브리핑 카드 ────────────────────────────────────────── */
+#myDartView .mdart-brief-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 2px;
+}
+
+#myDartView .mdart-brief-summary {
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.48;
+  color: var(--md-ink);
+  padding: 9px 11px;
+  background: var(--md-card-subtle);
+  border: 1px solid var(--md-border-accent);
+  border-left: 3px solid var(--md-brand);
+  border-radius: var(--md-radius-md);
+  margin: 0;
+}
+
+#myDartView .mdart-brief-reasons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#myDartView .mdart-reason-item {
+  padding: 8px 10px;
+  border-radius: var(--md-radius-md);
+  border: 1px solid var(--md-border);
+  background: var(--md-card-subtle);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+#myDartView .mdart-reason-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--md-ink);
+}
+
+#myDartView .mdart-arrow {
+  font-size: 0.74rem;
+  line-height: 1.38;
+  flex-shrink: 0;
+}
+
+#myDartView .mdart-arrow.up {
+  color: var(--md-up);
+}
+
+#myDartView .mdart-arrow.down {
+  color: var(--md-down);
+}
+
+#myDartView .mdart-reason-detail {
+  margin: 2px 0 4px 16px;
+  color: var(--md-ink-sub);
+  font-size: 0.73rem;
+}
+
+#myDartView .mdart-reason-src {
+  margin-left: 16px;
+  font-size: 0.69rem;
+  color: var(--md-ink-muted);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+#myDartView .mdart-reason-src a {
+  color: var(--md-brand-ink);
+  text-decoration: underline;
+  font-weight: 600;
+}
+
+#myDartView .mdart-brief-qoq {
+  font-size: 0.74rem;
+  color: var(--md-ink-sub);
+  border-top: 1px solid var(--md-border);
+  padding-top: 6px;
+  margin: 0;
+}
+
+#myDartView .mdart-brief-watch {
+  font-size: 0.73rem;
+  color: var(--md-ink);
+  background: var(--md-brand-soft);
+  border: 1px solid var(--md-border-accent);
+  border-radius: var(--md-radius-md);
+  padding: 6px 9px;
+}
+
+#myDartView .mdart-brief-notice {
+  font-size: 0.75rem;
+  line-height: 1.48;
+  color: var(--md-ink-sub);
+  padding: 10px 12px;
+  border-radius: var(--md-radius-md);
+  border: 1px dashed var(--md-border-strong);
+  background: var(--md-card-subtle);
+}
+
+#myDartView .mdart-brief-foot {
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.66rem;
+  color: var(--md-ink-muted);
+  flex-shrink: 0;
+}
+
+/* ── 손익계산서 테이블 ───────────────────────────────────────── */
+#myDartView .mdart-table-wrap {
+  flex: 1 1 auto;
+  overflow: auto;
+  min-height: 0;
+  border: 1px solid var(--md-border);
+  border-radius: var(--md-radius-md);
+}
+
+#myDartView .mdart-is-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.77rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#myDartView .mdart-is-table th {
+  position: sticky;
+  top: 0;
+  background: var(--md-table-head);
+  color: var(--md-ink-sub);
+  font-weight: 700;
+  text-align: right;
+  padding: 8px 8px;
+  border-bottom: 1px solid var(--md-border-strong);
+  white-space: nowrap;
+}
+
+#myDartView .mdart-is-table th:first-child,
+#myDartView .mdart-is-table td:first-child {
+  text-align: left;
+  padding-left: 10px;
+}
+
+#myDartView .mdart-is-table td {
+  padding: 7px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--md-border);
+  color: var(--md-ink);
+  white-space: nowrap;
+}
+
+#myDartView .mdart-is-table tr.is-key td {
+  font-weight: 800;
+  background: var(--md-table-stripe);
+}
+
+#myDartView .mdart-is-table tr.is-sub td:first-child {
+  padding-left: 18px;
+  color: var(--md-ink-sub);
+}
+
+#myDartView .mdart-val-up {
+  color: var(--md-up) !important;
+  font-weight: 700;
+}
+
+#myDartView .mdart-val-down {
+  color: var(--md-down) !important;
+  font-weight: 700;
+}
+
+#myDartView .mdart-val-null {
+  color: var(--md-ink-muted) !important;
+}
+
+#myDartView .mdart-recon-note {
+  margin-top: 6px;
+  font-size: 0.7rem;
+  color: var(--md-ink-sub);
+  padding: 5px 9px;
+  background: var(--md-card-subtle);
+  border-left: 3px solid var(--md-brand);
+  border-radius: 0 var(--md-radius-sm) var(--md-radius-sm) 0;
+  flex-shrink: 0;
+}
+
+/* ── 폭포 차트 ───────────────────────────────────────────────── */
+#myDartView .mdart-wf-wrap {
+  flex: 1 1 auto;
+  position: relative;
+  min-height: 175px;
+  min-width: 0;
+  width: 100%;
+}
+
+#myDartView .mdart-wf-wrap canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+#myDartView .mdart-wf-foot {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.71rem;
+  color: var(--md-ink-sub);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+#myDartView .mdart-wf-sum-ok {
+  color: var(--md-ok-ink);
+  font-weight: 700;
+}
+
+#myDartView .mdart-wf-sum-warn {
+  color: var(--md-up);
+  font-weight: 700;
+}
+
+/* ── 상태 카드 (오류 · 키 미설정 · 빈 화면 방지) ─────────────── */
+#myDartView .mdart-state-card {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 44px 24px;
+  background: var(--md-card);
+  border: 1px solid var(--md-border);
+  border-radius: var(--md-radius-lg);
+  box-shadow: var(--md-shadow);
+  gap: 12px;
+  min-height: 420px;
+}
+
+#myDartView .mdart-state-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  background: var(--md-brand-soft);
+  color: var(--md-brand-ink);
+  border: 1px solid var(--md-border-accent);
+}
+
+#myDartView .mdart-state-icon.warn {
+  background: var(--md-warn-soft);
+  color: var(--md-warn-ink);
+  border-color: var(--md-warn-border);
+}
+
+#myDartView .mdart-state-icon.error {
+  background: var(--md-up-soft);
+  color: var(--md-up);
+  border-color: var(--md-up-border);
+}
+
+#myDartView .mdart-state-card h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--md-ink);
+}
+
+#myDartView .mdart-state-card p {
+  margin: 0;
+  max-width: 500px;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--md-ink-sub);
+}
+
+#myDartView .mdart-state-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+#myDartView .mdart-btn-primary {
+  padding: 9px 18px;
+  border: 0;
+  border-radius: var(--md-radius-md);
+  background: var(--md-brand-grad);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#myDartView .mdart-btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+/* ── 스켈레톤 로딩 ───────────────────────────────────────────── */
+@keyframes mdartShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+#myDartView .mdart-skel {
+  border-radius: var(--md-radius-lg);
+  background: linear-gradient(90deg, var(--md-skel-base) 25%, var(--md-skel-shine) 50%, var(--md-skel-base) 75%);
+  background-size: 200% 100%;
+  animation: mdartShimmer 1.4s ease-in-out infinite;
+  border: 1px solid var(--md-border);
+}
+
+/* ── 인라인 토스트 알림 (네이티브 alert() 완전 대체) ─────────── */
+#myDartView .mdart-toast {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 1200;
+  max-width: min(400px, calc(100vw - 32px));
+  padding: 11px 15px;
+  border-radius: var(--md-radius-md);
+  border: 1px solid var(--md-border-strong);
+  background: var(--md-card);
+  color: var(--md-ink);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.42;
+  display: none;
+  align-items: center;
+  gap: 9px;
+}
+
+#myDartView .mdart-toast.show {
+  display: flex;
+}
+
+#myDartView .mdart-toast.error {
+  border-color: var(--md-up-border);
+  background: var(--md-card);
+  color: var(--md-up);
+}
+
+#myDartView .mdart-toast.success {
+  border-color: var(--md-ok-border);
+  color: var(--md-ok-ink);
+}
+
+#myDartView .mdart-toast.warn {
+  border-color: var(--md-warn-border);
+  color: var(--md-warn-ink);
+}
+
+/* ── 오른쪽 슬라이드 계산 과정 드로어 ────────────────────────── */
+#myDartView .mdart-drawer-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.55);
+  backdrop-filter: blur(2px);
+  z-index: 1090;
+}
+
+#myDartView .mdart-drawer-backdrop.open {
+  display: block;
+}
+
+#myDartView .mdart-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: min(440px, 92vw);
+  height: 100vh;
+  background: var(--md-card);
+  border-left: 1px solid var(--md-border-strong);
+  box-shadow: -8px 0 32px rgba(0, 0, 0, 0.35);
+  z-index: 1100;
+  transform: translateX(100%);
+  transition: transform 0.22s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+#myDartView .mdart-drawer.open {
+  transform: translateX(0);
+}
+
+#myDartView .mdart-drawer-head {
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--md-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--md-surface);
+}
+
+#myDartView .mdart-drawer-head h4 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--md-ink);
+}
+
+#myDartView .mdart-drawer-close {
+  background: transparent;
+  border: 1px solid var(--md-border-strong);
+  border-radius: var(--md-radius-sm);
+  color: var(--md-ink-sub);
+  width: 28px;
+  height: 28px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+#myDartView .mdart-drawer-close:hover {
+  border-color: var(--md-brand);
+  color: var(--md-ink);
+}
+
+#myDartView .mdart-drawer-body {
+  padding: 16px 18px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--md-ink);
+}
+
+#myDartView .mdart-calc-box {
+  border: 1px solid var(--md-border);
+  border-radius: var(--md-radius-md);
+  padding: 11px 13px;
+  background: var(--md-card-subtle);
+}
+
+#myDartView .mdart-calc-title {
+  font-weight: 800;
+  color: var(--md-ink);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+#myDartView .mdart-calc-formula {
+  font-size: 0.74rem;
+  color: var(--md-ink-sub);
+  margin-bottom: 3px;
+}
+
+#myDartView .mdart-calc-nums {
+  font-size: 0.75rem;
+  color: var(--md-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+#myDartView .mdart-calc-total {
+  border: 1px solid var(--md-border-accent);
+  border-radius: var(--md-radius-md);
+  padding: 11px 13px;
+  background: var(--md-brand-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 반응형: 태블릿 / 모바일(375x812 세로 스택) ─────────────── */
+@media (max-width: 1199px) {
+  #myDartView {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  #myDartView .mdart-shell {
+    height: auto;
+    min-height: auto;
+  }
+
+  #myDartView .mdart-main {
+    grid-template-rows: auto auto auto auto;
+  }
+
+  #myDartView .mdart-row-2 {
+    grid-template-columns: 1fr;
+  }
+
+  #myDartView .mdart-chart-wrap {
+    height: 240px;
+  }
+
+  #myDartView .mdart-wf-wrap {
+    height: 220px;
+  }
+}
+
+@media (max-width: 768px) {
+  #myDartView {
+    padding: 8px 10px 16px;
+  }
+
+  #myDartView .mdart-shell {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  #myDartView .mdart-rail-head {
+    padding: 10px 12px;
+  }
+
+  #myDartView .mdart-rail-list {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 8px 10px;
+    gap: 6px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #myDartView .mdart-company-item {
+    width: auto;
+    flex: 0 0 auto;
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--md-border-strong);
+    background: var(--md-card-subtle);
+  }
+
+  #myDartView .mdart-company-meta {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  #myDartView .mdart-company-name {
+    font-size: 0.78rem;
+  }
+
+  #myDartView .mdart-company-code {
+    font-size: 0.66rem;
+  }
+
+  #myDartView .mdart-rail-remove {
+    display: none;
+  }
+
+  #myDartView .mdart-rail-foot {
+    padding: 8px 10px 10px;
+  }
+
+  #myDartView .mdart-rail-note {
+    display: none;
+  }
+
+  #myDartView .mdart-kpi-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  #myDartView .mdart-kpi-value {
+    font-size: 1.32rem;
+  }
+
+  #myDartView .mdart-metric-chip.stock-toggle {
+    margin-left: 0;
+  }
+
+  #myDartView .mdart-chart-wrap {
+    height: 220px;
+  }
+
+  #myDartView .mdart-wf-wrap {
+    height: 210px;
+  }
+
+  #myDartView .mdart-is-table {
+    font-size: 0.71rem;
+  }
+
+  #myDartView .mdart-is-table th,
+  #myDartView .mdart-is-table td {
+    padding: 5px 5px;
+  }
+}

@@ -150,6 +150,8 @@ document.addEventListener('DOMContentLoaded', () => {
     tabBtnStockSeasonality: document.getElementById('tabBtnStockSeasonality'),
     tabBtnGtaCycle: document.getElementById('tabBtnGtaCycle'),
     tabBtnLarryWilliams: document.getElementById('tabBtnLarryWilliams'),
+    tabBtnMyDart: document.getElementById('tabBtnMyDart'),
+    tabBtnSec10Q: document.getElementById('tabBtnSec10Q'),
     tabBtnChartGame: document.getElementById('tabBtnChartGame'),
     tabBtnSimTrading: document.getElementById('tabBtnSimTrading'),
     tabBtnZooStock: document.getElementById('tabBtnZooStock'),
@@ -167,6 +169,8 @@ document.addEventListener('DOMContentLoaded', () => {
     paneStockSeasonality: document.getElementById('paneStockSeasonality'),
     paneGtaCycle: document.getElementById('paneGtaCycle'),
     paneLarryWilliams: document.getElementById('tab-larry-williams'),
+    paneMyDart: document.getElementById('myDartView'),
+    paneSec10Q: document.getElementById('sec10qView'),
     paneChartGame: document.getElementById('paneChartGame'),
     paneSimTrading: document.getElementById('paneSimTrading'),
     paneZooStock: document.getElementById('paneZooStock'),
@@ -1869,6 +1873,8 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (el.tabBtnStockSeasonality) el.tabBtnStockSeasonality.classList.toggle('active', tab === 'stockseasonality');
       if (el.tabBtnGtaCycle) el.tabBtnGtaCycle.classList.toggle('active', tab === 'gtacycle');
       if (el.tabBtnLarryWilliams) el.tabBtnLarryWilliams.classList.toggle('active', tab === 'larry-williams');
+      if (el.tabBtnMyDart) el.tabBtnMyDart.classList.toggle('active', tab === 'mydart');
+      if (el.tabBtnSec10Q) el.tabBtnSec10Q.classList.toggle('active', tab === 'sec10q');
       if (el.tabBtnChartGame) el.tabBtnChartGame.classList.toggle('active', tab === 'chartgame');
       if (el.tabBtnSimTrading) el.tabBtnSimTrading.classList.toggle('active', tab === 'simtrading');
       if (el.tabBtnZooStock) el.tabBtnZooStock.classList.toggle('active', tab === 'zoostock');
@@ -1880,18 +1886,22 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (isInfoTab) {
         const grpStrat = document.getElementById('tabBtnStrategyGroup');
         const grpSeas = document.getElementById('tabBtnSeasonalityGroup');
+        const grpDart = document.getElementById('tabBtnMyDartGroup');
         const grpPg = document.getElementById('tabBtnPlaygroundGroup');
         const grpEdu = document.getElementById('tabBtnEduGroup');
         const subBar = document.getElementById('strategySubNavBar');
         const seasBar = document.getElementById('seasonalitySubNavBar');
+        const dartBar = document.getElementById('myDartSubNavBar');
         const pgBar = document.getElementById('playgroundSubNavBar');
         const eduBar = document.getElementById('eduSubNavBar');
         if (grpStrat) grpStrat.classList.remove('active');
         if (grpSeas) grpSeas.classList.remove('active');
+        if (grpDart) grpDart.classList.remove('active');
         if (grpPg) grpPg.classList.remove('active');
         if (grpEdu) grpEdu.classList.remove('active');
         if (subBar) subBar.style.display = 'none';
         if (seasBar) seasBar.style.display = 'none';
+        if (dartBar) dartBar.style.display = 'none';
         if (pgBar) pgBar.style.display = 'none';
         if (eduBar) eduBar.style.display = 'none';
       }
@@ -1906,6 +1916,14 @@ async function pollStatusUntilReady(maxAttempts = 30) {
       if (el.paneStockSeasonality) el.paneStockSeasonality.style.display = tab === 'stockseasonality' ? 'block' : 'none';
       if (el.paneGtaCycle) el.paneGtaCycle.style.display = tab === 'gtacycle' ? 'block' : 'none';
       if (el.paneLarryWilliams) el.paneLarryWilliams.style.display = tab === 'larry-williams' ? 'block' : 'none';
+      if (el.paneMyDart) {
+        el.paneMyDart.style.display = tab === 'mydart' ? 'block' : 'none';
+        el.paneMyDart.classList.toggle('active', tab === 'mydart');
+      }
+      if (el.paneSec10Q) {
+        el.paneSec10Q.style.display = tab === 'sec10q' ? 'block' : 'none';
+        el.paneSec10Q.classList.toggle('active', tab === 'sec10q');
+      }
       if (el.paneChartGame) el.paneChartGame.style.display = tab === 'chartgame' ? 'block' : 'none';
       if (el.paneSimTrading) el.paneSimTrading.style.display = tab === 'simtrading' ? 'block' : 'none';
       if (el.paneZooStock) el.paneZooStock.style.display = tab === 'zoostock' ? 'block' : 'none';
@@ -1998,6 +2016,14 @@ async function pollStatusUntilReady(maxAttempts = 30) {
         if (typeof window.initLarryWilliamsTab === 'function') {
           window.initLarryWilliamsTab();
         }
+      } else if (tab === 'mydart') {
+        if (typeof window.initMyDartIfNeeded === 'function') {
+          window.initMyDartIfNeeded();
+        }
+      } else if (tab === 'sec10q') {
+        if (typeof window.initSec10QIfNeeded === 'function') {
+          window.initSec10QIfNeeded();
+        }
       } else if (tab === 'eduelementary') {
         if (window.initQuantEduElemIfNeeded) {
           window.initQuantEduElemIfNeeded();
@@ -2033,6 +2059,8 @@ async function pollStatusUntilReady(maxAttempts = 30) {
     if (el.tabBtnStockSeasonality) el.tabBtnStockSeasonality.addEventListener('click', () => activateTab('stockseasonality'));
     if (el.tabBtnGtaCycle) el.tabBtnGtaCycle.addEventListener('click', () => activateTab('gtacycle'));
     if (el.tabBtnLarryWilliams) el.tabBtnLarryWilliams.addEventListener('click', () => activateTab('larry-williams'));
+    if (el.tabBtnMyDart) el.tabBtnMyDart.addEventListener('click', () => activateTab('mydart'));
+    if (el.tabBtnSec10Q) el.tabBtnSec10Q.addEventListener('click', () => activateTab('sec10q'));
     if (el.tabBtnChartGame) el.tabBtnChartGame.addEventListener('click', () => activateTab('chartgame'));
     if (el.tabBtnSimTrading) el.tabBtnSimTrading.addEventListener('click', () => activateTab('simtrading'));
     if (el.tabBtnZooStock) el.tabBtnZooStock.addEventListener('click', () => activateTab('zoostock'));
@@ -2081,6 +2109,8 @@ async function pollStatusUntilReady(maxAttempts = 30) {
           stockseasonality: 'tabBtnStockSeasonality',
           gtacycle: 'tabBtnGtaCycle',
           'larry-williams': 'tabBtnLarryWilliams',
+          mydart: 'tabBtnMyDart',
+          sec10q: 'tabBtnSec10Q',
         };
         const btnId = tabBtnMap[target];
         const targetBtn = btnId ? document.getElementById(btnId) : null;
@@ -4706,6 +4736,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnHome = document.getElementById("tabBtnChecklist");
   const btnStrategyGroup = document.getElementById("tabBtnStrategyGroup");
   const btnSeasonalityGroup = document.getElementById("tabBtnSeasonalityGroup");
+  const btnMyDartGroup = document.getElementById("tabBtnMyDartGroup");
+  const myDartSubNavBar = document.getElementById("myDartSubNavBar");
+  const myDartSubBtns = document.querySelectorAll("#myDartSubNavBar .mydart-sub-btn");
+  let lastMyDartBtn = document.getElementById("tabBtnMyDart");
+  const btnMyDart = document.getElementById("tabBtnMyDart");
   const btnPlaygroundGroup = document.getElementById("tabBtnPlaygroundGroup");
   const btnEduGroup = document.getElementById("tabBtnEduGroup");
   const subNavBar = document.getElementById("strategySubNavBar");
@@ -4986,6 +5021,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (btnHome) btnHome.classList.toggle("active", group === "home");
     if (btnStrategyGroup) btnStrategyGroup.classList.toggle("active", group === "strategy");
     if (btnSeasonalityGroup) btnSeasonalityGroup.classList.toggle("active", group === "seasonality");
+    if (btnMyDartGroup) btnMyDartGroup.classList.toggle("active", group === "mydart");
     if (btnPlaygroundGroup) btnPlaygroundGroup.classList.toggle("active", group === "playground");
     if (btnEduGroup) btnEduGroup.classList.toggle("active", group === "edu");
   }
@@ -4993,6 +5029,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function restoreActiveSubNav() {
     subNavBar.style.display = btnStrategyGroup.classList.contains("active") ? "block" : "none";
     if (seasSubNavBar) seasSubNavBar.style.display = (btnSeasonalityGroup && btnSeasonalityGroup.classList.contains("active")) ? "block" : "none";
+    if (myDartSubNavBar) myDartSubNavBar.style.display = (btnMyDartGroup && btnMyDartGroup.classList.contains("active")) ? "block" : "none";
     if (pgSubNavBar) pgSubNavBar.style.display = (btnPlaygroundGroup && btnPlaygroundGroup.classList.contains("active")) ? "block" : "none";
     if (eduSubNavBar) eduSubNavBar.style.display = (btnEduGroup && btnEduGroup.classList.contains("active")) ? "block" : "none";
   }
@@ -5009,6 +5046,13 @@ document.addEventListener("DOMContentLoaded", () => {
       restoreActiveSubNav();
       if (lastSeasonalityBtn) lastSeasonalityBtn.click();
     });
+  }
+
+  if (btnMyDartGroup && myDartSubNavBar) {
+    btnMyDartGroup.addEventListener("mouseenter", () => showHoverBar("mydart"));
+    btnMyDartGroup.addEventListener("mouseleave", scheduleHoverRestore);
+    myDartSubNavBar.addEventListener("mouseenter", () => showHoverBar("mydart"));
+    myDartSubNavBar.addEventListener("mouseleave", scheduleHoverRestore);
   }
 
   if (btnPlaygroundGroup && pgSubNavBar) {
@@ -5074,6 +5118,32 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  if (btnMyDartGroup && myDartSubNavBar) {
+    btnMyDartGroup.addEventListener("click", () => {
+      setActiveMainGroup("mydart");
+      restoreActiveSubNav();
+      if (lastMyDartBtn) lastMyDartBtn.click();
+    });
+  }
+
+  myDartSubBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      lastMyDartBtn = btn;
+      setActiveMainGroup("mydart");
+      restoreActiveSubNav();
+      myDartSubBtns.forEach((mb) => mb.classList.remove("active"));
+      btn.classList.add("active");
+    });
+  });
+
+  if (btnMyDart) {
+    btnMyDart.addEventListener("click", () => {
+      lastMyDartBtn = btnMyDart;
+      setActiveMainGroup("mydart");
+      restoreActiveSubNav();
+    });
+  }
+
   let hoverTimer = null;
   function showHoverBar(group) {
     if (window.innerWidth <= 768) return;
@@ -5083,6 +5153,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     subNavBar.style.display = group === "strategy" ? "block" : "none";
     if (seasSubNavBar) seasSubNavBar.style.display = group === "seasonality" ? "block" : "none";
+    if (myDartSubNavBar) myDartSubNavBar.style.display = group === "mydart" ? "block" : "none";
     if (pgSubNavBar) pgSubNavBar.style.display = group === "playground" ? "block" : "none";
     if (eduSubNavBar) eduSubNavBar.style.display = group === "edu" ? "block" : "none";
   }
@@ -5103,6 +5174,13 @@ document.addEventListener("DOMContentLoaded", () => {
     btnSeasonalityGroup.addEventListener("mouseleave", scheduleHoverRestore);
     seasSubNavBar.addEventListener("mouseenter", () => showHoverBar("seasonality"));
     seasSubNavBar.addEventListener("mouseleave", scheduleHoverRestore);
+  }
+
+  if (btnMyDartGroup && myDartSubNavBar) {
+    btnMyDartGroup.addEventListener("mouseenter", () => showHoverBar("mydart"));
+    btnMyDartGroup.addEventListener("mouseleave", scheduleHoverRestore);
+    myDartSubNavBar.addEventListener("mouseenter", () => showHoverBar("mydart"));
+    myDartSubNavBar.addEventListener("mouseleave", scheduleHoverRestore);
   }
 
   if (btnPlaygroundGroup && pgSubNavBar) {
@@ -5132,6 +5210,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const strategyAccBtn = document.getElementById("mobileStrategyAccordionBtn");
   const seasonalityGroup = document.getElementById("mobileSeasonalityGroup");
   const seasonalityAccBtn = document.getElementById("mobileSeasonalityAccordionBtn");
+  const myDartGroup = document.getElementById("mobileMyDartGroup");
+  const myDartAccBtn = document.getElementById("mobileMyDartAccordionBtn");
   const playgroundGroup = document.getElementById("mobilePlaygroundGroup");
   const playgroundAccBtn = document.getElementById("mobilePlaygroundAccordionBtn");
   const eduGroup = document.getElementById("mobileEduGroup");
@@ -5191,6 +5271,15 @@ document.addEventListener("DOMContentLoaded", () => {
       if (seasonalityAccBtn) seasonalityAccBtn.setAttribute("aria-expanded", "true");
     }
 
+    const isMyDartSub = ["tabBtnMyDart", "tabBtnSec10Q"].includes(activeTabId);
+    if (myDartAccBtn) {
+      myDartAccBtn.classList.toggle("active", isMyDartSub);
+    }
+    if (isMyDartSub && myDartGroup && !myDartGroup.classList.contains("expanded")) {
+      myDartGroup.classList.add("expanded");
+      if (myDartAccBtn) myDartAccBtn.setAttribute("aria-expanded", "true");
+    }
+
     const isPlaygroundSub = ["tabBtnChartGame", "tabBtnSimTrading"].includes(activeTabId);
     if (playgroundAccBtn) {
       playgroundAccBtn.classList.toggle("active", isPlaygroundSub);
@@ -5234,6 +5323,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const willExpand = !seasonalityGroup.classList.contains("expanded");
       seasonalityGroup.classList.toggle("expanded", willExpand);
       seasonalityAccBtn.setAttribute("aria-expanded", willExpand ? "true" : "false");
+    });
+  }
+
+  if (myDartAccBtn && myDartGroup) {
+    myDartAccBtn.addEventListener("click", () => {
+      const willExpand = !myDartGroup.classList.contains("expanded");
+      myDartGroup.classList.toggle("expanded", willExpand);
+      myDartAccBtn.setAttribute("aria-expanded", willExpand ? "true" : "false");
     });
   }
 

@@ -1,6 +1,9 @@
 __pycache__/
+.chart_game_cache/
+.quant_cache/
 *.py[cod]
 .env
+.env.*
 .venv/
 venv/
 data/
@@ -9,6 +12,9 @@ data/
 *.db-shm
 .auth_secret
 debug.log
+debug.txt
 *.zip
+quant_cache/
+scratch/
 quant_cache/lw_unified_*.json
 quant_cache/lw_screener_*.json

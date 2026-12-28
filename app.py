@@ -142,6 +142,18 @@ try:
 except Exception as e:
     warnings.warn(f"Failed to load auth blueprint: {e}")
 
+try:
+    from my_dart import my_dart_bp
+    app.register_blueprint(my_dart_bp)
+except Exception as e:
+    warnings.warn(f"Failed to load my_dart blueprint: {e}")
+
+try:
+    from sec_10q import sec_10q_bp
+    app.register_blueprint(sec_10q_bp)
+except Exception as e:
+    warnings.warn(f"Failed to load sec_10q blueprint: {e}")
+
 # ── 상수 및 ETF 메타데이터 ──────────────────────────────────────
 TICKER_INFO = {
     "SOXL": {"name": "SOXL", "name_kr": "필라델피아 반도체 3X", "category": "레버리지 ETF", "color": "#3b82f6", "inception": "2010-03-11"},

@@ -16,6 +16,8 @@
   <link rel="stylesheet" href="ai_chat.css?v=20261205_i18n_fast">
   <link rel="stylesheet" href="quant_edu.css?v=20261213_elem_split">
   <link rel="stylesheet" href="larry_williams.css?v=20261219_deploy_clean">
+  <link rel="stylesheet" href="my_dart.css?v=20261228_sec10q">
+  <link rel="stylesheet" href="sec_10q.css?v=20261228_sec10q">
   <link rel="stylesheet" href="zoo_stock.css?v=20261206_qm_final">
   <link rel="stylesheet" href="rich_zoo.css?v=20261207_game_polish_v2">
   <link rel="stylesheet" href="quant_marble.css?v=20261207_game_polish_v2">
@@ -30,11 +32,11 @@
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js?v=20261223_lab_presets").catch(() => {});
+        navigator.serviceWorker.register("/sw.js?v=20261228_sec10q").catch(() => {});
       });
     }
   </script>
-  <script src="i18n.js?v=20261206_5yr_cycle"></script>
+  <script src="i18n.js?v=20261228_sec10q"></script>
 </head>
 <body>
   <!-- 전용 인트로 랜딩 게이트 (비로그인 시 표시) -->
@@ -176,6 +178,29 @@
         </div>
       </div>
 
+      <div class="mobile-nav-group" id="mobileMyDartGroup">
+        <button type="button" class="mobile-nav-item mobile-nav-accordion" id="mobileMyDartAccordionBtn" aria-expanded="false" aria-controls="mobileMyDartSubmenu">
+          <span class="mobile-nav-left">
+            <i class="fa-solid fa-file-invoice-dollar"></i>
+            <span>My Dart</span>
+          </span>
+          <i class="fa-solid fa-chevron-right mobile-nav-chevron" aria-hidden="true"></i>
+        </button>
+
+        <div class="mobile-submenu" id="mobileMyDartSubmenu">
+          <div class="mobile-submenu-inner">
+            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnMyDart">
+              <i class="fa-solid fa-building"></i>
+              <span>My Open Dart</span>
+            </button>
+            <button type="button" class="mobile-submenu-item" data-target-tab="tabBtnSec10Q">
+              <i class="fa-solid fa-landmark"></i>
+              <span>10-Q</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="mobile-nav-group" id="mobilePlaygroundGroup">
         <button type="button" class="mobile-nav-item mobile-nav-accordion" id="mobilePlaygroundAccordionBtn" aria-expanded="false" aria-controls="mobilePlaygroundSubmenu">
           <span class="mobile-nav-left">
@@ -268,6 +293,12 @@
         <button type="button" class="tab-btn" id="tabBtnSeasonalityGroup">
           <i class="fa-solid fa-calendar-days"></i>
           <span>계절성</span>
+          <i class="fa-solid fa-chevron-down" style="font-size: 0.72rem; margin-left: 4px; opacity: 0.8;"></i>
+        </button>
+
+        <button type="button" class="tab-btn" id="tabBtnMyDartGroup">
+          <i class="fa-solid fa-file-invoice-dollar"></i>
+          <span>My Dart</span>
           <i class="fa-solid fa-chevron-down" style="font-size: 0.72rem; margin-left: 4px; opacity: 0.8;"></i>
         </button>
 
@@ -373,6 +404,21 @@
         <button type="button" class="tab-btn strategy-sub-btn seasonality-sub-btn" id="tabBtnGtaCycle" data-tab="gtacycle">
           <i class="fa-solid fa-gamepad"></i>
           <span>🚨 GTA 평행이론</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 🌟 [My Dart] 하위 공시 분석 서브 네비게이션 바 🌟 -->
+    <div class="strategy-sub-nav-bar" id="myDartSubNavBar" style="display: none;">
+      <div class="strategy-sub-nav-inner">
+        <span class="strategy-sub-label"><i class="fa-solid fa-file-invoice-dollar"></i> My Dart 공시 분석:</span>
+        <button type="button" class="tab-btn strategy-sub-btn mydart-sub-btn active" id="tabBtnMyDart" data-tab="mydart">
+          <i class="fa-solid fa-building"></i>
+          <span>My Open Dart</span>
+        </button>
+        <button type="button" class="tab-btn strategy-sub-btn mydart-sub-btn" id="tabBtnSec10Q" data-tab="sec10q">
+          <i class="fa-solid fa-landmark"></i>
+          <span>10-Q</span>
         </button>
       </div>
     </div>
@@ -4109,6 +4155,12 @@
       <div id="larryWilliamsRoot"></div>
     </div>
 
+    <!-- [My dart] 관심 기업 12개 분기 연결 실적 & AI 브리핑 (#myDartView) -->
+    <div class="tab-pane" id="myDartView" style="display: none;"></div>
+
+    <!-- [10-Q] 미국 상장 기업 SEC EDGAR 12개 분기 실적 & AI 브리핑 (#sec10qView) -->
+    <div class="tab-pane" id="sec10qView" style="display: none;"></div>
+
     <div class="tab-pane" id="paneChartGame" style="display: none;">
       <div class="guest-mode-banner" id="cgGuestBanner" style="display: none;">
         <span>⚠️ 게스트 모드 이용 중: 기록 및 설정이 계정에 저장되지 않습니다 (로그인 시 자동 동기화)</span>
@@ -6037,7 +6089,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js?v=20261220_fix"></script>
   <script src="ai_chat.js?v=20261205_settings_lang_close"></script>
-  <script src="app.js?v=20261213_elem_split"></script>
+  <script src="app.js?v=20261228_sec10q"></script>
   <script src="custom_quant.js?v=20261223_lab_presets"></script>
   <script src="chart_game.js?v=20261205_cg_mobile_views"></script>
   <script src="screener.js?v=20261206_restore"></script>
@@ -6483,6 +6535,8 @@
   <script src="elem_teacher.js?v=20261213_elem_split"></script>
   <script src="quant_edu.js?v=20261213_elem_split"></script>
   <script src="larry_williams.js?v=20261219_deploy_clean"></script>
+  <script src="my_dart.js?v=20261228_sec10q"></script>
+  <script src="sec_10q.js?v=20261228_sec10q"></script>
   <script src="zoo_stock.js?v=20261206_qm_final"></script>
   <script src="rich_zoo.js?v=20261207_game_polish_v2"></script>
   <script src="quant_marble.js?v=20261207_game_polish_v2"></script>

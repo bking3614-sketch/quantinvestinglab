@@ -26,7 +26,7 @@
       "dest": "/static/signup.html"
     },
     {
-      "src": "^/(ai_chat\\.css|ai_chat\\.js|app\\.js|auth\\.js|chart_game\\.css|chart_game\\.js|custom_quant\\.css|custom_quant\\.js|elem_student\\.js|elem_teacher\\.js|i18n\\.js|icon\\-192\\.png|icon\\-512\\.png|larry_williams\\.css|larry_williams\\.js|manifest\\.json|privacy\\.html|quant_edu\\.css|quant_edu\\.js|quant_marble\\.css|quant_marble\\.js|quant_stars\\.css|quant_stars\\.js|references\\.html|rich_zoo\\.css|rich_zoo\\.js|screener\\.js|seasonal_picks\\.js|signup\\.css|signup\\.html|signup\\.js|sim_trading\\.js|sitemap\\.html|style\\.css|sw\\.js|zoo_stock\\.css|zoo_stock\\.js)$",
+      "src": "^/(ai_chat\\.css|ai_chat\\.js|app\\.js|auth\\.js|chart_game\\.css|chart_game\\.js|custom_quant\\.css|custom_quant\\.js|elem_student\\.js|elem_teacher\\.js|i18n\\.js|icon\\-192\\.png|icon\\-512\\.png|larry_williams\\.css|larry_williams\\.js|manifest\\.json|my_dart\\.css|my_dart\\.js|privacy\\.html|quant_edu\\.css|quant_edu\\.js|quant_marble\\.css|quant_marble\\.js|quant_stars\\.css|quant_stars\\.js|references\\.html|rich_zoo\\.css|rich_zoo\\.js|screener\\.js|seasonal_picks\\.js|sec_10q\\.css|sec_10q\\.js|signup\\.css|signup\\.html|signup\\.js|sim_trading\\.js|sitemap\\.html|style\\.css|sw\\.js|zoo_stock\\.css|zoo_stock\\.js)$",
       "dest": "/static/$1"
     },
     {
